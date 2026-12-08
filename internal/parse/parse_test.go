@@ -256,3 +256,23 @@ func TestGrammarsWasmHash(t *testing.T) {
 		t.Errorf("GRAMMARS.md does not record sha256 %s of grammars.wasm", sum)
 	}
 }
+
+// Release drops the idle workers (their memory only grows) and the pool
+// still parses afterwards with new ones.
+func TestPoolRelease(t *testing.T) {
+	p := newTestPool(t, 2)
+	mustParse(t, p, TS, "const a = 1")
+	if err := p.Release(); err != nil {
+		t.Fatal(err)
+	}
+	for range p.n {
+		in := <-p.idle
+		if in != nil {
+			t.Fatal("an idle worker survived Release")
+		}
+		p.idle <- in
+	}
+	if tr := mustParse(t, p, TS, "const b = 2"); len(tr.Nodes) == 0 {
+		t.Fatal("no nodes after Release")
+	}
+}

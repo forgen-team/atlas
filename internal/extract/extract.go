@@ -161,6 +161,9 @@ func RunWith(ctx context.Context, db *sql.DB, rs *rulepack.Set, snapshotID strin
 	if err != nil {
 		return Result{}, err
 	}
+	if err := p.Release(); err != nil {
+		return Result{}, err
+	}
 	parseMS := time.Since(started).Milliseconds()
 	l := newLinker(ctx, db, rs, fs, code, fa)
 	out, err := l.run()

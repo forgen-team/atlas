@@ -85,7 +85,15 @@ var (
 	poolErr  error
 )
 
-func workers() int { return max(2, runtime.NumCPU()/2) }
+// maxWorkers caps the parallel parses: each worker holds a wasm instance
+// grown to the largest file it parsed and the trees and tokens of the file
+// in hand, so memory grows with the worker count — on a many-core host the
+// job ran out of a 512MB container while more workers barely shortened it.
+const maxWorkers = 4
+
+// workers is half the CPUs the process may use (GOMAXPROCS follows the
+// container's CPU limit), 2 to maxWorkers.
+func workers() int { return min(maxWorkers, max(2, runtime.GOMAXPROCS(0)/2)) }
 
 func sharedPool() (*parse.Pool, error) {
 	poolOnce.Do(func() { pool, poolErr = parse.NewPool(workers()) })
@@ -174,6 +182,9 @@ func scanAll(ctx context.Context, db *sql.DB, snaps []snap, res *Result) (*scann
 			return nil, err
 		}
 		kept[s.id] = sc.texts[len(sc.texts)-1]
+	}
+	if err := p.Release(); err != nil {
+		return nil, err
 	}
 	keepTexts(kept)
 	markUnwritten(sc.signals, sc.written)

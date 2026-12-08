@@ -49,6 +49,7 @@ var errNoAppMode = errors.New("ATLAS_MODE=witems needs a build with -tags witems
 var openPath string
 
 func main() {
+	setMemoryLimit()
 	setLang(os.Args[1:])
 	cfg := config.Load()
 	showVersion := flag.Bool("version", false, i18n.T("flag.version"))

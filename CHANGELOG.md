@@ -2,6 +2,14 @@
 
 All notable changes to atlas are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow the `v*` tags. atlas is pre-1.0: anything may change between minor versions.
 
+## 0.5.5 — 2026-12-08
+
+### Fixed
+- Policy jobs no longer run out of memory in memory-limited environments (for example a 512 MB container). The word index no longer keeps whole file bodies alive, term pair statistics take less memory, parallel parsers are limited to 2–4, idle parser instances are released after parsing, and atlas sets the Go memory limit to 80% of the container's memory limit (cgroup v1 or v2) unless `GOMEMLIMIT` is set.
+
+### Upgrade notes
+- If a policy job ran out of memory after `atlas extract <workspace> --force` on 0.5.4, upgrade to 0.5.5 and run it again. The extracted data does not need to be extracted again.
+
 ## 0.5.4 — 2026-12-08
 
 ### Added

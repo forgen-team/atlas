@@ -24,14 +24,60 @@ var genericWords = set("data list item items value values type types info test t
 	"http https json api url id ids uuid map array object promise void any this self then else when with from into")
 
 // termStats counts code-word × Korean-word co-occurrence per document section.
+// A large document set has millions of word pairs, so pairs are keyed by
+// interned word numbers and each pair's quote is the number of a line kept
+// once, not a copy of the line's hit per pair.
 type termStats struct {
 	vocab    map[string]bool // code identifier words worth matching
 	seen     map[string]bool // section text hashes (copied sections count once)
 	sections int
 	korDF    map[string]int
 	idDF     map[string]int
-	pairs    map[[2]string]int
-	quotes   map[[2]string]termQuote
+	ids      termWordIDs // code words
+	kors     termWordIDs // Korean words
+	pairs    map[uint64]int32
+	quotes   map[uint64]int32 // pair → the first line both words are on (index in lines)
+	lines    []termLine
+}
+
+// termWordIDs numbers words.
+type termWordIDs struct {
+	num  map[string]uint32
+	word []string
+}
+
+func (w *termWordIDs) id(s string) uint32 {
+	if n, ok := w.num[s]; ok {
+		return n
+	}
+	if w.num == nil {
+		w.num = map[string]uint32{}
+	}
+	n := uint32(len(w.word))
+	w.num[s] = n
+	w.word = append(w.word, s)
+	return n
+}
+
+// termLine is a line quoted for its pairs; token is the identifier as written
+// in the line for each code word on it.
+type termLine struct {
+	h      hit
+	tokens []termToken
+}
+
+type termToken struct {
+	id  uint32
+	tok string
+}
+
+func (l termLine) token(id uint32) string {
+	for _, t := range l.tokens {
+		if t.id == id {
+			return t.tok
+		}
+	}
+	return ""
 }
 
 type termQuote struct {
@@ -39,8 +85,10 @@ type termQuote struct {
 	token string // the identifier as written in the line
 }
 
+func pairKey(id, kor uint32) uint64 { return uint64(id)<<32 | uint64(kor) }
+
 func newTermStats(vocab map[string]bool) *termStats {
-	return &termStats{vocab: vocab, seen: map[string]bool{}, korDF: map[string]int{}, idDF: map[string]int{}, pairs: map[[2]string]int{}, quotes: map[[2]string]termQuote{}}
+	return &termStats{vocab: vocab, seen: map[string]bool{}, korDF: map[string]int{}, idDF: map[string]int{}, pairs: map[uint64]int32{}, quotes: map[uint64]int32{}}
 }
 
 var reASCIIIdent = regexp.MustCompile(`[A-Za-z_][A-Za-z0-9_]{2,}`)
@@ -54,12 +102,12 @@ func (t *termStats) add(sec section) {
 	t.sections++
 	ids, kors := map[string]bool{}, map[string]bool{}
 	for li, line := range sec.lines {
-		lineIDs := map[string]string{}
+		lineIDs := map[uint32]string{}
 		for _, tok := range reASCIIIdent.FindAllString(line, 40) {
 			for _, w := range words(tok) {
 				if t.vocab[w] {
 					ids[w] = true
-					lineIDs[w] = tok
+					lineIDs[t.ids.id(w)] = tok
 				}
 			}
 		}
@@ -67,12 +115,25 @@ func (t *termStats) add(sec section) {
 		for _, k := range lineKor {
 			kors[k] = true
 		}
-		for w, tok := range lineIDs {
+		if len(lineIDs) == 0 || len(lineKor) == 0 {
+			continue
+		}
+		at := int32(-1)
+		for w := range lineIDs {
 			for _, k := range lineKor {
-				key := [2]string{w, k}
-				if _, ok := t.quotes[key]; !ok {
-					t.quotes[key] = termQuote{h: hit{ref: sec.ref, line: lineNo(sec, li), heading: sec.heading, text: line}, token: tok}
+				key := pairKey(w, t.kors.id(k))
+				if _, ok := t.quotes[key]; ok {
+					continue
 				}
+				if at < 0 {
+					at = int32(len(t.lines))
+					tokens := make([]termToken, 0, len(lineIDs))
+					for id, tok := range lineIDs {
+						tokens = append(tokens, termToken{id, strings.Clone(tok)})
+					}
+					t.lines = append(t.lines, termLine{h: hit{ref: sec.ref, line: lineNo(sec, li), heading: sec.heading, text: strings.Clone(line)}, tokens: tokens})
+				}
+				t.quotes[key] = at
 			}
 		}
 	}
@@ -81,8 +142,9 @@ func (t *termStats) add(sec section) {
 	}
 	for w := range ids {
 		t.idDF[w]++
+		id := t.ids.id(w)
 		for k := range kors {
-			t.pairs[[2]string{w, k}]++
+			t.pairs[pairKey(id, t.kors.id(k))]++
 		}
 	}
 	for k := range kors {
@@ -112,8 +174,10 @@ func (t *termStats) best(limit int) []termPair {
 	maxDF := max(5, t.sections/100)
 	var all []termPair
 	for key, n := range t.pairs {
-		q, ok := t.quotes[key]
-		di, dk := t.idDF[key[0]], t.korDF[key[1]]
+		at, ok := t.quotes[key]
+		id, kor := uint32(key>>32), uint32(key)
+		word, k := t.ids.word[id], t.kors.word[kor]
+		di, dk := t.idDF[word], t.korDF[k]
 		if n < 3 || !ok || dk > maxDF || di > maxDF {
 			continue
 		}
@@ -121,7 +185,8 @@ func (t *termStats) best(limit int) []termPair {
 		if lift < 3 {
 			continue
 		}
-		all = append(all, termPair{word: key[0], kor: key[1], count: n, assoc: math.Round(math.Log2(lift)*100) / 100, quote: q})
+		l := t.lines[at]
+		all = append(all, termPair{word: word, kor: k, count: int(n), assoc: math.Round(math.Log2(lift)*100) / 100, quote: termQuote{h: l.h, token: l.token(id)}})
 	}
 	sort.Slice(all, func(a, b int) bool {
 		x, y := all[a], all[b]

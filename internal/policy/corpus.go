@@ -296,7 +296,7 @@ func hangulWords(text string) []string {
 			}
 		}
 		if n := utf8.RuneCountInString(w); n >= 2 && n <= 10 {
-			out = append(out, w)
+			out = append(out, strings.Clone(w)) // a copy: a slice of text kept as an index key would pin the whole file
 		}
 	}
 	return out

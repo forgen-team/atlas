@@ -284,6 +284,26 @@ func (p *Pool) Parse(ctx context.Context, lang Lang, src []byte) (*Tree, error) 
 	return newTree(src, nodes), nil
 }
 
+// Release closes the idle workers; a later Parse makes a new one. A worker's
+// memory grows to the largest file it parsed and never shrinks, so a job
+// releases them when its parsing is done instead of holding them for the
+// rest of its run and after it. Running parses are not waited for.
+func (p *Pool) Release() error {
+	var err error
+	for range p.n {
+		select {
+		case in := <-p.idle:
+			if in != nil {
+				err = errors.Join(err, in.close())
+			}
+			p.idle <- nil
+		default:
+			return err
+		}
+	}
+	return err
+}
+
 // Close waits for running parses, then releases every worker. Later Parse calls return ErrClosed.
 func (p *Pool) Close() error {
 	var err error
