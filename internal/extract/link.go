@@ -417,13 +417,17 @@ func dedupeEdges(in []edgeRow) []edgeRow {
 		ts       symRef
 		kind     string
 		lineKind int
+		op       string
 	}
 	seen := map[key]bool{}
 	out := in[:0]
 	for _, e := range in {
-		k := key{e.fromFile, e.fromSym, e.toFileID, e.to, e.kind, 0}
+		k := key{e.fromFile, e.fromSym, e.toFileID, e.to, e.kind, 0, ""}
 		if e.kind == "import" || e.kind == "submodule" || e.kind == "http" {
 			k.lineKind = e.line // one edge per import statement / call site
+		}
+		if e.kind == "db" {
+			k.op, _ = e.detail["op"].(string) // one edge per query op: a select then an insert of the same table are two
 		}
 		if seen[k] {
 			continue

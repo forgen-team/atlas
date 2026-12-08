@@ -66,6 +66,7 @@ var builtin = map[string][]string{
 	// service business: reception, billing, insurance
 	"접수": {"reception", "registration"}, "수금": {"payment", "receipt", "billing"},
 	"보험": {"insurance"}, "청구": {"claim", "billing"},
+	"여권": {"passport"}, "신분증": {"id card", "identification"}, "국적": {"nationality"}, "외국인": {"foreigner"},
 }
 
 // abbrev gives the other code spellings of a common abbreviation ("2FA" is
@@ -79,10 +80,10 @@ var abbrev = map[string][]string{
 var stopwords = set("어디 어디서 어디에 어디에서 어떻게 무엇 뭐 뭔가 왜 언제 누가 누구 어느 어떤 무슨 있나 있나요 있는 있어 있어요 있다 " +
 	"하나 하나요 하는 한다 되나 되나요 되는 된다 돼 정의 정의돼 정의되어 정의된 인가 인가요 것 곳 코드 부분 관련 그 이 저 좀 " +
 	"알려 알려줘 보여 보여줘 나요 까요 가능 가능한 여부 얼마 몇 처리 처리하나 처리되나 처리하는 다루는 쓰는 쓰나 하면 되면 때 경우 " +
-	"싶다 싶어 싶어요 싶은데 싶습니다 원해 원해요 원한다 해야 해요 해줘 해주세요 " +
+	"싶다 싶어 싶어요 싶은데 싶습니다 원해 원해요 원한다 해야 해요 해줘 해주세요 내가 제가 우리가 나는 저는 " +
 	"the and where what how does for with from this that is are which who when why do in on of to " +
 	"want wants would like should could please need needs let our we you your into about some any can all also just only " +
-	"work works working worked happen happens happened happening thing things")
+	"work works working worked happen happens happened happening thing things else")
 
 func set(words string) map[string]bool {
 	out := map[string]bool{}

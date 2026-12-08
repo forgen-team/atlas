@@ -22,6 +22,10 @@ type askInput struct {
 }
 
 type askClaim struct {
+	// Role is where the sentence sits: answer, behavior, condition, note — or,
+	// for "what does changing X reach" questions, change (must change with
+	// it), check (may break) and safe (not affected).
+	Role       string   `json:"role,omitempty"`
 	Text       string   `json:"text"`
 	Grade      string   `json:"grade"`
 	GradeLabel string   `json:"gradeLabel"`
@@ -31,7 +35,7 @@ type askClaim struct {
 
 type askEvidence struct {
 	Ref     string   `json:"ref"`
-	From    string   `json:"from"` // card | symbol | code | item
+	From    string   `json:"from"` // card | symbol | code | item | flow | impact
 	Where   string   `json:"where"`
 	Card    string   `json:"card,omitempty"`
 	Matched []string `json:"matched"`
@@ -178,7 +182,7 @@ func askResult(h header, t ask.Turn, n int) askOutput {
 		for i, e := range c.Evidence {
 			refs[i] = e.Ref
 		}
-		out.Claims = append(out.Claims, askClaim{Text: c.Text, Grade: c.Grade, GradeLabel: gradeNames[c.Grade], Conflict: c.Conflict, Refs: refs})
+		out.Claims = append(out.Claims, askClaim{Role: c.Role, Text: c.Text, Grade: c.Grade, GradeLabel: gradeNames[c.Grade], Conflict: c.Conflict, Refs: refs})
 	}
 	for _, u := range a.Unknowns {
 		out.Unknowns = append(out.Unknowns, askUnknown{Question: u.Question, Why: u.Why})

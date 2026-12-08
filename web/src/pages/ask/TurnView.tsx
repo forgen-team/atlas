@@ -33,7 +33,7 @@ const PHASES: Array<{ id: Exclude<Phase, "done">; label: MessageKey }> = [
   { id: "verifying", label: "ask.phase.verifying" },
 ];
 
-const SOURCE_LABELS: Record<PackItem["source"], MessageKey> = { card: "ask.source.card", symbol: "ask.source.symbol", code: "ask.source.code", item: "ask.source.item", flow: "ask.source.flow" };
+const SOURCE_LABELS: Record<PackItem["source"], MessageKey> = { card: "ask.source.card", symbol: "ask.source.symbol", code: "ask.source.code", item: "ask.source.item", flow: "ask.source.flow", impact: "ask.source.impact" };
 
 /** 사람이 확인하지 않은 카드에서 온 근거인지 */
 function fromCandidate(item: PackItem | undefined): boolean {
@@ -144,6 +144,9 @@ function GradeLegend({ claims }: { claims: AnswerClaim[] }) {
 type SectionId = Exclude<ClaimRole, "answer"> | "conflict";
 
 const SECTIONS: Array<{ id: SectionId; title: MessageKey }> = [
+  { id: "change", title: "ask.section.change" },
+  { id: "check", title: "ask.section.check" },
+  { id: "safe", title: "ask.section.safe" },
   { id: "behavior", title: "ask.section.behavior" },
   { id: "condition", title: "ask.section.condition" },
   { id: "conflict", title: "ask.section.conflict" },
@@ -152,12 +155,15 @@ const SECTIONS: Array<{ id: SectionId; title: MessageKey }> = [
 
 interface Numbered { claim: AnswerClaim; number: number }
 
-/** 주장을 구역으로: 짧은 답(role answer) · 기본 동작 · 조건·예외 · 서로 다른 근거(conflict, 역할과 무관) · 참고. 역할이 없는 옛 답은 null. */
+/** 영향 범위 질문의 곳 구역 — 답 바로 아래 펼쳐 둔다(코드로 보면에 접지 않는다). */
+const IMPACT_SECTIONS: ReadonlySet<SectionId> = new Set<SectionId>(["change", "check", "safe"]);
+
+/** 주장을 구역으로: 짧은 답(role answer) · 바꿀 곳·확인할 곳·영향 없는 곳(영향 범위 질문) · 기본 동작 · 조건·예외 · 서로 다른 근거(conflict, 역할과 무관) · 참고. 역할이 없는 옛 답은 null. */
 export function groupClaims(claims: AnswerClaim[]): { lead: Numbered[]; sections: Array<{ id: SectionId; items: Numbered[] }> } | null {
   if (!claims.some((c) => c.role)) { return null; }
   const numbered = claims.map((claim, i) => ({ claim, number: i + 1 }));
   const lead = numbered.filter((n) => n.claim.role === "answer");
-  const sectionOf = (c: AnswerClaim): SectionId => (c.conflict ? "conflict" : c.role === "condition" || c.role === "note" ? c.role : "behavior");
+  const sectionOf = (c: AnswerClaim): SectionId => (c.conflict ? "conflict" : c.role && c.role !== "answer" && c.role !== "behavior" ? c.role : "behavior");
   const rest = numbered.filter((n) => n.claim.role !== "answer");
   return { lead, sections: SECTIONS.map((s) => ({ id: s.id, items: rest.filter((n) => sectionOf(n.claim) === s.id) })).filter((s) => s.items.length > 0) };
 }
@@ -203,10 +209,31 @@ function AnswerLead({ claims, pack }: { claims: AnswerClaim[]; pack?: Pack }) {
   );
 }
 
-/** ④ 코드로 보면: 업무 말 답 뒤의 구역별 주장(코드 이름·근거 칩) — 기본 접힘. 역할이 없는 옛 답은 AnswerLead 가 다 그렸으니 없다. */
+/** ①-2 영향 범위 질문의 곳: 함께 바꿀 곳 · 확인할 곳 · 영향 없는 곳 — 답 바로 아래 펼침. */
+function AnswerImpact({ claims, pack }: { claims: AnswerClaim[]; pack?: Pack }) {
+  const t = useT();
+  const sections = (groupClaims(claims)?.sections ?? []).filter((s) => IMPACT_SECTIONS.has(s.id));
+  if (sections.length === 0) { return null; }
+  return (
+    <div className="flex flex-col gap-4">
+      {sections.map((s) => {
+        const title = t(SECTIONS.find((x) => x.id === s.id)!.title);
+        return (
+          <section key={s.id} aria-label={title} className={cn("flex flex-col gap-2 border-l-2 py-1 pl-3", s.id === "check" ? "border-warning" : "border-line")}>
+            <h3 className={headingClass}>{title}</h3>
+            <ClaimList items={s.items} pack={pack} label={title} />
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
+/** ④ 코드로 보면: 업무 말 답 뒤의 구역별 주장(코드 이름·근거 칩) — 기본 접힘. 역할이 없는 옛 답은 AnswerLead 가 다 그렸으니 없다. 영향 범위 구역은 AnswerImpact 가 그린다. */
 function AnswerCode({ claims, pack }: { claims: AnswerClaim[]; pack?: Pack }) {
   const t = useT();
-  const groups = groupClaims(claims);
+  const all = groupClaims(claims);
+  const groups = all ? { ...all, sections: all.sections.filter((s) => !IMPACT_SECTIONS.has(s.id)) } : null;
   if (!groups) {
     // 역할이 없는 옛 답: 문장을 나눌 수 없으니 통째로 접어 둔다(업무 말 요약 자리는 다시 묻기 안내)
     return (
@@ -502,6 +529,7 @@ export function TurnView({ turn, unknownAction, titled = false, onRetry }: { tur
       {turn.error && !onRetry ? <p role="alert" className="text-sm text-danger">{turn.error}</p> : null}
       {a && a.mode === "pack_only" && !aiOff(a) ? <PackOnlyNote reason={a.reason} /> : null}
       {hasLead(claims) ? <AnswerLead claims={claims} pack={turn.pack} /> : done && claims.length > 0 ? <ReaskNote question={turn.question} /> : null}
+      {claims.length > 0 ? <AnswerImpact claims={claims} pack={turn.pack} /> : null}
       <AnswerContext pack={turn.pack} />
       {a?.prediction ? <PredictionCompare diff={a.prediction} /> : null}
       {turn.cardId ? <SavedCard id={turn.cardId} /> : null}

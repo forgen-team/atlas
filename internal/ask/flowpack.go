@@ -323,22 +323,28 @@ func (s searcher) hintsFrom(ctx context.Context, bySource map[string][]Item) (pa
 }
 
 // flowItems finds the question's call chain and turns its steps' code into
-// pack items (scores descending in call order, so refs follow the chain).
-func (s searcher) flowItems(ctx context.Context, bySource map[string][]Item) ([]Item, *PackFlow, error) {
+// pack items (scores descending in call order, so refs follow the chain). It
+// also returns the whole traced chain (the impact map reads its tables). An
+// impact question keeps only the chain's entry: its verb ("추가하면") is the
+// change to the code, not what the API does.
+func (s searcher) flowItems(ctx context.Context, bySource map[string][]Item) ([]Item, *PackFlow, []flow.Step, error) {
 	terms := flowTerms(s.concepts)
 	hints, err := s.hintsFrom(ctx, bySource)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
-	want := intentOf(s.question)
+	want, maxItems := intentOf(s.question), flowMaxItems
+	if s.impact {
+		want, maxItems = "", impactFlowItems
+	}
 	features, _, err := narrate.Features(ctx, s.db)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	named, nameHit := featureSeeds(features, terms, s.question)
 	best, others, err := pickFlow(ctx, s.db, terms, hints, want, named, nameHit)
 	if err != nil || best == nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	tr := best.tr
 	steps := append([]flow.Step{}, tr.Callers[:min(1, len(tr.Callers))]...)
@@ -354,11 +360,11 @@ func (s searcher) flowItems(ctx context.Context, bySource map[string][]Item) ([]
 	callerTrace := flow.Trace{Steps: steps}
 	spans, err := flow.StepSpans(ctx, s.db, callerTrace, ids)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	snaps, err := s.snapshotBySource(ctx)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	pf := &PackFlow{Start: best.key, Label: best.seed.Label, More: more}
 	for _, o := range others[:min(2, len(others))] {
@@ -368,11 +374,11 @@ func (s searcher) flowItems(ctx context.Context, bySource map[string][]Item) ([]
 	byPlace := map[string]int{} // snapshot:path:start → item index
 	for n, st := range steps {
 		fs := FlowStep{Caller: n < len(tr.Callers[:min(1, len(tr.Callers))]), ID: st.ID, Parent: st.Parent, Kind: st.Kind, Label: st.Label, Sub: st.Sub, Source: st.Source, Op: st.Op, Target: st.Impact}
-		if sp, ok := spans[st.ID]; ok && len(items) < flowMaxItems {
+		if sp, ok := spans[st.ID]; ok && len(items) < maxItems {
 			if snap := snaps[sp.Source]; snap != "" {
 				idx, err := s.flowItem(ctx, &items, byPlace, snap, sp, best.seed.Matched)
 				if err != nil {
-					return nil, nil, err
+					return nil, nil, nil, err
 				}
 				if idx >= 0 {
 					fs.Ref = "#" + strconv.Itoa(idx) // resolved to E<n> after refs are assigned
@@ -383,9 +389,9 @@ func (s searcher) flowItems(ctx context.Context, bySource map[string][]Item) ([]
 	}
 	people, err := s.peopleItems(ctx, features, best.key, flowScore-flowMaxItems-1)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
-	return append(items, people...), pf, nil
+	return append(items, people...), pf, append(append([]flow.Step{}, tr.Callers...), tr.Steps...), nil
 }
 
 // flowItem adds the code of one step (the whole function when it is short)

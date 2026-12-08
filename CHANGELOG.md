@@ -2,6 +2,18 @@
 
 All notable changes to atlas are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow the `v*` tags. atlas is pre-1.0: anything may change between minor versions.
 
+## 0.5.4 — 2026-12-08
+
+### Added
+- Impact questions ("if I add a field to sign-up, how far does it reach?", Korean or English) get an impact map across repositories: the tables the change touches, where they are written and read, migrations, types, and other screens or routes that reach the same code. The answer is split into what to change together, what to check, and what is not affected, and the answer screen shows these sections. Anything outside the map is reported as unknown.
+- For an impact question, the target table comes from the data owner first (for example the person table when the new field is a person's attribute). Common suffixes such as "number", "code" or "date" no longer pull in unrelated tables, types are only those the code actually imports, and each place is listed once.
+
+### Fixed
+- Extraction: when one function reads a table and then writes to it (select, then insert), both database edges are kept. Before, only the first operation was recorded, so the insert was missing.
+
+### Upgrade notes
+- The extractor version did not change, so workspaces extracted before 0.5.4 keep the missing insert edges. Run `atlas extract <workspace> --force` once to get them.
+
 ## 0.5.3 — 2026-12-08
 
 ### Changed

@@ -51,6 +51,10 @@ const (
 	RoleBehavior  = "behavior"  // what normally happens
 	RoleCondition = "condition" // conditions, branches and exceptions
 	RoleNote      = "note"      // related background
+	// Roles of an impact question's places (Pack.Intent IntentImpact).
+	RoleChange = "change" // a place that must change with it
+	RoleCheck  = "check"  // a place using the same data that may break: check it
+	RoleSafe   = "safe"   // a place the evidence shows is not affected
 )
 
 // maxAnswerSentences: more "answer" sentences than this are not a short answer; the rest count as behavior.
@@ -136,7 +140,7 @@ func (o modelOutput) sentences() []verify.Sentence {
 // roleOf keeps the roles this screen knows; anything else (or none) is "".
 func roleOf(raw string) string {
 	switch r := strings.ToLower(strings.TrimSpace(raw)); r {
-	case RoleAnswer, RoleBehavior, RoleCondition, RoleNote:
+	case RoleAnswer, RoleBehavior, RoleCondition, RoleNote, RoleChange, RoleCheck, RoleSafe:
 		return r
 	}
 	return ""

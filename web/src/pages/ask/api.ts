@@ -5,7 +5,7 @@ import type { Card, Evidence, Grade, Verification } from "@/src/shared/api/knowl
 import { apiBase } from "@/src/shared/config/runtime";
 import { withNoise } from "@/src/shared/lib/noise";
 
-export type PackSource = "card" | "symbol" | "code" | "item" | "flow";
+export type PackSource = "card" | "symbol" | "code" | "item" | "flow" | "impact";
 
 export interface PackItem {
   ref: string;
@@ -31,6 +31,25 @@ export interface Pack {
   hidden?: number;
   /** 질문의 API 호출 사슬(정적 분석) — 찾았을 때만. 단계의 ref 가 그 코드의 근거 항목 */
   flow?: PackFlow;
+  /** "바꾸면 어디까지 닿나" 질문(impact)이면 그 표시 */
+  intent?: "impact";
+  /** 영향 범위 질문의 영향 지도(정적 분석): 바뀌는 데이터(표)와 그것을 정의·이관·쓰기·읽기·타입·호출하는 곳 */
+  impact?: PackImpact;
+}
+
+export interface PackImpactPlace {
+  kind: "define" | "migration" | "write" | "read" | "type" | "screen";
+  op?: string;
+  source: string;
+  path: string;
+  symbol?: string;
+  line?: number;
+  via?: string;
+  ref?: string;
+}
+
+export interface PackImpact {
+  tables: Array<{ name: string; why: string[]; places: PackImpactPlace[]; more?: number }>;
 }
 
 export interface PackFlowStep {
@@ -65,8 +84,8 @@ export interface Cited {
   verify: Verification;
 }
 
-/** 답에서 문장이 맡은 자리(서버 internal/ask Role*) — 역할 전에 저장한 답은 없다. */
-export type ClaimRole = "answer" | "behavior" | "condition" | "note";
+/** 답에서 문장이 맡은 자리(서버 internal/ask Role*) — 역할 전에 저장한 답은 없다. change·check·safe 는 영향 범위 질문의 곳. */
+export type ClaimRole = "answer" | "behavior" | "condition" | "note" | "change" | "check" | "safe";
 
 export interface AnswerClaim {
   role?: ClaimRole;

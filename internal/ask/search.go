@@ -24,6 +24,7 @@ type searcher struct {
 	concepts  []Concept
 	snapshots []string
 	question  string
+	impact    bool // an impact question (IntentImpact)
 }
 
 func (s searcher) search(ctx context.Context, source string) ([]Item, error) {

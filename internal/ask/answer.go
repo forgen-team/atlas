@@ -38,8 +38,26 @@ Output: only the JSON schema below.
  "unknowns":[{"question":"a question to ask the people who keep this code","evidenceIds":["E1"],"missing":"the code or branch the evidence does not show","lookNext":["a file or function named in the evidence"]}],
  "unseen":["what this evidence pack may not have seen"]}`
 
-// contractFor is the L6 system prompt in language l.
-func contractFor(l outlang.Lang) string { return l.Fill(contract) }
+// impactContract is added to the contract for an impact question (Pack.Intent
+// IntentImpact): the answer is the reach of the change, sorted by what to do
+// with each place, not a walk through today's flow.
+const impactContract = `
+This question asks what a change would reach or break (impact). Answer with places, not with today's flow:
+- The "answer" sentences say in business words how far the change reaches: which screens, services, records and outputs.
+- Then one sentence per place, naming its repository and file or function: role "change" for a place that must change with it (where the data is defined, migrated, stored, accepted as input or typed), role "check" for a place that uses the same data and may break or must be checked (other entry points, services, screens, outputs, events), role "safe" only when the evidence shows the place is not affected.
+- Use the impact map given after the evidence: every place listed there with an evidence id gets a "change" or "check" sentence citing that id. A place listed without an evidence id, or a place the evidence does not show, goes into unknowns (lookNext names it), never into a sentence.
+- At most 2 "behavior" sentences about the current flow; leave out "condition" and "note" unless they decide whether a place breaks.
+- Order sentences: answer, change, check, safe, behavior.`
+
+// contractFor is the L6 system prompt in language l; impact adds the rules
+// of an impact question.
+func contractFor(l outlang.Lang, impact bool) string {
+	c := contract
+	if impact {
+		c = strings.Replace(contract, "\n{language}", impactContract+"\n{language}", 1)
+	}
+	return l.Fill(c)
+}
 
 // prompt renders the question and the sendable pack items in the shared
 // §6.3 format (internal/verify). Items the do-not-send list refuses are left
@@ -57,6 +75,7 @@ func prompt(pack Pack, deny redact.Denylist) (user string, sent []string) {
 		sent = append(sent, it.Ref)
 	}
 	b.WriteString(flowPrompt(pack.Flow))
+	b.WriteString(impactPrompt(pack.Impact))
 	return b.String(), sent
 }
 
@@ -73,7 +92,7 @@ func generate(ctx context.Context, db *sql.DB, client *egress.Client, pack Pack,
 		return Answer{}, err
 	}
 	user, sent := prompt(pack, settings.Denylist())
-	req := egress.Request{Request: llm.Request{Point: llm.L6, System: contractFor(outlang.ForQuestion(pack.Question, lang)), User: user, JSON: true, MaxTokens: 4096, Timeout: LLMTimeout},
+	req := egress.Request{Request: llm.Request{Point: llm.L6, System: contractFor(outlang.ForQuestion(pack.Question, lang), pack.Intent == IntentImpact), User: user, JSON: true, MaxTokens: 4096, Timeout: LLMTimeout},
 		EvidenceIDs: labels(only(pack.Items, sent))}
 	var res llm.Result
 	var out modelOutput

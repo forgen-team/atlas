@@ -12,7 +12,7 @@ inputs:
   atlas-version:
     description: >-
       Release tag of the atlas binary (e.g. v0.5.0). Empty: the release matching the
-      tag this action is used at (e.g. @v0.5.3); with no such
+      tag this action is used at (e.g. @v0.5.4); with no such
       release (or @main / a commit SHA), atlas is built from this action's source.
     required: false
     default: ""

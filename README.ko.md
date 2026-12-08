@@ -175,7 +175,7 @@ atlas review-pr acme --pr 1501 --format json --lang en                          
 - 규칙마다 근거가 **바뀐 줄**에 있는지, 바뀐 파일의 다른 줄인지 적는다. 바뀐 줄에 있는데 어느 카드도 덮지 않는 규칙 같은 조건(권한·역할 조건, 조기 반환, 아직 카드가 없는 규칙 후보)은 규칙 아래에 따로 적어, 카드가 생기기 전에도 권한 변경이 보인다. 걸린 규칙이 0이면 이유(정책 카드가 아직 없음 · 바뀐 파일이 코드 지도 밖 · 어느 카드도 변경을 가리키지 않음)를 한 줄로 적는다.
 - 머리의 빠진 테스트 수는 그 절이 나열하는 파일 수와 같다(이름 규칙, 정적 그래프는 근거만 더한다).
 - 코멘트 언어는 CLI 언어 규칙을 따른다(`--lang` → `ATLAS_LANG` → 로캘 → 영어).
-- GitHub Action: [`docs/examples/atlas-review.yml`](docs/examples/atlas-review.yml) 을 `.github/workflows/` 에 복사하고 액션을 전체 릴리스 태그(예시는 `v0.5.3` — `v0` 같은 이동 태그는 없다) 또는 커밋 SHA 로 고정한다. 릴리스 태그면 러너는 그 릴리스의 리눅스 바이너리(`atlas-<태그>-linux-<arch>.tar.gz`, `checksums.txt` 로 검사)를 받아 쓰고, 커밋 SHA·브랜치면 소스에서 빌드한다. 그다음 `atlas init` → `review-pr` 을 돌리고, 표식(`<!-- atlas-review-pr -->`)이 붙은 코멘트 **하나를** 새 커밋마다 고친다. 쓰기 권한은 `pull-requests: write` 하나(`contents: read` 는 checkout 용). 포크 PR 은 토큰이 읽기 전용이라 작업 요약에만 남는다.
+- GitHub Action: [`docs/examples/atlas-review.yml`](docs/examples/atlas-review.yml) 을 `.github/workflows/` 에 복사하고 액션을 전체 릴리스 태그(예시는 `v0.5.4` — `v0` 같은 이동 태그는 없다) 또는 커밋 SHA 로 고정한다. 릴리스 태그면 러너는 그 릴리스의 리눅스 바이너리(`atlas-<태그>-linux-<arch>.tar.gz`, `checksums.txt` 로 검사)를 받아 쓰고, 커밋 SHA·브랜치면 소스에서 빌드한다. 그다음 `atlas init` → `review-pr` 을 돌리고, 표식(`<!-- atlas-review-pr -->`)이 붙은 코멘트 **하나를** 새 커밋마다 고친다. 쓰기 권한은 `pull-requests: write` 하나(`contents: read` 는 checkout 용). 포크 PR 은 토큰이 읽기 전용이라 작업 요약에만 남는다.
 
 ## 평가
 

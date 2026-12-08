@@ -386,6 +386,24 @@ describe("대화 — 단독판(S)", () => {
     expect(within(code).getByRole("button", { name: "근거 token.ts:1-4 펼치기" })).toBeInTheDocument();
   });
 
+  it("영향 범위 질문: 함께 바꿀 곳·확인할 곳은 답 바로 아래 펼쳐 있고, 기본 동작만 「코드로 보면」에 접힌다", async () => {
+    const claims = [
+      { ...CLAIM, text: "환자 정보가 접수와 청구서까지 닿는다.", evidence: [], role: "answer" as const },
+      { ...CLAIM, text: "`createAuthToken` 마이그레이션도 함께 바꿔야 한다.", role: "change" as const },
+      { ...CLAIM, text: "`createAuthToken` 을 읽는 청구서도 확인해야 한다.", role: "check" as const },
+      { ...CLAIM, role: "behavior" as const },
+    ];
+    mockApi(routes("S", { "GET /v1/workspaces/ws1/ask/threads/t1": thread({ pack: { ...PACK, intent: "impact" }, answer: { ...ANSWER, claims } }) }));
+    renderApp("/answers/t1");
+    const change = await screen.findByRole("region", { name: "함께 바꿔야 하는 곳" });
+    expect(change).toHaveTextContent("마이그레이션도 함께 바꿔야 한다");
+    expect(screen.getByRole("region", { name: "확인해야 하는 곳(깨질 수 있음)" })).toHaveTextContent("청구서도 확인해야 한다");
+    expect(screen.queryByRole("region", { name: "영향 없는 것으로 보이는 곳" })).toBeNull();
+    const fold = screen.getByRole("button", { name: /코드로 보면/ });
+    expect(fold).toHaveAttribute("aria-expanded", "false");
+    expect(fold).toHaveTextContent("1");
+  });
+
   it("근거 칩을 누르면 원문이 열린다(폰: 하단 Sheet)", async () => {
     mockApi(routes("S"));
     renderApp("/answers/t1");

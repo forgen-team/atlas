@@ -67,6 +67,10 @@ type Pack struct {
 	// Flow is the static call chain of the API the question is about, when
 	// one was found; its steps' code are the first items (SourceFlow).
 	Flow *PackFlow `json:"flow,omitempty"`
+	// Intent is IntentImpact when the question asks what a change reaches;
+	// Impact is then its impact map (SourceImpact items), when tables were found.
+	Intent string      `json:"intent,omitempty"`
+	Impact *PackImpact `json:"impact,omitempty"`
 }
 
 // key identifies the place an item points at (for dedupe and the hash).
@@ -94,6 +98,10 @@ func BuildPack(ctx context.Context, db *sql.DB, workspaceID, question string) (P
 		return Pack{}, err
 	}
 	p := Pack{Question: question, SnapshotGroup: group, Concepts: concepts, Items: []Item{}}
+	impact := impactQuestion(question)
+	if impact {
+		p.Intent, p.Concepts = IntentImpact, subjectConcepts(concepts)
+	}
 	if len(p.Concepts) == 0 {
 		p.Hash = hashItems(nil)
 		return p, nil
@@ -102,7 +110,7 @@ func BuildPack(ctx context.Context, db *sql.DB, workspaceID, question string) (P
 	if err != nil {
 		return Pack{}, err
 	}
-	s := searcher{db: db, ws: workspaceID, concepts: p.Concepts, snapshots: splitGroup(group), question: question}
+	s := searcher{db: db, ws: workspaceID, concepts: p.Concepts, snapshots: splitGroup(group), question: question, impact: impact}
 	bySource := map[string][]Item{}
 	for _, src := range sourceOrder {
 		list, err := s.search(ctx, src)
@@ -115,17 +123,32 @@ func BuildPack(ctx context.Context, db *sql.DB, workspaceID, question string) (P
 		bySource[src] = adjust(list, (meaningful(p.Concepts)+1)/2)
 	}
 	dropAside(bySource, p.Concepts)
-	flowItems, pf, err := s.flowItems(ctx, bySource)
+	flowItems, pf, chain, err := s.flowItems(ctx, bySource)
 	if err != nil {
 		return Pack{}, fmt.Errorf("ask: flow: %w", err)
 	}
-	p.Items = append(flowItems, pick(bySource, MaxItems-len(flowItems), flowItems)...)
+	taken := append([]Item{}, flowItems...)
+	var pi *PackImpact
+	if impact {
+		targets, err := s.impactTargets(ctx, chain, flowItems)
+		if err != nil {
+			return Pack{}, fmt.Errorf("ask: impact: %w", err)
+		}
+		impactItems, m, hidden, err := s.impactItems(ctx, targets, flowItems, nf)
+		if err != nil {
+			return Pack{}, fmt.Errorf("ask: impact: %w", err)
+		}
+		pi, p.Hidden = m, p.Hidden+hidden
+		taken = append(taken, impactItems...)
+	}
+	p.Items = append(taken, pick(bySource, MaxItems-len(taken), taken)...)
 	sortItems(p.Items)
 	for i := range p.Items {
 		p.Items[i].Ref = "E" + strconv.Itoa(i+1)
 		p.Items[i].Label = egress.Label(p.Items[i].Evidence)
 	}
 	p.Flow = linkFlow(pf, flowItems, p.Items)
+	p.Impact = linkImpact(pi, p.Items)
 	p.Hash = hashItems(p.Items)
 	return p, nil
 }

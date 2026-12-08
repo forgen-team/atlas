@@ -99,3 +99,20 @@ func TestDrizzleOps(t *testing.T) {
 		t.Errorf("relational queries: %+v", f.relQueries)
 	}
 }
+
+// A function that looks a row up and inserts it when missing keeps both db
+// edges: one per query op, not one per table.
+func TestDedupeEdgesKeepsEachDBOp(t *testing.T) {
+	to := symRef{file: 1, sym: 0}
+	db := func(op string) edgeRow {
+		return edgeRow{fromFile: 0, fromSym: 2, toFileID: 9, to: to, kind: "db", detail: map[string]any{"table": "patients", "op": op}}
+	}
+	got := dedupeEdges([]edgeRow{db("select"), db("insert"), db("select"), db("insert")})
+	var ops []string
+	for _, e := range got {
+		ops = append(ops, e.detail["op"].(string))
+	}
+	if !slices.Equal(ops, []string{"select", "insert"}) {
+		t.Errorf("db edges kept %v, want [select insert]", ops)
+	}
+}
