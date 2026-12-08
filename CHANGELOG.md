@@ -2,6 +2,11 @@
 
 All notable changes to atlas are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow the `v*` tags. atlas is pre-1.0: anything may change between minor versions.
 
+## 0.5.6 — 2026-12-08
+
+### Added
+- MCP: every tool answer carries `indexedSources` in its JSON head — one entry per code source with the `commit`, `committedAt` and `snapshotAt` of the latest finished snapshot, and `indexedAt` when its code index was built with this atlas's extract version. It is read again on every answer, so a client can compare `commit` with its own checkout to tell whether the index is behind. Left out when the workspace has no code snapshot; document sources are not listed. See the field table in `docs/MCP.md` (Korean: `docs/MCP.ko.md`).
+
 ## 0.5.5 — 2026-12-08
 
 ### Fixed

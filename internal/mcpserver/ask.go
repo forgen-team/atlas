@@ -120,7 +120,7 @@ func (s *Server) ask(ctx context.Context, in askInput) (*mcp.CallToolResult, err
 		notes = append(notes, "Could not get an AI answer: "+clip(askErr.Error(), 200))
 	}
 	return fit(clampLimit(in.Limit), func(n int) (rendered, error) {
-		out := askResult(h.header(notes...), turn, n)
+		out := askResult(h.header(ctx, notes...), turn, n)
 		var sum string
 		switch out.Mode {
 		case ask.ModeLLM:

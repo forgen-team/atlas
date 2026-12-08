@@ -28,11 +28,11 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0 # the base commit and the git history (people to ask) must be there
           persist-credentials: false
-      # Pinned to v0.5.5, the release this file came with. To upgrade, change it to a
+      # Pinned to v0.5.6, the release this file came with. To upgrade, change it to a
       # newer full release tag (there is no moving tag such as v0) or, stricter, a full commit
       # SHA. At a release tag the action downloads that release's Linux binary (checked
       # against checksums.txt); at a commit SHA or a branch it builds atlas from source.
-      - uses: forgen-team/atlas/.github/actions/atlas-review@v0.5.5
+      - uses: forgen-team/atlas/.github/actions/atlas-review@v0.5.6
         with:
           lang: en # ko for a Korean comment
           card-titles: true # false leaves policy card titles out (when they are internal wording)

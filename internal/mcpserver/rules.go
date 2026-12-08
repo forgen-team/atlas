@@ -89,7 +89,7 @@ func (s *Server) rules(ctx context.Context, in rulesInput) (*mcp.CallToolResult,
 		}
 		return fit(maxLimit, func(n int) (rendered, error) {
 			rc := toRuleCard(c, areas, n, true)
-			out := rulesOutput{header: h.header(), Grades: gradeNames, Cards: topN([]ruleCard{rc}, 1)}
+			out := rulesOutput{header: h.header(ctx), Grades: gradeNames, Cards: topN([]ruleCard{rc}, 1)}
 			return rendered{summary: fmt.Sprintf("Card %s '%s' — %s · %s · %d claims", c.ID, c.Title, gradeNames[c.Grade], c.Status, len(c.Claims)), body: out}, nil
 		})
 	}
@@ -117,7 +117,7 @@ func (s *Server) rules(ctx context.Context, in rulesInput) (*mcp.CallToolResult,
 			}
 			shown = append(shown, toRuleCard(full, areas, claimsShown, false))
 		}
-		out := rulesOutput{header: h.header(), Grades: gradeNames, Cards: list[ruleCard]{Total: len(kept), Items: shown}}
+		out := rulesOutput{header: h.header(ctx), Grades: gradeNames, Cards: list[ruleCard]{Total: len(kept), Items: shown}}
 		byGrade := map[string]int{}
 		for _, c := range kept {
 			byGrade[c.Grade]++

@@ -148,7 +148,7 @@ func (s *Server) findCode(ctx context.Context, in findInput) (*mcp.CallToolResul
 		}
 	}
 	return fit(clampLimit(in.Limit), func(n int) (rendered, error) {
-		out := findOutput{header: h.header(), Query: q, Terms: terms}
+		out := findOutput{header: h.header(ctx), Query: q, Terms: terms}
 		var parts []string
 		add := func(name string, total int) { parts = append(parts, fmt.Sprintf("%s %d", name, total)) }
 		if want("file") {

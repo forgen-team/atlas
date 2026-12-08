@@ -404,6 +404,20 @@ describe("대화 — 단독판(S)", () => {
     expect(fold).toHaveTextContent("1");
   });
 
+  it("영향 범위 질문: 영향 없다고 본 곳이 있으면 「영향 없는 것으로 보이는 곳」 구역에 펼쳐 보인다", async () => {
+    const claims = [
+      { ...CLAIM, text: "환자 정보가 접수까지 닿는다.", evidence: [], role: "answer" as const },
+      { ...CLAIM, text: "`createAuthToken` 마이그레이션도 함께 바꿔야 한다.", role: "change" as const },
+      { ...CLAIM, text: "`createAuthToken` 과 무관한 통계 화면은 영향이 없어 보인다.", role: "safe" as const },
+    ];
+    mockApi(routes("S", { "GET /v1/workspaces/ws1/ask/threads/t1": thread({ pack: { ...PACK, intent: "impact" }, answer: { ...ANSWER, claims } }) }));
+    renderApp("/answers/t1");
+    const safe = await screen.findByRole("region", { name: "영향 없는 것으로 보이는 곳" });
+    expect(safe).toHaveTextContent("통계 화면은 영향이 없어 보인다");
+    expect(screen.getByRole("region", { name: "함께 바꿔야 하는 곳" })).toHaveTextContent("마이그레이션도 함께 바꿔야 한다");
+    expect(screen.queryByRole("region", { name: "확인해야 하는 곳(깨질 수 있음)" })).toBeNull();
+  });
+
   it("근거 칩을 누르면 원문이 열린다(폰: 하단 Sheet)", async () => {
     mockApi(routes("S"));
     renderApp("/answers/t1");

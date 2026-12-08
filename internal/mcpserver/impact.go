@@ -170,7 +170,7 @@ func (s *Server) impact(ctx context.Context, in impactInput) (*mcp.CallToolResul
 		return nil, err
 	}
 	return fit(clampLimit(in.Limit), func(n int) (rendered, error) {
-		out := impactOutput{header: h.header(notes...), SeedFrom: sd.from, Seeds: nodeNames(g.Seeds), Start: sd.start,
+		out := impactOutput{header: h.header(ctx, notes...), SeedFrom: sd.from, Seeds: nodeNames(g.Seeds), Start: sd.start,
 			Files: topN(rankedFiles(g.Ranked), n), APIs: topN(apis, n), Tables: topN(tablesOf(g), n), Areas: topN(areas, n),
 			Policies: topN(policiesOf(g), n), People: peopleOf(g.AskPeople),
 			Tests:   impactTests{Files: topN(nodeNames(g.Tests.Files), n), Untested: g.Tests.Untested},

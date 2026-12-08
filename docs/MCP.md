@@ -10,7 +10,18 @@ Local to this Mac, stdio, read-only. Setup: [README](../README.md#use-from-claud
   The workspace is chosen from the argument, then `atlas mcp --workspace` (or `ATLAS_MCP_WORKSPACE`), then the only one if there is just one. If none can be chosen, the tool returns an error listing the names that exist.
 - Answers: the first line is a summary, the second line is one JSON object. Lists are `{"total": all, "items": [top N]}`.
   If the JSON grows past 24 KB, N is halved and the answer rebuilt.
-- JSON head: `workspace`, `notes` (warnings such as a stale code index, files that were not found, start points chosen by inference).
+- JSON head: `workspace`, `notes` (warnings such as a stale code index, files that were not found, start points chosen by inference), `indexedSources`.
+- `indexedSources` (left out when the workspace has no code snapshot): one entry per code source, sorted by name, for the latest finished snapshot — the one code, API and table results are read from. It is read again on every answer, so a collection the atlas app finishes while the server runs shows up at once. Compare `commit` with your own checkout to tell whether the index is behind.
+
+  | field | meaning |
+  |---|---|
+  | `source` | source (repository) name |
+  | `commit` | the commit the snapshot pinned (full SHA) |
+  | `committedAt` | that commit's committer date (RFC 3339); left out when it was not recorded |
+  | `snapshotAt` | when atlas pinned the commit |
+  | `indexedAt` | when the code index (extract) of that snapshot finished with this atlas's extract version. Left out: not indexed yet, or indexed by another atlas version — code, API and table results then leave this source out |
+
+  Document sources (Confluence, Jira, …) have no commit and are not listed. If the list cannot be read, the answer still comes back and `notes` says so.
 - Location notation: code `repo:path[:line]`, symbol `repo:path#symbol`, evidence `repo/path:start-end @commit`.
 - Evidence grades: `code` confirmed by code · `doc` backed by documents · `inferred` inferred · `unknown` no evidence.
 - Bad input (an empty question, a card id that does not exist, ...) is returned as an `isError` tool error with the reason, not as a protocol error.

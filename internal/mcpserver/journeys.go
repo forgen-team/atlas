@@ -111,7 +111,7 @@ func (s *Server) journeys(ctx context.Context, in journeysInput) (*mcp.CallToolR
 			}
 		}
 		sum := fmt.Sprintf("%d user journeys (%d described) — top %d. Use the id for details", l.Total, narrated, len(l.Items))
-		return rendered{summary: sum, body: journeysOutput{header: h.header(), Journeys: &l}}, nil
+		return rendered{summary: sum, body: journeysOutput{header: h.header(ctx), Journeys: &l}}, nil
 	})
 }
 
@@ -165,7 +165,7 @@ func (s *Server) journey(ctx context.Context, h *wsHandle, id string, limit int)
 	}
 	return fit(max(clampLimit(limit), 30), func(n int) (rendered, error) {
 		tl := topN(trace, n)
-		out := journeysOutput{header: h.header(notes...), Journey: &row, Stale: stale, Steps: steps, Trace: &tl}
+		out := journeysOutput{header: h.header(ctx, notes...), Journey: &row, Stale: stale, Steps: steps, Trace: &tl}
 		sum := fmt.Sprintf("Journey '%s' — %d step descriptions · %d code-flow steps (top %d)", row.Name, len(steps), tl.Total, len(tl.Items))
 		return rendered{summary: sum, body: out}, nil
 	})

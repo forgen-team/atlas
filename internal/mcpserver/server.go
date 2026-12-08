@@ -92,9 +92,15 @@ type common struct {
 type header struct {
 	Workspace string   `json:"workspace"`
 	Notes     []string `json:"notes,omitempty"`
+	// IndexedSources is, per code source, the commit the answer is read from.
+	IndexedSources []indexedSource `json:"indexedSources,omitempty"`
 }
 
-func (h *wsHandle) header(extra ...string) header {
+func (h *wsHandle) header(ctx context.Context, extra ...string) header {
 	notes := append(append([]string{}, h.notes...), extra...)
-	return header{Workspace: h.info.Name, Notes: notes}
+	idx, err := h.indexedSources(ctx)
+	if err != nil {
+		notes = append(notes, "Could not read which commits are indexed: "+err.Error())
+	}
+	return header{Workspace: h.info.Name, Notes: notes, IndexedSources: idx}
 }
