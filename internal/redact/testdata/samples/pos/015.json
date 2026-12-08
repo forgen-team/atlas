@@ -1,0 +1,4 @@
+{
+  "alert_url": "https://{{SLACK_WEBHOOK_PREFIX}}T0000FAKE/B0000FAKE/FAKEFAKEFAKEFAKE15",
+  "note": "import icon from './icon@2x.png'"
+}

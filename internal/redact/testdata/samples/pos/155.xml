@@ -1,0 +1,6 @@
+<fixture>
+  <item>Authorization: Bearer eyJhbGciOiJub25lIn0.eyJzdWIiOiJmYWtlLXVzZXIifQ.FAKESIGNATURE155</item>
+  <item>residentNo: 8108101300000</item>
+  <item>cardNo: 2221 0000 0000 0009</item>
+  <!-- const MAX_ROWS = 1000000 -->
+</fixture>

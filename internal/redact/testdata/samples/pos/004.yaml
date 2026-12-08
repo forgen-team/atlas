@@ -1,0 +1,4 @@
+fixture:
+  이메일: "user4@example.com"
+  slack: "{{SLACK_BOT_PREFIX}}000000000000-FAKEFAKE000005"
+# ts: 1700000000000

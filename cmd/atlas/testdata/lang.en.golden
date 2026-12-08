@@ -1,0 +1,14 @@
+$ atlas init
+[1/7] Find repositories … 1 (left out, no commit yet: empty) (T)
+[2/7] Workspace … acme created (T)
+[3/7] Add git sources … new 1 · already there 0 (T)
+[4/7] Collect (snapshots, git history) … snapshots 1 (unchanged 0) (T)
+[5/7] Read code (symbols, imports, calls, routes) … repositories 1 · files 1 · symbols 1 · routes 0 (T)
+[6/7] Map (components, areas, system cards) … components 1 · area candidates 0 · system cards 1 (T)
+[7/7] Policy candidates (no LLM) … policy candidates 0 · terms 0 · questions 0 (T)
+Done — T in total
+UI: run `atlas --data-dir DIR`, then open http://127.0.0.1:4720/?ws=ID
+$ atlas ws
+Created the workspace: empty-ws (ID)
+$ atlas sync
+No git sources are registered.

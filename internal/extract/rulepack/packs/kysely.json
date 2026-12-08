@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "name": "kysely",
+  "version": "1.0.0",
+  "language": "javascript",
+  "description": "kysely-style query builders that name a table by a string: db.selectFrom('t')",
+  "tableStrings": {
+    "ops": {
+      "selectFrom": "select", "insertInto": "insert", "updateTable": "update", "deleteFrom": "delete",
+      "mergeInto": "merge", "replaceInto": "insert",
+      "innerJoin": "select", "leftJoin": "select", "rightJoin": "select", "fullJoin": "select"
+    },
+    "tableArg": 0
+  }
+}

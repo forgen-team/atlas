@@ -1,0 +1,4 @@
+# name	URL	pinned commit	license	what it shows
+nest-admin	https://github.com/buqiyuan/nest-admin	5b549e540d52d04f08d26ded192a455a8e4c058d	MIT	Nest controller routes · TypeORM entities · permission and validation rules
+vue3-antdv-admin	https://github.com/buqiyuan/vue3-antdv-admin	6a112f4a47f8992192c1a4214519b525dae38e9a	MIT	Vue Router screens → axios calls → nest-admin routes (journeys)
+saas-starter	https://github.com/nextjs/saas-starter	6e33e58b1e553a41fe22e6b941a7229a002de361	MIT	Next.js screens · drizzle tables · team and plan rules

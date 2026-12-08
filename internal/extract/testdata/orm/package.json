@@ -1,0 +1,1 @@
+{ "name": "orm-fixtures", "private": true, "workspaces": ["services/*"] }

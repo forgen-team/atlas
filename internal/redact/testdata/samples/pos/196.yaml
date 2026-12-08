@@ -1,0 +1,4 @@
+fixture:
+  contact: "customer+1196@example.org"
+  slack: "{{SLACK_BOT_PREFIX}}000000000000-FAKEFAKE000197"
+# ts: 1700000000000

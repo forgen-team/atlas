@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "name": "client-routers",
+  "version": "1.0.0",
+  "language": "javascript",
+  "description": "Vue Router and React Router route records { path, component, children }",
+  "clientRoutes": {
+    "frameworks": [
+      { "name": "vue-router", "deps": ["vue-router"] },
+      { "name": "react-router", "deps": ["react-router", "react-router-dom"], "markerKeys": ["element"] }
+    ],
+    "pathKey": "path",
+    "childrenKey": "children",
+    "routeKeys": ["component", "components", "children", "redirect", "element", "lazy", "Component"],
+    "componentKeys": ["component", "element", "Component", "lazy"]
+  }
+}

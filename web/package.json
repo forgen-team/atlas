@@ -1,0 +1,50 @@
+{
+  "name": "atlas-web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "lint": "eslint src",
+    "test": "vitest run",
+    "build:internal": "vite build --mode internal"
+  },
+  "dependencies": {
+    "@wooo-jin/tailwind-preset": "file:vendor/wooo-jin-tailwind-preset-0.1.0-beta.0.tgz",
+    "@wooo-jin/tokens": "file:vendor/wooo-jin-tokens-0.1.0-beta.5.tgz",
+    "@wooo-jin/ui": "file:vendor/wooo-jin-ui-0.1.0-beta.46.tgz",
+    "@tanstack/react-query": "^5.108.4",
+    "@xyflow/react": "^12.12.1",
+    "elkjs": "^0.12.2",
+    "lucide-react": "^0.460.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-router-dom": "^7.13.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.2",
+    "@wooo-jin/eslint-plugin": "file:vendor/wooo-jin-eslint-plugin-0.1.0-beta.1.tgz",
+    "@wooo-jin/postcss-shadow-scope": "file:vendor/wooo-jin-postcss-shadow-scope-0.1.0-beta.1.tgz",
+    "@module-federation/vite": "1.24.1",
+    "@testing-library/dom": "^10.4.1",
+    "@testing-library/jest-dom": "^6.9.1",
+    "@testing-library/react": "^16.3.2",
+    "@types/react": "^18.3.27",
+    "@types/react-dom": "^18.3.7",
+    "@vitejs/plugin-react": "^4.3.4",
+    "autoprefixer": "^10.4.23",
+    "eslint": "^9.39.2",
+    "eslint-plugin-react": "^7.37.5",
+    "eslint-plugin-react-hooks": "^5.2.0",
+    "eslint-plugin-unicorn": "^54.0.0",
+    "jsdom": "^25.0.1",
+    "postcss": "^8.5.6",
+    "tailwindcss": "^3.4.19",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.51.0",
+    "vite": "^5.4.21",
+    "vitest": "^3.2.7"
+  }
+}

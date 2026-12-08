@@ -1,0 +1,6 @@
+<fixture>
+  <item>session eyJhbGciOiJub25lIn0.eyJzdWIiOiJmYWtlLXVzZXIifQ.FAKESIGNATURE251</item>
+  <item>residentNo: 030311-3300000</item>
+  <item>pan: 4000000000000002</item>
+  <!-- const MAX_ROWS = 1000000 -->
+</fixture>

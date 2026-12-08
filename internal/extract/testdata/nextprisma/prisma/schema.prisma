@@ -1,0 +1,15 @@
+model Website {
+  id     String  @id @db.Uuid
+  name   String
+  teamId String? @map("team_id")
+  team   Team?   @relation(fields: [teamId], references: [id])
+
+  @@map("website")
+}
+
+model Team {
+  id       String    @id
+  websites Website[]
+
+  @@map("team")
+}

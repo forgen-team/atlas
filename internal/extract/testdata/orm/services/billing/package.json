@@ -1,0 +1,1 @@
+{ "name": "@fx/billing", "dependencies": { "@prisma/client": "^5.20.0", "express": "^4.21.0" } }

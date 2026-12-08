@@ -1,0 +1,4 @@
+fixture:
+  pem: "{{PRIVATE_KEY_BEGIN}}\nFAKEKEYBODY124\n{{PRIVATE_KEY_END}}"
+  foreignerRrn: "900820-6299999"
+# ts: 1700000000000

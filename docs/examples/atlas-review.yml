@@ -1,0 +1,39 @@
+# atlas PR review comment — copy this file to .github/workflows/atlas-review.yml.
+# When a PR is opened or gets new commits, one comment is added and then kept up to date
+# (comments do not pile up). No LLM is called; the comment carries paths, symbol names and
+# counts, never source code.
+name: atlas review
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+# The only write permission is pull-requests. contents: read is for actions/checkout.
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: atlas-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0 # the base commit and the git history (people to ask) must be there
+          persist-credentials: false
+      # Pinned to v0.5.3, the release this file came with. To upgrade, change it to a
+      # newer full release tag (there is no moving tag such as v0) or, stricter, a full commit
+      # SHA. At a release tag the action downloads that release's Linux binary (checked
+      # against checksums.txt); at a commit SHA or a branch it builds atlas from source.
+      - uses: forgen-team/atlas/.github/actions/atlas-review@v0.5.3
+        with:
+          lang: en # ko for a Korean comment
+          card-titles: true # false leaves policy card titles out (when they are internal wording)
+          # atlas-version: v0.5.0 # a release binary other than the one matching the tag above

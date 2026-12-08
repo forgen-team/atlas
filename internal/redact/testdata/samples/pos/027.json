@@ -1,0 +1,4 @@
+{
+  "jwt": "eyJhbGciOiJub25lIn0.eyJzdWIiOiJmYWtlLXVzZXIifQ.FAKESIGNATURE27",
+  "note": "const MAX_ROWS = 1000000"
+}

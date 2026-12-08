@@ -1,0 +1,6 @@
+<fixture>
+  <item>대상자: 정자차 (1990-01-01)</item>
+  <item>{{PRIVATE_KEY_BEGIN}} FAKEKEYBODY120 {{PRIVATE_KEY_END}}</item>
+  <item>foreignerRrn: 650813-6567890</item>
+  <!-- import icon from './icon@2x.png' -->
+</fixture>

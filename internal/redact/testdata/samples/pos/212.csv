@@ -1,0 +1,4 @@
+id,note,memo
+1,mail: kim.fake212@mall.example.co.kr,ts: 1700000000000
+2,slack: {{SLACK_BOT_PREFIX}}000000000000-FAKEFAKE000213,ts: 1700000000000
+3,provider: {{ANTHROPIC_KEY_PREFIX}}api03-fakefakefakefakefake214,ts: 1700000000000

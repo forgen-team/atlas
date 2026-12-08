@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "name": "prisma-schema",
+  "version": "1.0.0",
+  "language": "prisma",
+  "description": "Prisma schema models → tables: fields (scalar types), @id / @@id, optional ?, @map / @@map, @relation(fields, references) foreign keys",
+  "schemaTables": { "format": "prisma" }
+}

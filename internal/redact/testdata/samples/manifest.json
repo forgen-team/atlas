@@ -1,0 +1,3898 @@
+{
+ "pos/000.ts": {
+  "items": [
+   {
+    "kind": "rrn",
+    "value": "610722-1111111"
+   }
+  ],
+  "keep": [
+   "id: 123e4567-e89b-12d3-a456-426614174000"
+  ]
+ },
+ "pos/001.py": {
+  "items": [
+   {
+    "kind": "frn",
+    "value": "640715-5299999"
+   },
+   {
+    "kind": "health_ins",
+    "value": "00000015839"
+   }
+  ],
+  "keep": [
+   "version: 1.2.3-beta.4"
+  ]
+ },
+ "pos/002.go": {
+  "items": [
+   {
+    "kind": "mobile",
+    "value": "010-0000-4053"
+   },
+   {
+    "kind": "name_birth",
+    "value": "이영희"
+   },
+   {
+    "kind": "private_key",
+    "value": "FAKEKEYBODY4"
+   }
+  ],
+  "keep": [
+   "createdAt: 2024-01-15T09:30:00.123Z"
+  ]
+ },
+ "pos/003.json": {
+  "items": [
+   {
+    "kind": "phone",
+    "value": "031-000-4204"
+   }
+  ],
+  "keep": [
+   "const MAX_ROWS = 1000000"
+  ]
+ },
+ "pos/004.yaml": {
+  "items": [
+   {
+    "kind": "email",
+    "value": "user4@example.com"
+   },
+   {
+    "kind": "slack_token",
+    "value": "{{SLACK_BOT_PREFIX}}000000000000-FAKEFAKE000005"
+   }
+  ],
+  "keep": [
+   "ts: 1700000000000"
+  ]
+ },
+ "pos/005.sql": {
+  "items": [
+   {
+    "kind": "card",
+    "value": "6011 0000 0000 0004"
+   },
+   {
+    "kind": "github_token",
+    "value": "{{GITHUB_PAT_PREFIX}}FAKEFAKEFAKEFAKEFAKEFAKEFAKEFAKEFAKE"
+   },
+   {
+    "kind": "slack_webhook",
+    "value": "https://{{SLACK_WEBHOOK_PREFIX}}T0000FAKE/B0000FAKE/FAKEFAKEFAKEFAKE7"
+   }
+  ],
+  "keep": [
+   "sha: 9c1185a5c5e9fc54612808977ee8f548b2258d31"
+  ]
+ },
+ "pos/006.md": {
+  "items": [
+   {
+    "kind": "health_ins",
+    "value": "00000047515"
+   }
+  ],
+  "keep": [
+   "host: 192.168.0.1"
+  ]
+ },
+ "pos/007.slack.txt": {
+  "items": [
+   {
+    "kind": "name_birth",
+    "value": "이영희"
+   },
+   {
+    "kind": "private_key",
+    "value": "FAKEKEYBODY8"
+   }
+  ],
+  "keep": [
+   "import icon from './icon@2x.png'"
+  ]
+ },
+ "pos/008.csv": {
+  "items": [
+   {
+    "kind": "aws_access_key",
+    "value": "{{AWS_KEY_PREFIX}}FAKEFAKEFAKE0008"
+   },
+   {
+    "kind": "assigned_secret",
+    "value": "fakeSecret1009Zq"
+   },
+   {
+    "kind": "mobile",
+    "value": "010-1234-6486"
+   }
+  ],
+  "keep": [
+   "id: 123e4567-e89b-12d3-a456-426614174000"
+  ]
+ },
+ "pos/009.log": {
+  "items": [
+   {
+    "kind": "slack_token",
+    "value": "{{SLACK_BOT_PREFIX}}000000000000-FAKEFAKE000009"
+   }
+  ],
+  "keep": [
+   "version: 1.2.3-beta.4"
+  ]
+ },
+ "pos/010.java": {
+  "items": [
+   {
+    "kind": "github_token",
+    "value": "{{GITHUB_PAT_PREFIX}}FAKEFAKEFAKEFAKEFAKEFAKEFAKEFAKEFAKE"
+   },
+   {
+    "kind": "slack_webhook",
+    "value": "https://{{SLACK_WEBHOOK_PREFIX}}T0000FAKE/B0000FAKE/FAKEFAKEFAKEFAKE11"
+   }
+  ],
+  "keep": [
+   "createdAt: 2024-01-15T09:30:00.123Z"
+  ]
+ },
+ "pos/011.xml": {
+  "items": [
+   {
+    "kind": "jwt",
+    "value": "eyJhbGciOiJub25lIn0.eyJzdWIiOiJmYWtlLXVzZXIifQ.FAKESIGNATURE11"
+   },
+   {
+    "kind": "rrn",
+    "value": "851124-1000001"
+   },
+   {
+    "kind": "card",
+    "value": "6011 0000 0000 0004"
+   }
+  ],
+  "keep": [
+   "const MAX_ROWS = 1000000"
+  ]
+ },
+ "pos/012.ts": {
+  "items": [
+   {
+    "kind": "private_key",
+    "value": "FAKEKEYBODY12"
+   }
+  ],
+  "keep": [
+   "ts: 1700000000000"
+  ]
+ },
+ "pos/013.py": {
+  "items": [
+   {
+    "kind": "assigned_secret",
+    "value": "fakeSecret1013Zq"
+   },
+   {
+    "kind": "mobile",
+    "value": "010 0000 5157"
+   }
+  ],
+  "keep": [
+   "sha: 9c1185a5c5e9fc54612808977ee8f548b2258d31"
+  ]
+ },
+ "pos/014.go": {
+  "items": [
+   {
+    "kind": "anthropic_key",
+    "value": "{{ANTHROPIC_KEY_PREFIX}}api03-fakefakefakefakefake14"
+   },
+   {
+    "kind": "phone",
+    "value": "02-0000-6912"
+   },
+   {
+    "kind": "aws_access_key",
+    "value": "{{AWS_KEY_PREFIX}}FAKEFAKEFAKE0016"
+   }
+  ],
+  "keep": [
+   "host: 192.168.0.1"
+  ]
+ },
+ "pos/015.json": {
+  "items": [
+   {
+    "kind": "slack_webhook",
+    "value": "https://{{SLACK_WEBHOOK_PREFIX}}T0000FAKE/B0000FAKE/FAKEFAKEFAKEFAKE15"
+   }
+  ],
+  "keep": [
+   "import icon from './icon@2x.png'"
+  ]
+ },
+ "pos/016.yaml": {
+  "items": [
+   {
+    "kind": "rrn",
+    "value": "840228-2299999"
+   },
+   {
+    "kind": "card",
+    "value": "2221 0000 0000 0009"
+   }
+  ],
+  "keep": [
+   "id: 123e4567-e89b-12d3-a456-426614174000"
+  ]
+ },
+ "pos/017.sql": {
+  "items": [
+   {
+    "kind": "frn",
+    "value": "320928-5567890"
+   },
+   {
+    "kind": "health_ins",
+    "value": "00000142543"
+   },
+   {
+    "kind": "jwt",
+    "value": "eyJhbGciOiJub25lIn0.eyJzdWIiOiJmYWtlLXVzZXIifQ.FAKESIGNATURE19"
+   }
+  ],
+  "keep": [
+   "version: 1.2.3-beta.4"
+  ]
+ },
+ "pos/018.md": {
+  "items": [
+   {
+    "kind": "mobile",
+    "value": "011-000-8721"
+   }
+  ],
+  "keep": [
+   "createdAt: 2024-01-15T09:30:00.123Z"
+  ]
+ },
+ "pos/019.slack.txt": {
+  "items": [
+   {
+    "kind": "phone",
+    "value": "(02) 000-2261"
+   },
+   {
+    "kind": "aws_access_key",
+    "value": "{{AWS_KEY_PREFIX}}FAKEFAKEFAKE0020"
+   }
+  ],
+  "keep": [
+   "const MAX_ROWS = 1000000"
+  ]
+ },
+ "pos/020.csv": {
+  "items": [
+   {
+    "kind": "email",
+    "value": "hong20@example.org"
+   },
+   {
+    "kind": "slack_token",
+    "value": "{{SLACK_BOT_PREFIX}}000000000000-FAKEFAKE000021"
+   },
+   {
+    "kind": "anthropic_key",
+    "value": "{{ANTHROPIC_KEY_PREFIX}}api03-fakefakefakefakefake22"
+   }
+  ],
+  "keep": [
+   "ts: 1700000000000"
+  ]
+ },
+ "pos/021.log": {
+  "items": [
+   {
+    "kind": "card",
+    "value": "2221000000000009"
+   }
+  ],
+  "keep": [
+   "sha: 9c1185a5c5e9fc54612808977ee8f548b2258d31"
+  ]
+ },
+ "pos/022.java": {
+  "items": [
+   {
+    "kind": "health_ins",
+    "value": "00000174219"
+   },
+   {
+    "kind": "jwt",
+    "value": "eyJhbGciOiJub25lIn0.eyJzdWIiOiJmYWtlLXVzZXIifQ.FAKESIGNATURE23"
+   }
+  ],
+  "keep": [
+   "host: 192.168.0.1"
+  ]
+ },
+ "pos/023.xml": {
+  "items": [
+   {
+    "kind": "name_birth",
+    "value": "김가나"
+   },
+   {
+    "kind": "private_key",
+    "value": "FAKEKEYBODY24"
+   },
+   {
+    "kind": "frn",
+    "value": "460526-5299999"
+   }
+  ],
+  "keep": [
+   "import icon from './icon@2x.png'"
+  ]
+ },
+ "pos/024.ts": {
+  "items": [
+   {
+    "kind": "aws_access_key",
+    "value": "{{AWS_KEY_PREFIX}}FAKEFAKEFAKE0024"
+   }
+  ],
+  "keep": [
+   "id: 123e4567-e89b-12d3-a456-426614174000"
+  ]
+ },
+ "pos/025.py": {
+  "items": [
+   {
+    "kind": "slack_token",
+    "value": "{{SLACK_BOT_PREFIX}}000000000000-FAKEFAKE000025"
+   },
+   {
+    "kind": "anthropic_key",
+    "value": "{{ANTHROPIC_KEY_PREFIX}}api03-fakefakefakefakefake26"
+   }
+  ],
+  "keep": [
+   "version: 1.2.3-beta.4"
+  ]
+ },
+ "pos/026.go": {
+  "items": [
+   {
+    "kind": "github_token",
+    "value": "{{GITHUB_PAT_PREFIX}}FAKEFAKEFAKEFAKEFAKEFAKEFAKEFAKEFAKE"
+   },
+   {
+    "kind": "slack_webhook",
+    "value": "https://{{SLACK_WEBHOOK_PREFIX}}T0000FAKE/B0000FAKE/FAKEFAKEFAKEFAKE27"
+   },
+   {
+    "kind": "email",
+    "value": "kim.fake28@example.org"
+   }
+  ],
+  "keep": [
+   "createdAt: 2024-01-15T09:30:00.123Z"
+  ]
+ },
+ "pos/027.json": {
+  "items": [
+   {
+    "kind": "jwt",
+    "value": "eyJhbGciOiJub25lIn0.eyJzdWIiOiJmYWtlLXVzZXIifQ.FAKESIGNATURE27"
+   }
+  ],
+  "keep": [
+   "const MAX_ROWS = 1000000"
+  ]
+ },
+ "pos/028.yaml": {
+  "items": [
+   {
+    "kind": "private_key",
+    "value": "FAKEKEYBODY28"
+   },
+   {
+    "kind": "frn",
+    "value": "381004-5234567"
+   }
+  ],
+  "keep": [
+   "ts: 1700000000000"
+  ]
+ },
+ "pos/029.sql": {
+  "items": [
+   {
+    "kind": "assigned_secret",
+    "value": "fakeSecret1029Zq"
+   },
+   {
+    "kind": "mobile",
+    "value": "+82 10-0000-0349"
+   },
+   {
+    "kind": "name_birth",
+    "value": "박영수"
+   }
+  ],
+  "keep": [
+   "sha: 9c1185a5c5e9fc54612808977ee8f548b2258d31"
+  ]
+ },
+ "pos/030.md": {
+  "items": [
+   {
+    "kind": "anthropic_key",
+    "value": "{{ANTHROPIC_KEY_PREFIX}}api03-fakefakefakefakefake30"
+   }
+  ],
+  "keep": [
+   "host: 192.168.0.1"
+  ]
+ },
+ "pos/031.slack.txt": {
+  "items": [
+   {
+    "kind": "slack_webhook",
+    "value": "https://{{SLACK_WEBHOOK_PREFIX}}T0000FAKE/B0000FAKE/FAKEFAKEFAKEFAKE31"
+   },
+   {
+    "kind": "email",
+    "value": "hong32@example.com"
+   }
+  ],
+  "keep": [
+   "import icon from './icon@2x.png'"
+  ]
+ },
+ "pos/032.csv": {
+  "items": [
+   {
+    "kind": "rrn",
+    "value": "840615-2345678"
+   },
+   {
+    "kind": "card",
+    "value": "4000000000000002"
+   },
+   {
+    "kind": "github_token",
+    "value": "{{GITHUB_PAT_PREFIX}}FAKEFAKEFAKEFAKEFAKEFAKEFAKEFAKEFAKE"
+   }
+  ],
+  "keep": [
+   "id: 123e4567-e89b-12d3-a456-426614174000"
+  ]
+ },
+ "pos/033.log": {
+  "items": [
+   {
+    "kind": "frn",
+    "value": "050624-7000001"
+   }
+  ],
+  "keep": [
+   "version: 1.2.3-beta.4"
+  ]
+ },
+ "pos/034.java": {
+  "items": [
+   {
+    "kind": "mobile",
+    "value": "011-000-6132"
+   },
+   {
+    "kind": "name_birth",
+    "value": "조파하"
+   }
+  ],
+  "keep": [
+   "createdAt: 2024-01-15T09:30:00.123Z"
+  ]
+ },
+ "pos/035.xml": {
+  "items": [
+   {
+    "kind": "phone",
+    "value": "02-0000-0072"
+   },
+   {
+    "kind": "aws_access_key",
+    "value": "{{AWS_KEY_PREFIX}}FAKEFAKEFAKE0036"
+   },
+   {
+    "kind": "assigned_secret",
+    "value": "fakeSecret1037Zq"
+   }
+  ],
+  "keep": [
+   "const MAX_ROWS = 1000000"
+  ]
+ },
+ "pos/036.ts": {
+  "items": [
+   {
+    "kind": "email",
+    "value": "customer+136@mall.example.co.kr"
+   }
+  ],
+  "keep": [
+   "ts: 1700000000000"
+  ]
+ },
+ "pos/037.py": {
+  "items": [
+   {
+    "kind": "card",
+    "value": "5100000000000008"
+   },
+   {
+    "kind": "github_token",
+    "value": "{{GITHUB_PAT_PREFIX}}FAKEFAKEFAKEFAKEFAKEFAKEFAKEFAKEFAKE"
+   }
+  ],
+  "keep": [
+   "sha: 9c1185a5c5e9fc54612808977ee8f548b2258d31"
+  ]
+ },
+ "pos/038.go": {
+  "items": [
+   {
+    "kind": "health_ins",
+    "value": "00000300923"
+   },
+   {
+    "kind": "jwt",
+    "value": "eyJhbGciOiJub25lIn0.eyJzdWIiOiJmYWtlLXVzZXIifQ.FAKESIGNATURE39"
+   },
+   {
+    "kind": "rrn",
+    "value": "9509212111111"
+   }
+  ],
+  "keep": [
+   "host: 192.168.0.1"
+  ]
+ },
+ "pos/039.json": {
+  "items": [
+   {
+    "kind": "name_birth",
+    "value": "홍길동"
+   }
+  ],
+  "keep": [
+   "import icon from './icon@2x.png'"
+  ]
+ },
+ "pos/040.yaml": {
+  "items": [
+   {
+    "kind": "aws_access_key",
+    "value": "{{AWS_KEY_PREFIX}}FAKEFAKEFAKE0040"
+   },
+   {
+    "kind": "assigned_secret",
+    "value": "fakeSecret1041Zq"
+   }
+  ],
+  "keep": [
+   "id: 123e4567-e89b-12d3-a456-426614174000"
+  ]
+ },
+ "pos/041.sql": {
+  "items": [
+   {
+    "kind": "slack_token",
+    "value": "{{SLACK_BOT_PREFIX}}000000000000-FAKEFAKE000041"
+   },
+   {
+    "kind": "anthropic_key",
+    "value": "{{ANTHROPIC_KEY_PREFIX}}api03-fakefakefakefakefake42"
+   },
+   {
+    "kind": "phone",
+    "value": "(02) 000-8908"
+   }
+  ],
+  "keep": [
+   "version: 1.2.3-beta.4"
+  ]
+ },
+ "pos/042.md": {
+  "items": [
+   {
+    "kind": "github_token",
+    "value": "{{GITHUB_PAT_PREFIX}}FAKEFAKEFAKEFAKEFAKEFAKEFAKEFAKEFAKE"
+   }
+  ],
+  "keep": [
+   "createdAt: 2024-01-15T09:30:00.123Z"
+  ]
+ },
+ "pos/043.slack.txt": {
+  "items": [
+   {
+    "kind": "jwt",
+    "value": "eyJhbGciOiJub25lIn0.eyJzdWIiOiJmYWtlLXVzZXIifQ.FAKESIGNATURE43"
+   },
+   {
+    "kind": "rrn",
+    "value": "5112242299999"
+   }
+  ],
+  "keep": [
+   "const MAX_ROWS = 1000000"
+  ]
+ },
+ "pos/044.csv": {
+  "items": [
+   {
+    "kind": "private_key",
+    "value": "FAKEKEYBODY44"
+   },
+   {
+    "kind": "frn",
+    "value": "0508267111111"
+   },
+   {
+    "kind": "health_ins",
+    "value": "00000364275"
+   }
+  ],
+  "keep": [
+   "ts: 1700000000000"
+  ]
+ },
+ "pos/045.log": {
+  "items": [
+   {
+    "kind": "assigned_secret",
+    "value": "fakeSecret1045Zq"
+   }
+  ],
+  "keep": [
+   "sha: 9c1185a5c5e9fc54612808977ee8f548b2258d31"
+  ]
+ },
+ "pos/046.java": {
+  "items": [
+   {
+    "kind": "anthropic_key",
+    "value": "{{ANTHROPIC_KEY_PREFIX}}api03-fakefakefakefakefake46"
+   },
+   {
+    "kind": "phone",
+    "value": "02-000-6046"
+   }
+  ],
+  "keep": [
+   "host: 192.168.0.1"
+  ]
+ },
+ "pos/047.xml": {
+  "items": [
+   {
+    "kind": "slack_webhook",
+    "value": "https://{{SLACK_WEBHOOK_PREFIX}}T0000FAKE/B0000FAKE/FAKEFAKEFAKEFAKE47"
+   },
+   {
+    "kind": "email",
+    "value": "test.user48@test.invalid"
+   },
+   {
+    "kind": "slack_token",
+    "value": "{{SLACK_BOT_PREFIX}}000000000000-FAKEFAKE000049"
+   }
+  ],
+  "keep": [
+   "import icon from './icon@2x.png'"
+  ]
+ },
+ "pos/048.ts": {
+  "items": [
+   {
+    "kind": "rrn",
+    "value": "770427-2300000"
+   }
+  ],
+  "keep": [
+   "id: 123e4567-e89b-12d3-a456-426614174000"
+  ]
+ },
+ "pos/049.py": {
+  "items": [
+   {
+    "kind": "frn",
+    "value": "620821-6300000"
+   },
+   {
+    "kind": "health_ins",
+    "value": "00000395951"
+   }
+  ],
+  "keep": [
+   "version: 1.2.3-beta.4"
+  ]
+ },
+ "pos/050.go": {
+  "items": [
+   {
+    "kind": "mobile",
+    "value": "010 0000 9801"
+   },
+   {
+    "kind": "name_birth",
+    "value": "이다라"
+   },
+   {
+    "kind": "private_key",
+    "value": "FAKEKEYBODY52"
+   }
+  ],
+  "keep": [
+   "createdAt: 2024-01-15T09:30:00.123Z"
+  ]
+ },
+ "pos/051.json": {
+  "items": [
+   {
+    "kind": "phone",
+    "value": "02-0000-6781"
+   }
+  ],
+  "keep": [
+   "const MAX_ROWS = 1000000"
+  ]
+ },
+ "pos/052.yaml": {
+  "items": [
+   {
+    "kind": "email",
+    "value": "kim.fake52@mall.example.co.kr"
+   },
+   {
+    "kind": "slack_token",
+    "value": "{{SLACK_BOT_PREFIX}}000000000000-FAKEFAKE000053"
+   }
+  ],
+  "keep": [
+   "ts: 1700000000000"
+  ]
+ },
+ "pos/053.sql": {
+  "items": [
+   {
+    "kind": "card",
+    "value": "340000000000009"
+   },
+   {
+    "kind": "github_token",
+    "value": "{{GITHUB_PAT_PREFIX}}FAKEFAKEFAKEFAKEFAKEFAKEFAKEFAKEFAKE"
+   },
+   {
+    "kind": "slack_webhook",
+    "value": "https://{{SLACK_WEBHOOK_PREFIX}}T0000FAKE/B0000FAKE/FAKEFAKEFAKEFAKE55"
+   }
+  ],
+  "keep": [
+   "sha: 9c1185a5c5e9fc54612808977ee8f548b2258d31"
+  ]
+ },
+ "pos/054.md": {
+  "items": [
+   {
+    "kind": "health_ins",
+    "value": "00000427627"
+   }
+  ],
+  "keep": [
+   "host: 192.168.0.1"
+  ]
+ },
+ "pos/055.slack.txt": {
+  "items": [
+   {
+    "kind": "name_birth",
+    "value": "김가나"
+   },
+   {
+    "kind": "private_key",
+    "value": "FAKEKEYBODY56"
+   }
+  ],
+  "keep": [
+   "import icon from './icon@2x.png'"
+  ]
+ },
+ "pos/056.csv": {
+  "items": [
+   {
+    "kind": "aws_access_key",
+    "value": "{{AWS_KEY_PREFIX}}FAKEFAKEFAKE0056"
+   },
+   {
+    "kind": "assigned_secret",
+    "value": "fakeSecret1057Zq"
+   },
+   {
+    "kind": "mobile",
+    "value": "01000000993"
+   }
+  ],
+  "keep": [
+   "id: 123e4567-e89b-12d3-a456-426614174000"
+  ]
+ },
+ "pos/057.log": {
+  "items": [
+   {
+    "kind": "slack_token",
+    "value": "{{SLACK_BOT_PREFIX}}000000000000-FAKEFAKE000057"
+   }
+  ],
+  "keep": [
+   "version: 1.2.3-beta.4"
+  ]
+ },
+ "pos/058.java": {
+  "items": [
+   {
+    "kind": "github_token",
+    "value": "{{GITHUB_PAT_PREFIX}}FAKEFAKEFAKEFAKEFAKEFAKEFAKEFAKEFAKE"
+   },
+   {
+    "kind": "slack_webhook",
+    "value": "https://{{SLACK_WEBHOOK_PREFIX}}T0000FAKE/B0000FAKE/FAKEFAKEFAKEFAKE59"
+   }
+  ],
+  "keep": [
+   "createdAt: 2024-01-15T09:30:00.123Z"
+  ]
+ },
+ "pos/059.xml": {
+  "items": [
+   {
+    "kind": "jwt",
+    "value": "eyJhbGciOiJub25lIn0.eyJzdWIiOiJmYWtlLXVzZXIifQ.FAKESIGNATURE59"
+   },
+   {
+    "kind": "rrn",
+    "value": "5007212567890"
+   },
+   {
+    "kind": "card",
+    "value": "4000000000000002"
+   }
+  ],
+  "keep": [
+   "const MAX_ROWS = 1000000"
+  ]
+ },
+ "pos/060.ts": {
+  "items": [
+   {
+    "kind": "private_key",
+    "value": "FAKEKEYBODY60"
+   }
+  ],
+  "keep": [
+   "ts: 1700000000000"
+  ]
+ },
+ "pos/061.py": {
+  "items": [
+   {
+    "kind": "assigned_secret",
+    "value": "fakeSecret1061Zq"
+   },
+   {
+    "kind": "mobile",
+    "value": "01000003399"
+   }
+  ],
+  "keep": [
+   "sha: 9c1185a5c5e9fc54612808977ee8f548b2258d31"
+  ]
+ },
+ "pos/062.go": {
+  "items": [
+   {
+    "kind": "anthropic_key",
+    "value": "{{ANTHROPIC_KEY_PREFIX}}api03-fakefakefakefakefake62"
+   },
+   {
+    "kind": "phone",
+    "value": "070-0000-5153"
+   },
+   {
+    "kind": "aws_access_key",
+    "value": "{{AWS_KEY_PREFIX}}FAKEFAKEFAKE0064"
+   }
+  ],
+  "keep": [
+   "host: 192.168.0.1"
+  ]
+ },
+ "pos/063.json": {
+  "items": [
+   {
+    "kind": "slack_webhook",
+    "value": "https://{{SLACK_WEBHOOK_PREFIX}}T0000FAKE/B0000FAKE/FAKEFAKEFAKEFAKE63"
+   }
+  ],
+  "keep": [
+   "import icon from './icon@2x.png'"
+  ]
+ },
+ "pos/064.yaml": {
+  "items": [
+   {
+    "kind": "rrn",
+    "value": "481021-2300000"
+   },
+   {
+    "kind": "card",
+    "value": "4000 0000 0000 0002"
+   }
+  ],
+  "keep": [
+   "id: 123e4567-e89b-12d3-a456-426614174000"
+  ]
+ },
+ "pos/065.sql": {
+  "items": [
+   {
+    "kind": "frn",
+    "value": "6705235222222"
+   },
+   {
+    "kind": "health_ins",
+    "value": "00000522655"
+   },
+   {
+    "kind": "jwt",
+    "value": "eyJhbGciOiJub25lIn0.eyJzdWIiOiJmYWtlLXVzZXIifQ.FAKESIGNATURE67"
+   }
+  ],
+  "keep": [
+   "version: 1.2.3-beta.4"
+  ]
+ },
+ "pos/066.md": {
+  "items": [
+   {
+    "kind": "mobile",
+    "value": "010 0000 4143"
+   }
+  ],
+  "keep": [
+   "createdAt: 2024-01-15T09:30:00.123Z"
+  ]
+ },
+ "pos/067.slack.txt": {
+  "items": [
+   {
+    "kind": "phone",
+    "value": "02-0000-3465"
+   },
+   {
+    "kind": "aws_access_key",
+    "value": "{{AWS_KEY_PREFIX}}FAKEFAKEFAKE0068"
+   }
+  ],
+  "keep": [
+   "const MAX_ROWS = 1000000"
+  ]
+ },
+ "pos/068.csv": {
+  "items": [
+   {
+    "kind": "email",
+    "value": "user68@example.org"
+   },
+   {
+    "kind": "slack_token",
+    "value": "{{SLACK_BOT_PREFIX}}000000000000-FAKEFAKE000069"
+   },
+   {
+    "kind": "anthropic_key",
+    "value": "{{ANTHROPIC_KEY_PREFIX}}api03-fakefakefakefakefake70"
+   }
+  ],
+  "keep": [
+   "ts: 1700000000000"
+  ]
+ },
+ "pos/069.log": {
+  "items": [
+   {
+    "kind": "card",
+    "value": "340000000000009"
+   }
+  ],
+  "keep": [
+   "sha: 9c1185a5c5e9fc54612808977ee8f548b2258d31"
+  ]
+ },
+ "pos/070.java": {
+  "items": [
+   {
+    "kind": "health_ins",
+    "value": "00000554331"
+   },
+   {
+    "kind": "jwt",
+    "value": "eyJhbGciOiJub25lIn0.eyJzdWIiOiJmYWtlLXVzZXIifQ.FAKESIGNATURE71"
+   }
+  ],
+  "keep": [
+   "host: 192.168.0.1"
+  ]
+ },
+ "pos/071.xml": {
+  "items": [
+   {
+    "kind": "name_birth",
+    "value": "김철수"
+   },
+   {
+    "kind": "private_key",
+    "value": "FAKEKEYBODY72"
+   },
+   {
+    "kind": "frn",
+    "value": "531205-6111111"
+   }
+  ],
+  "keep": [
+   "import icon from './icon@2x.png'"
+  ]
+ },
+ "pos/072.ts": {
+  "items": [
+   {
+    "kind": "aws_access_key",
+    "value": "{{AWS_KEY_PREFIX}}FAKEFAKEFAKE0072"
+   }
+  ],
+  "keep": [
+   "id: 123e4567-e89b-12d3-a456-426614174000"
+  ]
+ },
+ "pos/073.py": {
+  "items": [
+   {
+    "kind": "slack_token",
+    "value": "{{SLACK_BOT_PREFIX}}000000000000-FAKEFAKE000073"
+   },
+   {
+    "kind": "anthropic_key",
+    "value": "{{ANTHROPIC_KEY_PREFIX}}api03-fakefakefakefakefake74"
+   }
+  ],
+  "keep": [
+   "version: 1.2.3-beta.4"
+  ]
+ },
+ "pos/074.go": {
+  "items": [
+   {
+    "kind": "github_token",
+    "value": "{{GITHUB_PAT_PREFIX}}FAKEFAKEFAKEFAKEFAKEFAKEFAKEFAKEFAKE"
+   },
+   {
+    "kind": "slack_webhook",
+    "value": "https://{{SLACK_WEBHOOK_PREFIX}}T0000FAKE/B0000FAKE/FAKEFAKEFAKEFAKE75"
+   },
+   {
+    "kind": "email",
+    "value": "customer+176@mall.example.co.kr"
+   }
+  ],
+  "keep": [
+   "createdAt: 2024-01-15T09:30:00.123Z"
+  ]
+ },
+ "pos/075.json": {
+  "items": [
+   {
+    "kind": "jwt",
+    "value": "eyJhbGciOiJub25lIn0.eyJzdWIiOiJmYWtlLXVzZXIifQ.FAKESIGNATURE75"
+   }
+  ],
+  "keep": [
+   "const MAX_ROWS = 1000000"
+  ]
+ },
+ "pos/076.yaml": {
+  "items": [
+   {
+    "kind": "private_key",
+    "value": "FAKEKEYBODY76"
+   },
+   {
+    "kind": "frn",
+    "value": "410918-6299999"
+   }
+  ],
+  "keep": [
+   "ts: 1700000000000"
+  ]
+ },
+ "pos/077.sql": {
+  "items": [
+   {
+    "kind": "assigned_secret",
+    "value": "fakeSecret1077Zq"
+   },
+   {
+    "kind": "mobile",
+    "value": "010.0000.4583"
+   },
+   {
+    "kind": "name_birth",
+    "value": "정자차"
+   }
+  ],
+  "keep": [
+   "sha: 9c1185a5c5e9fc54612808977ee8f548b2258d31"
+  ]
+ },
+ "pos/078.md": {
+  "items": [
+   {
+    "kind": "anthropic_key",
+    "value": "{{ANTHROPIC_KEY_PREFIX}}api03-fakefakefakefakefake78"
+   }
+  ],
+  "keep": [
+   "host: 192.168.0.1"
+  ]
+ },
+ "pos/079.slack.txt": {
+  "items": [
+   {
+    "kind": "slack_webhook",
+    "value": "https://{{SLACK_WEBHOOK_PREFIX}}T0000FAKE/B0000FAKE/FAKEFAKEFAKEFAKE79"
+   },
+   {
+    "kind": "email",
+    "value": "test.user80@example.com"
+   }
+  ],
+  "keep": [
+   "import icon from './icon@2x.png'"
+  ]
+ },
+ "pos/080.csv": {
+  "items": [
+   {
+    "kind": "rrn",
+    "value": "6004282567890"
+   },
+   {
+    "kind": "card",
+    "value": "4000 0000 0000 0002"
+   },
+   {
+    "kind": "github_token",
+    "value": "{{GITHUB_PAT_PREFIX}}FAKEFAKEFAKEFAKEFAKEFAKEFAKEFAKEFAKE"
+   }
+  ],
+  "keep": [
+   "id: 123e4567-e89b-12d3-a456-426614174000"
+  ]
+ },
+ "pos/081.log": {
+  "items": [
+   {
+    "kind": "frn",
+    "value": "6507186111111"
+   }
+  ],
+  "keep": [
+   "version: 1.2.3-beta.4"
+  ]
+ },
+ "pos/082.java": {
+  "items": [
+   {
+    "kind": "mobile",
+    "value": "010-1234-0816"
+   },
+   {
+    "kind": "name_birth",
+    "value": "박영수"
+   }
+  ],
+  "keep": [
+   "createdAt: 2024-01-15T09:30:00.123Z"
+  ]
+ },
+ "pos/083.xml": {
+  "items": [
+   {
+    "kind": "phone",
+    "value": "(02) 000-0374"
+   },
+   {
+    "kind": "aws_access_key",
+    "value": "{{AWS_KEY_PREFIX}}FAKEFAKEFAKE0084"
+   },
+   {
+    "kind": "assigned_secret",
+    "value": "fakeSecret1085Zq"
+   }
+  ],
+  "keep": [
+   "const MAX_ROWS = 1000000"
+  ]
+ },
+ "pos/084.ts": {
+  "items": [
+   {
+    "kind": "email",
+    "value": "kim.fake84@example.com"
+   }
+  ],
+  "keep": [
+   "ts: 1700000000000"
+  ]
+ },
+ "pos/085.py": {
+  "items": [
+   {
+    "kind": "card",
+    "value": "6011 0000 0000 0004"
+   },
+   {
+    "kind": "github_token",
+    "value": "{{GITHUB_PAT_PREFIX}}FAKEFAKEFAKEFAKEFAKEFAKEFAKEFAKEFAKE"
+   }
+  ],
+  "keep": [
+   "sha: 9c1185a5c5e9fc54612808977ee8f548b2258d31"
+  ]
+ },
+ "pos/086.go": {
+  "items": [
+   {
+    "kind": "health_ins",
+    "value": "00000681035"
+   },
+   {
+    "kind": "jwt",
+    "value": "eyJhbGciOiJub25lIn0.eyJzdWIiOiJmYWtlLXVzZXIifQ.FAKESIGNATURE87"
+   },
+   {
+    "kind": "rrn",
+    "value": "770725-1567890"
+   }
+  ],
+  "keep": [
+   "host: 192.168.0.1"
+  ]
+ },
+ "pos/087.json": {
+  "items": [
+   {
+    "kind": "name_birth",
+    "value": "박영수"
+   }
+  ],
+  "keep": [
+   "import icon from './icon@2x.png'"
+  ]
+ },
+ "pos/088.yaml": {
+  "items": [
+   {
+    "kind": "aws_access_key",
+    "value": "{{AWS_KEY_PREFIX}}FAKEFAKEFAKE0088"
+   },
+   {
+    "kind": "assigned_secret",
+    "value": "fakeSecret1089Zq"
+   }
+  ],
+  "keep": [
+   "id: 123e4567-e89b-12d3-a456-426614174000"
+  ]
+ },
+ "pos/089.sql": {
+  "items": [
+   {
+    "kind": "slack_token",
+    "value": "{{SLACK_BOT_PREFIX}}000000000000-FAKEFAKE000089"
+   },
+   {
+    "kind": "anthropic_key",
+    "value": "{{ANTHROPIC_KEY_PREFIX}}api03-fakefakefakefakefake90"
+   },
+   {
+    "kind": "phone",
+    "value": "02-000-3618"
+   }
+  ],
+  "keep": [
+   "version: 1.2.3-beta.4"
+  ]
+ },
+ "pos/090.md": {
+  "items": [
+   {
+    "kind": "github_token",
+    "value": "{{GITHUB_PAT_PREFIX}}FAKEFAKEFAKEFAKEFAKEFAKEFAKEFAKEFAKE"
+   }
+  ],
+  "keep": [
+   "createdAt: 2024-01-15T09:30:00.123Z"
+  ]
+ },
+ "pos/091.slack.txt": {
+  "items": [
+   {
+    "kind": "jwt",
+    "value": "eyJhbGciOiJub25lIn0.eyJzdWIiOiJmYWtlLXVzZXIifQ.FAKESIGNATURE91"
+   },
+   {
+    "kind": "rrn",
+    "value": "890223-2300000"
+   }
+  ],
+  "keep": [
+   "const MAX_ROWS = 1000000"
+  ]
+ },
+ "pos/092.csv": {
+  "items": [
+   {
+    "kind": "private_key",
+    "value": "FAKEKEYBODY92"
+   },
+   {
+    "kind": "frn",
+    "value": "530301-5299999"
+   },
+   {
+    "kind": "health_ins",
+    "value": "00000744387"
+   }
+  ],
+  "keep": [
+   "ts: 1700000000000"
+  ]
+ },
+ "pos/093.log": {
+  "items": [
+   {
+    "kind": "assigned_secret",
+    "value": "fakeSecret1093Zq"
+   }
+  ],
+  "keep": [
+   "sha: 9c1185a5c5e9fc54612808977ee8f548b2258d31"
+  ]
+ },
+ "pos/094.java": {
+  "items": [
+   {
+    "kind": "anthropic_key",
+    "value": "{{ANTHROPIC_KEY_PREFIX}}api03-fakefakefakefakefake94"
+   },
+   {
+    "kind": "phone",
+    "value": "031-000-2397"
+   }
+  ],
+  "keep": [
+   "host: 192.168.0.1"
+  ]
+ },
+ "pos/095.xml": {
+  "items": [
+   {
+    "kind": "slack_webhook",
+    "value": "https://{{SLACK_WEBHOOK_PREFIX}}T0000FAKE/B0000FAKE/FAKEFAKEFAKEFAKE95"
+   },
+   {
+    "kind": "email",
+    "value": "customer+196@test.invalid"
+   },
+   {
+    "kind": "slack_token",
+    "value": "{{SLACK_BOT_PREFIX}}000000000000-FAKEFAKE000097"
+   }
+  ],
+  "keep": [
+   "import icon from './icon@2x.png'"
+  ]
+ },
+ "pos/096.ts": {
+  "items": [
+   {
+    "kind": "rrn",
+    "value": "7003271567890"
+   }
+  ],
+  "keep": [
+   "id: 123e4567-e89b-12d3-a456-426614174000"
+  ]
+ },
+ "pos/097.py": {
+  "items": [
+   {
+    "kind": "frn",
+    "value": "930408-6234567"
+   },
+   {
+    "kind": "health_ins",
+    "value": "00000776063"
+   }
+  ],
+  "keep": [
+   "version: 1.2.3-beta.4"
+  ]
+ },
+ "pos/098.go": {
+  "items": [
+   {
+    "kind": "mobile",
+    "value": "+82 10-0000-7662"
+   },
+   {
+    "kind": "name_birth",
+    "value": "이영희"
+   },
+   {
+    "kind": "private_key",
+    "value": "FAKEKEYBODY100"
+   }
+  ],
+  "keep": [
+   "createdAt: 2024-01-15T09:30:00.123Z"
+  ]
+ },
+ "pos/099.json": {
+  "items": [
+   {
+    "kind": "phone",
+    "value": "031-000-5281"
+   }
+  ],
+  "keep": [
+   "const MAX_ROWS = 1000000"
+  ]
+ },
+ "pos/100.yaml": {
+  "items": [
+   {
+    "kind": "email",
+    "value": "test.user100@example.com"
+   },
+   {
+    "kind": "slack_token",
+    "value": "{{SLACK_BOT_PREFIX}}000000000000-FAKEFAKE000101"
+   }
+  ],
+  "keep": [
+   "ts: 1700000000000"
+  ]
+ },
+ "pos/101.sql": {
+  "items": [
+   {
+    "kind": "card",
+    "value": "340000000000009"
+   },
+   {
+    "kind": "github_token",
+    "value": "{{GITHUB_PAT_PREFIX}}FAKEFAKEFAKEFAKEFAKEFAKEFAKEFAKEFAKE"
+   },
+   {
+    "kind": "slack_webhook",
+    "value": "https://{{SLACK_WEBHOOK_PREFIX}}T0000FAKE/B0000FAKE/FAKEFAKEFAKEFAKE103"
+   }
+  ],
+  "keep": [
+   "sha: 9c1185a5c5e9fc54612808977ee8f548b2258d31"
+  ]
+ },
+ "pos/102.md": {
+  "items": [
+   {
+    "kind": "health_ins",
+    "value": "00000807739"
+   }
+  ],
+  "keep": [
+   "host: 192.168.0.1"
+  ]
+ },
+ "pos/103.slack.txt": {
+  "items": [
+   {
+    "kind": "name_birth",
+    "value": "박마바"
+   },
+   {
+    "kind": "private_key",
+    "value": "FAKEKEYBODY104"
+   }
+  ],
+  "keep": [
+   "import icon from './icon@2x.png'"
+  ]
+ },
+ "pos/104.csv": {
+  "items": [
+   {
+    "kind": "aws_access_key",
+    "value": "{{AWS_KEY_PREFIX}}FAKEFAKEFAKE0104"
+   },
+   {
+    "kind": "assigned_secret",
+    "value": "fakeSecret1105Zq"
+   },
+   {
+    "kind": "mobile",
+    "value": "+82 10-0000-3021"
+   }
+  ],
+  "keep": [
+   "id: 123e4567-e89b-12d3-a456-426614174000"
+  ]
+ },
+ "pos/105.log": {
+  "items": [
+   {
+    "kind": "slack_token",
+    "value": "{{SLACK_BOT_PREFIX}}000000000000-FAKEFAKE000105"
+   }
+  ],
+  "keep": [
+   "version: 1.2.3-beta.4"
+  ]
+ },
+ "pos/106.java": {
+  "items": [
+   {
+    "kind": "github_token",
+    "value": "{{GITHUB_PAT_PREFIX}}FAKEFAKEFAKEFAKEFAKEFAKEFAKEFAKEFAKE"
+   },
+   {
+    "kind": "slack_webhook",
+    "value": "https://{{SLACK_WEBHOOK_PREFIX}}T0000FAKE/B0000FAKE/FAKEFAKEFAKEFAKE107"
+   }
+  ],
+  "keep": [
+   "createdAt: 2024-01-15T09:30:00.123Z"
+  ]
+ },
+ "pos/107.xml": {
+  "items": [
+   {
+    "kind": "jwt",
+    "value": "eyJhbGciOiJub25lIn0.eyJzdWIiOiJmYWtlLXVzZXIifQ.FAKESIGNATURE107"
+   },
+   {
+    "kind": "rrn",
+    "value": "710925-1000001"
+   },
+   {
+    "kind": "card",
+    "value": "4000000000000002"
+   }
+  ],
+  "keep": [
+   "const MAX_ROWS = 1000000"
+  ]
+ },
+ "pos/108.ts": {
+  "items": [
+   {
+    "kind": "private_key",
+    "value": "FAKEKEYBODY108"
+   }
+  ],
+  "keep": [
+   "ts: 1700000000000"
+  ]
+ },
+ "pos/109.py": {
+  "items": [
+   {
+    "kind": "assigned_secret",
+    "value": "fakeSecret1109Zq"
+   },
+   {
+    "kind": "mobile",
+    "value": "010-1234-6539"
+   }
+  ],
+  "keep": [
+   "sha: 9c1185a5c5e9fc54612808977ee8f548b2258d31"
+  ]
+ },
+ "pos/110.go": {
+  "items": [
+   {
+    "kind": "anthropic_key",
+    "value": "{{ANTHROPIC_KEY_PREFIX}}api03-fakefakefakefakefake110"
+   },
+   {
+    "kind": "phone",
+    "value": "(02) 000-6924"
+   },
+   {
+    "kind": "aws_access_key",
+    "value": "{{AWS_KEY_PREFIX}}FAKEFAKEFAKE0112"
+   }
+  ],
+  "keep": [
+   "host: 192.168.0.1"
+  ]
+ },
+ "pos/111.json": {
+  "items": [
+   {
+    "kind": "slack_webhook",
+    "value": "https://{{SLACK_WEBHOOK_PREFIX}}T0000FAKE/B0000FAKE/FAKEFAKEFAKEFAKE111"
+   }
+  ],
+  "keep": [
+   "import icon from './icon@2x.png'"
+  ]
+ },
+ "pos/112.yaml": {
+  "items": [
+   {
+    "kind": "rrn",
+    "value": "3908271345678"
+   },
+   {
+    "kind": "card",
+    "value": "2221 0000 0000 0009"
+   }
+  ],
+  "keep": [
+   "id: 123e4567-e89b-12d3-a456-426614174000"
+  ]
+ },
+ "pos/113.sql": {
+  "items": [
+   {
+    "kind": "frn",
+    "value": "740519-6222222"
+   },
+   {
+    "kind": "health_ins",
+    "value": "00000902767"
+   },
+   {
+    "kind": "jwt",
+    "value": "eyJhbGciOiJub25lIn0.eyJzdWIiOiJmYWtlLXVzZXIifQ.FAKESIGNATURE115"
+   }
+  ],
+  "keep": [
+   "version: 1.2.3-beta.4"
+  ]
+ },
+ "pos/114.md": {
+  "items": [
+   {
+    "kind": "mobile",
+    "value": "01000008360"
+   }
+  ],
+  "keep": [
+   "createdAt: 2024-01-15T09:30:00.123Z"
+  ]
+ },
+ "pos/115.slack.txt": {
+  "items": [
+   {
+    "kind": "phone",
+    "value": "051-0000-9772"
+   },
+   {
+    "kind": "aws_access_key",
+    "value": "{{AWS_KEY_PREFIX}}FAKEFAKEFAKE0116"
+   }
+  ],
+  "keep": [
+   "const MAX_ROWS = 1000000"
+  ]
+ },
+ "pos/116.csv": {
+  "items": [
+   {
+    "kind": "email",
+    "value": "customer+1116@test.invalid"
+   },
+   {
+    "kind": "slack_token",
+    "value": "{{SLACK_BOT_PREFIX}}000000000000-FAKEFAKE000117"
+   },
+   {
+    "kind": "anthropic_key",
+    "value": "{{ANTHROPIC_KEY_PREFIX}}api03-fakefakefakefakefake118"
+   }
+  ],
+  "keep": [
+   "ts: 1700000000000"
+  ]
+ },
+ "pos/117.log": {
+  "items": [
+   {
+    "kind": "card",
+    "value": "340000000000009"
+   }
+  ],
+  "keep": [
+   "sha: 9c1185a5c5e9fc54612808977ee8f548b2258d31"
+  ]
+ },
+ "pos/118.java": {
+  "items": [
+   {
+    "kind": "health_ins",
+    "value": "00000934443"
+   },
+   {
+    "kind": "jwt",
+    "value": "eyJhbGciOiJub25lIn0.eyJzdWIiOiJmYWtlLXVzZXIifQ.FAKESIGNATURE119"
+   }
+  ],
+  "keep": [
+   "host: 192.168.0.1"
+  ]
+ },
+ "pos/119.xml": {
+  "items": [
+   {
+    "kind": "name_birth",
+    "value": "정자차"
+   },
+   {
+    "kind": "private_key",
+    "value": "FAKEKEYBODY120"
+   },
+   {
+    "kind": "frn",
+    "value": "650813-6567890"
+   }
+  ],
+  "keep": [
+   "import icon from './icon@2x.png'"
+  ]
+ },
+ "pos/120.ts": {
+  "items": [
+   {
+    "kind": "aws_access_key",
+    "value": "{{AWS_KEY_PREFIX}}FAKEFAKEFAKE0120"
+   }
+  ],
+  "keep": [
+   "id: 123e4567-e89b-12d3-a456-426614174000"
+  ]
+ },
+ "pos/121.py": {
+  "items": [
+   {
+    "kind": "slack_token",
+    "value": "{{SLACK_BOT_PREFIX}}000000000000-FAKEFAKE000121"
+   },
+   {
+    "kind": "anthropic_key",
+    "value": "{{ANTHROPIC_KEY_PREFIX}}api03-fakefakefakefakefake122"
+   }
+  ],
+  "keep": [
+   "version: 1.2.3-beta.4"
+  ]
+ },
+ "pos/122.go": {
+  "items": [
+   {
+    "kind": "github_token",
+    "value": "{{GITHUB_PAT_PREFIX}}FAKEFAKEFAKEFAKEFAKEFAKEFAKEFAKEFAKE"
+   },
+   {
+    "kind": "slack_webhook",
+    "value": "https://{{SLACK_WEBHOOK_PREFIX}}T0000FAKE/B0000FAKE/FAKEFAKEFAKEFAKE123"
+   },
+   {
+    "kind": "email",
+    "value": "hong124@example.org"
+   }
+  ],
+  "keep": [
+   "createdAt: 2024-01-15T09:30:00.123Z"
+  ]
+ },
+ "pos/123.json": {
+  "items": [
+   {
+    "kind": "jwt",
+    "value": "eyJhbGciOiJub25lIn0.eyJzdWIiOiJmYWtlLXVzZXIifQ.FAKESIGNATURE123"
+   }
+  ],
+  "keep": [
+   "const MAX_ROWS = 1000000"
+  ]
+ },
+ "pos/124.yaml": {
+  "items": [
+   {
+    "kind": "private_key",
+    "value": "FAKEKEYBODY124"
+   },
+   {
+    "kind": "frn",
+    "value": "900820-6299999"
+   }
+  ],
+  "keep": [
+   "ts: 1700000000000"
+  ]
+ },
+ "pos/125.sql": {
+  "items": [
+   {
+    "kind": "assigned_secret",
+    "value": "fakeSecret1125Zq"
+   },
+   {
+    "kind": "mobile",
+    "value": "010 0000 0733"
+   },
+   {
+    "kind": "name_birth",
+    "value": "박영수"
+   }
+  ],
+  "keep": [
+   "sha: 9c1185a5c5e9fc54612808977ee8f548b2258d31"
+  ]
+ },
+ "pos/126.md": {
+  "items": [
+   {
+    "kind": "anthropic_key",
+    "value": "{{ANTHROPIC_KEY_PREFIX}}api03-fakefakefakefakefake126"
+   }
+  ],
+  "keep": [
+   "host: 192.168.0.1"
+  ]
+ },
+ "pos/127.slack.txt": {
+  "items": [
+   {
+    "kind": "slack_webhook",
+    "value": "https://{{SLACK_WEBHOOK_PREFIX}}T0000FAKE/B0000FAKE/FAKEFAKEFAKEFAKE127"
+   },
+   {
+    "kind": "email",
+    "value": "kim.fake128@example.com"
+   }
+  ],
+  "keep": [
+   "import icon from './icon@2x.png'"
+  ]
+ },
+ "pos/128.csv": {
+  "items": [
+   {
+    "kind": "rrn",
+    "value": "461106-2299999"
+   },
+   {
+    "kind": "card",
+    "value": "6011000000000004"
+   },
+   {
+    "kind": "github_token",
+    "value": "{{GITHUB_PAT_PREFIX}}FAKEFAKEFAKEFAKEFAKEFAKEFAKEFAKEFAKE"
+   }
+  ],
+  "keep": [
+   "id: 123e4567-e89b-12d3-a456-426614174000"
+  ]
+ },
+ "pos/129.log": {
+  "items": [
+   {
+    "kind": "frn",
+    "value": "470813-5111111"
+   }
+  ],
+  "keep": [
+   "version: 1.2.3-beta.4"
+  ]
+ },
+ "pos/130.java": {
+  "items": [
+   {
+    "kind": "mobile",
+    "value": "011-000-5390"
+   },
+   {
+    "kind": "name_birth",
+    "value": "최사아"
+   }
+  ],
+  "keep": [
+   "createdAt: 2024-01-15T09:30:00.123Z"
+  ]
+ },
+ "pos/131.xml": {
+  "items": [
+   {
+    "kind": "phone",
+    "value": "02-000-2055"
+   },
+   {
+    "kind": "aws_access_key",
+    "value": "{{AWS_KEY_PREFIX}}FAKEFAKEFAKE0132"
+   },
+   {
+    "kind": "assigned_secret",
+    "value": "fakeSecret1133Zq"
+   }
+  ],
+  "keep": [
+   "const MAX_ROWS = 1000000"
+  ]
+ },
+ "pos/132.ts": {
+  "items": [
+   {
+    "kind": "email",
+    "value": "test.user132@mall.example.co.kr"
+   }
+  ],
+  "keep": [
+   "ts: 1700000000000"
+  ]
+ },
+ "pos/133.py": {
+  "items": [
+   {
+    "kind": "card",
+    "value": "2221 0000 0000 0009"
+   },
+   {
+    "kind": "github_token",
+    "value": "{{GITHUB_PAT_PREFIX}}FAKEFAKEFAKEFAKEFAKEFAKEFAKEFAKEFAKE"
+   }
+  ],
+  "keep": [
+   "sha: 9c1185a5c5e9fc54612808977ee8f548b2258d31"
+  ]
+ },
+ "pos/134.go": {
+  "items": [
+   {
+    "kind": "health_ins",
+    "value": "00001061147"
+   },
+   {
+    "kind": "jwt",
+    "value": "eyJhbGciOiJub25lIn0.eyJzdWIiOiJmYWtlLXVzZXIifQ.FAKESIGNATURE135"
+   },
+   {
+    "kind": "rrn",
+    "value": "770308-2111111"
+   }
+  ],
+  "keep": [
+   "host: 192.168.0.1"
+  ]
+ },
+ "pos/135.json": {
+  "items": [
+   {
+    "kind": "name_birth",
+    "value": "이영희"
+   }
+  ],
+  "keep": [
+   "import icon from './icon@2x.png'"
+  ]
+ },
+ "pos/136.yaml": {
+  "items": [
+   {
+    "kind": "aws_access_key",
+    "value": "{{AWS_KEY_PREFIX}}FAKEFAKEFAKE0136"
+   },
+   {
+    "kind": "assigned_secret",
+    "value": "fakeSecret1137Zq"
+   }
+  ],
+  "keep": [
+   "id: 123e4567-e89b-12d3-a456-426614174000"
+  ]
+ },
+ "pos/137.sql": {
+  "items": [
+   {
+    "kind": "slack_token",
+    "value": "{{SLACK_BOT_PREFIX}}000000000000-FAKEFAKE000137"
+   },
+   {
+    "kind": "anthropic_key",
+    "value": "{{ANTHROPIC_KEY_PREFIX}}api03-fakefakefakefakefake138"
+   },
+   {
+    "kind": "phone",
+    "value": "070-0000-0353"
+   }
+  ],
+  "keep": [
+   "version: 1.2.3-beta.4"
+  ]
+ },
+ "pos/138.md": {
+  "items": [
+   {
+    "kind": "github_token",
+    "value": "{{GITHUB_PAT_PREFIX}}FAKEFAKEFAKEFAKEFAKEFAKEFAKEFAKEFAKE"
+   }
+  ],
+  "keep": [
+   "createdAt: 2024-01-15T09:30:00.123Z"
+  ]
+ },
+ "pos/139.slack.txt": {
+  "items": [
+   {
+    "kind": "jwt",
+    "value": "eyJhbGciOiJub25lIn0.eyJzdWIiOiJmYWtlLXVzZXIifQ.FAKESIGNATURE139"
+   },
+   {
+    "kind": "rrn",
+    "value": "010804-3234567"
+   }
+  ],
+  "keep": [
+   "const MAX_ROWS = 1000000"
+  ]
+ },
+ "pos/140.csv": {
+  "items": [
+   {
+    "kind": "private_key",
+    "value": "FAKEKEYBODY140"
+   },
+   {
+    "kind": "frn",
+    "value": "580718-6111111"
+   },
+   {
+    "kind": "health_ins",
+    "value": "00001124499"
+   }
+  ],
+  "keep": [
+   "ts: 1700000000000"
+  ]
+ },
+ "pos/141.log": {
+  "items": [
+   {
+    "kind": "assigned_secret",
+    "value": "fakeSecret1141Zq"
+   }
+  ],
+  "keep": [
+   "sha: 9c1185a5c5e9fc54612808977ee8f548b2258d31"
+  ]
+ },
+ "pos/142.java": {
+  "items": [
+   {
+    "kind": "anthropic_key",
+    "value": "{{ANTHROPIC_KEY_PREFIX}}api03-fakefakefakefakefake142"
+   },
+   {
+    "kind": "phone",
+    "value": "051-0000-1115"
+   }
+  ],
+  "keep": [
+   "host: 192.168.0.1"
+  ]
+ },
+ "pos/143.xml": {
+  "items": [
+   {
+    "kind": "slack_webhook",
+    "value": "https://{{SLACK_WEBHOOK_PREFIX}}T0000FAKE/B0000FAKE/FAKEFAKEFAKEFAKE143"
+   },
+   {
+    "kind": "email",
+    "value": "customer+1144@mall.example.co.kr"
+   },
+   {
+    "kind": "slack_token",
+    "value": "{{SLACK_BOT_PREFIX}}000000000000-FAKEFAKE000145"
+   }
+  ],
+  "keep": [
+   "import icon from './icon@2x.png'"
+  ]
+ },
+ "pos/144.ts": {
+  "items": [
+   {
+    "kind": "rrn",
+    "value": "520512-2300000"
+   }
+  ],
+  "keep": [
+   "id: 123e4567-e89b-12d3-a456-426614174000"
+  ]
+ },
+ "pos/145.py": {
+  "items": [
+   {
+    "kind": "frn",
+    "value": "4302166000001"
+   },
+   {
+    "kind": "health_ins",
+    "value": "00001156175"
+   }
+  ],
+  "keep": [
+   "version: 1.2.3-beta.4"
+  ]
+ },
+ "pos/146.go": {
+  "items": [
+   {
+    "kind": "mobile",
+    "value": "010 0000 3509"
+   },
+   {
+    "kind": "name_birth",
+    "value": "김철수"
+   },
+   {
+    "kind": "private_key",
+    "value": "FAKEKEYBODY148"
+   }
+  ],
+  "keep": [
+   "createdAt: 2024-01-15T09:30:00.123Z"
+  ]
+ },
+ "pos/147.json": {
+  "items": [
+   {
+    "kind": "phone",
+    "value": "(02) 000-2176"
+   }
+  ],
+  "keep": [
+   "const MAX_ROWS = 1000000"
+  ]
+ },
+ "pos/148.yaml": {
+  "items": [
+   {
+    "kind": "email",
+    "value": "test.user148@example.org"
+   },
+   {
+    "kind": "slack_token",
+    "value": "{{SLACK_BOT_PREFIX}}000000000000-FAKEFAKE000149"
+   }
+  ],
+  "keep": [
+   "ts: 1700000000000"
+  ]
+ },
+ "pos/149.sql": {
+  "items": [
+   {
+    "kind": "card",
+    "value": "4000000000000002"
+   },
+   {
+    "kind": "github_token",
+    "value": "{{GITHUB_PAT_PREFIX}}FAKEFAKEFAKEFAKEFAKEFAKEFAKEFAKEFAKE"
+   },
+   {
+    "kind": "slack_webhook",
+    "value": "https://{{SLACK_WEBHOOK_PREFIX}}T0000FAKE/B0000FAKE/FAKEFAKEFAKEFAKE151"
+   }
+  ],
+  "keep": [
+   "sha: 9c1185a5c5e9fc54612808977ee8f548b2258d31"
+  ]
+ },
+ "pos/150.md": {
+  "items": [
+   {
+    "kind": "health_ins",
+    "value": "00001187851"
+   }
+  ],
+  "keep": [
+   "host: 192.168.0.1"
+  ]
+ },
+ "pos/151.slack.txt": {
+  "items": [
+   {
+    "kind": "name_birth",
+    "value": "임머버"
+   },
+   {
+    "kind": "private_key",
+    "value": "FAKEKEYBODY152"
+   }
+  ],
+  "keep": [
+   "import icon from './icon@2x.png'"
+  ]
+ },
+ "pos/152.csv": {
+  "items": [
+   {
+    "kind": "aws_access_key",
+    "value": "{{AWS_KEY_PREFIX}}FAKEFAKEFAKE0152"
+   },
+   {
+    "kind": "assigned_secret",
+    "value": "fakeSecret1153Zq"
+   },
+   {
+    "kind": "mobile",
+    "value": "011-000-3394"
+   }
+  ],
+  "keep": [
+   "id: 123e4567-e89b-12d3-a456-426614174000"
+  ]
+ },
+ "pos/153.log": {
+  "items": [
+   {
+    "kind": "slack_token",
+    "value": "{{SLACK_BOT_PREFIX}}000000000000-FAKEFAKE000153"
+   }
+  ],
+  "keep": [
+   "version: 1.2.3-beta.4"
+  ]
+ },
+ "pos/154.java": {
+  "items": [
+   {
+    "kind": "github_token",
+    "value": "{{GITHUB_PAT_PREFIX}}FAKEFAKEFAKEFAKEFAKEFAKEFAKEFAKEFAKE"
+   },
+   {
+    "kind": "slack_webhook",
+    "value": "https://{{SLACK_WEBHOOK_PREFIX}}T0000FAKE/B0000FAKE/FAKEFAKEFAKEFAKE155"
+   }
+  ],
+  "keep": [
+   "createdAt: 2024-01-15T09:30:00.123Z"
+  ]
+ },
+ "pos/155.xml": {
+  "items": [
+   {
+    "kind": "jwt",
+    "value": "eyJhbGciOiJub25lIn0.eyJzdWIiOiJmYWtlLXVzZXIifQ.FAKESIGNATURE155"
+   },
+   {
+    "kind": "rrn",
+    "value": "8108101300000"
+   },
+   {
+    "kind": "card",
+    "value": "2221 0000 0000 0009"
+   }
+  ],
+  "keep": [
+   "const MAX_ROWS = 1000000"
+  ]
+ },
+ "pos/156.ts": {
+  "items": [
+   {
+    "kind": "private_key",
+    "value": "FAKEKEYBODY156"
+   }
+  ],
+  "keep": [
+   "ts: 1700000000000"
+  ]
+ },
+ "pos/157.py": {
+  "items": [
+   {
+    "kind": "assigned_secret",
+    "value": "fakeSecret1157Zq"
+   },
+   {
+    "kind": "mobile",
+    "value": "010.0000.2853"
+   }
+  ],
+  "keep": [
+   "sha: 9c1185a5c5e9fc54612808977ee8f548b2258d31"
+  ]
+ },
+ "pos/158.go": {
+  "items": [
+   {
+    "kind": "anthropic_key",
+    "value": "{{ANTHROPIC_KEY_PREFIX}}api03-fakefakefakefakefake158"
+   },
+   {
+    "kind": "phone",
+    "value": "02-000-9575"
+   },
+   {
+    "kind": "aws_access_key",
+    "value": "{{AWS_KEY_PREFIX}}FAKEFAKEFAKE0160"
+   }
+  ],
+  "keep": [
+   "host: 192.168.0.1"
+  ]
+ },
+ "pos/159.json": {
+  "items": [
+   {
+    "kind": "slack_webhook",
+    "value": "https://{{SLACK_WEBHOOK_PREFIX}}T0000FAKE/B0000FAKE/FAKEFAKEFAKEFAKE159"
+   }
+  ],
+  "keep": [
+   "import icon from './icon@2x.png'"
+  ]
+ },
+ "pos/160.yaml": {
+  "items": [
+   {
+    "kind": "rrn",
+    "value": "020716-4234567"
+   },
+   {
+    "kind": "card",
+    "value": "2221 0000 0000 0009"
+   }
+  ],
+  "keep": [
+   "id: 123e4567-e89b-12d3-a456-426614174000"
+  ]
+ },
+ "pos/161.sql": {
+  "items": [
+   {
+    "kind": "frn",
+    "value": "321126-6299999"
+   },
+   {
+    "kind": "health_ins",
+    "value": "00001282879"
+   },
+   {
+    "kind": "jwt",
+    "value": "eyJhbGciOiJub25lIn0.eyJzdWIiOiJmYWtlLXVzZXIifQ.FAKESIGNATURE163"
+   }
+  ],
+  "keep": [
+   "version: 1.2.3-beta.4"
+  ]
+ },
+ "pos/162.md": {
+  "items": [
+   {
+    "kind": "mobile",
+    "value": "011-000-4177"
+   }
+  ],
+  "keep": [
+   "createdAt: 2024-01-15T09:30:00.123Z"
+  ]
+ },
+ "pos/163.slack.txt": {
+  "items": [
+   {
+    "kind": "phone",
+    "value": "02-000-0634"
+   },
+   {
+    "kind": "aws_access_key",
+    "value": "{{AWS_KEY_PREFIX}}FAKEFAKEFAKE0164"
+   }
+  ],
+  "keep": [
+   "const MAX_ROWS = 1000000"
+  ]
+ },
+ "pos/164.csv": {
+  "items": [
+   {
+    "kind": "email",
+    "value": "hong164@example.com"
+   },
+   {
+    "kind": "slack_token",
+    "value": "{{SLACK_BOT_PREFIX}}000000000000-FAKEFAKE000165"
+   },
+   {
+    "kind": "anthropic_key",
+    "value": "{{ANTHROPIC_KEY_PREFIX}}api03-fakefakefakefakefake166"
+   }
+  ],
+  "keep": [
+   "ts: 1700000000000"
+  ]
+ },
+ "pos/165.log": {
+  "items": [
+   {
+    "kind": "card",
+    "value": "340000000000009"
+   }
+  ],
+  "keep": [
+   "sha: 9c1185a5c5e9fc54612808977ee8f548b2258d31"
+  ]
+ },
+ "pos/166.java": {
+  "items": [
+   {
+    "kind": "health_ins",
+    "value": "00001314555"
+   },
+   {
+    "kind": "jwt",
+    "value": "eyJhbGciOiJub25lIn0.eyJzdWIiOiJmYWtlLXVzZXIifQ.FAKESIGNATURE167"
+   }
+  ],
+  "keep": [
+   "host: 192.168.0.1"
+  ]
+ },
+ "pos/167.xml": {
+  "items": [
+   {
+    "kind": "name_birth",
+    "value": "박영수"
+   },
+   {
+    "kind": "private_key",
+    "value": "FAKEKEYBODY168"
+   },
+   {
+    "kind": "frn",
+    "value": "4408225000001"
+   }
+  ],
+  "keep": [
+   "import icon from './icon@2x.png'"
+  ]
+ },
+ "pos/168.ts": {
+  "items": [
+   {
+    "kind": "aws_access_key",
+    "value": "{{AWS_KEY_PREFIX}}FAKEFAKEFAKE0168"
+   }
+  ],
+  "keep": [
+   "id: 123e4567-e89b-12d3-a456-426614174000"
+  ]
+ },
+ "pos/169.py": {
+  "items": [
+   {
+    "kind": "slack_token",
+    "value": "{{SLACK_BOT_PREFIX}}000000000000-FAKEFAKE000169"
+   },
+   {
+    "kind": "anthropic_key",
+    "value": "{{ANTHROPIC_KEY_PREFIX}}api03-fakefakefakefakefake170"
+   }
+  ],
+  "keep": [
+   "version: 1.2.3-beta.4"
+  ]
+ },
+ "pos/170.go": {
+  "items": [
+   {
+    "kind": "github_token",
+    "value": "{{GITHUB_PAT_PREFIX}}FAKEFAKEFAKEFAKEFAKEFAKEFAKEFAKEFAKE"
+   },
+   {
+    "kind": "slack_webhook",
+    "value": "https://{{SLACK_WEBHOOK_PREFIX}}T0000FAKE/B0000FAKE/FAKEFAKEFAKEFAKE171"
+   },
+   {
+    "kind": "email",
+    "value": "hong172@test.invalid"
+   }
+  ],
+  "keep": [
+   "createdAt: 2024-01-15T09:30:00.123Z"
+  ]
+ },
+ "pos/171.json": {
+  "items": [
+   {
+    "kind": "jwt",
+    "value": "eyJhbGciOiJub25lIn0.eyJzdWIiOiJmYWtlLXVzZXIifQ.FAKESIGNATURE171"
+   }
+  ],
+  "keep": [
+   "const MAX_ROWS = 1000000"
+  ]
+ },
+ "pos/172.yaml": {
+  "items": [
+   {
+    "kind": "private_key",
+    "value": "FAKEKEYBODY172"
+   },
+   {
+    "kind": "frn",
+    "value": "6902225111111"
+   }
+  ],
+  "keep": [
+   "ts: 1700000000000"
+  ]
+ },
+ "pos/173.sql": {
+  "items": [
+   {
+    "kind": "assigned_secret",
+    "value": "fakeSecret1173Zq"
+   },
+   {
+    "kind": "mobile",
+    "value": "010-1234-3344"
+   },
+   {
+    "kind": "name_birth",
+    "value": "김철수"
+   }
+  ],
+  "keep": [
+   "sha: 9c1185a5c5e9fc54612808977ee8f548b2258d31"
+  ]
+ },
+ "pos/174.md": {
+  "items": [
+   {
+    "kind": "anthropic_key",
+    "value": "{{ANTHROPIC_KEY_PREFIX}}api03-fakefakefakefakefake174"
+   }
+  ],
+  "keep": [
+   "host: 192.168.0.1"
+  ]
+ },
+ "pos/175.slack.txt": {
+  "items": [
+   {
+    "kind": "slack_webhook",
+    "value": "https://{{SLACK_WEBHOOK_PREFIX}}T0000FAKE/B0000FAKE/FAKEFAKEFAKEFAKE175"
+   },
+   {
+    "kind": "email",
+    "value": "user176@mall.example.co.kr"
+   }
+  ],
+  "keep": [
+   "import icon from './icon@2x.png'"
+  ]
+ },
+ "pos/176.csv": {
+  "items": [
+   {
+    "kind": "rrn",
+    "value": "930617-1000001"
+   },
+   {
+    "kind": "card",
+    "value": "5100 0000 0000 0008"
+   },
+   {
+    "kind": "github_token",
+    "value": "{{GITHUB_PAT_PREFIX}}FAKEFAKEFAKEFAKEFAKEFAKEFAKEFAKEFAKE"
+   }
+  ],
+  "keep": [
+   "id: 123e4567-e89b-12d3-a456-426614174000"
+  ]
+ },
+ "pos/177.log": {
+  "items": [
+   {
+    "kind": "frn",
+    "value": "410208-5000001"
+   }
+  ],
+  "keep": [
+   "version: 1.2.3-beta.4"
+  ]
+ },
+ "pos/178.java": {
+  "items": [
+   {
+    "kind": "mobile",
+    "value": "010-0000-4282"
+   },
+   {
+    "kind": "name_birth",
+    "value": "홍길동"
+   }
+  ],
+  "keep": [
+   "createdAt: 2024-01-15T09:30:00.123Z"
+  ]
+ },
+ "pos/179.xml": {
+  "items": [
+   {
+    "kind": "phone",
+    "value": "031-000-9546"
+   },
+   {
+    "kind": "aws_access_key",
+    "value": "{{AWS_KEY_PREFIX}}FAKEFAKEFAKE0180"
+   },
+   {
+    "kind": "assigned_secret",
+    "value": "fakeSecret1181Zq"
+   }
+  ],
+  "keep": [
+   "const MAX_ROWS = 1000000"
+  ]
+ },
+ "pos/180.ts": {
+  "items": [
+   {
+    "kind": "email",
+    "value": "kim.fake180@mall.example.co.kr"
+   }
+  ],
+  "keep": [
+   "ts: 1700000000000"
+  ]
+ },
+ "pos/181.py": {
+  "items": [
+   {
+    "kind": "card",
+    "value": "340000000000009"
+   },
+   {
+    "kind": "github_token",
+    "value": "{{GITHUB_PAT_PREFIX}}FAKEFAKEFAKEFAKEFAKEFAKEFAKEFAKEFAKE"
+   }
+  ],
+  "keep": [
+   "sha: 9c1185a5c5e9fc54612808977ee8f548b2258d31"
+  ]
+ },
+ "pos/182.go": {
+  "items": [
+   {
+    "kind": "health_ins",
+    "value": "00001441259"
+   },
+   {
+    "kind": "jwt",
+    "value": "eyJhbGciOiJub25lIn0.eyJzdWIiOiJmYWtlLXVzZXIifQ.FAKESIGNATURE183"
+   },
+   {
+    "kind": "rrn",
+    "value": "910802-2000001"
+   }
+  ],
+  "keep": [
+   "host: 192.168.0.1"
+  ]
+ },
+ "pos/183.json": {
+  "items": [
+   {
+    "kind": "name_birth",
+    "value": "홍길동"
+   }
+  ],
+  "keep": [
+   "import icon from './icon@2x.png'"
+  ]
+ },
+ "pos/184.yaml": {
+  "items": [
+   {
+    "kind": "aws_access_key",
+    "value": "{{AWS_KEY_PREFIX}}FAKEFAKEFAKE0184"
+   },
+   {
+    "kind": "assigned_secret",
+    "value": "fakeSecret1185Zq"
+   }
+  ],
+  "keep": [
+   "id: 123e4567-e89b-12d3-a456-426614174000"
+  ]
+ },
+ "pos/185.sql": {
+  "items": [
+   {
+    "kind": "slack_token",
+    "value": "{{SLACK_BOT_PREFIX}}000000000000-FAKEFAKE000185"
+   },
+   {
+    "kind": "anthropic_key",
+    "value": "{{ANTHROPIC_KEY_PREFIX}}api03-fakefakefakefakefake186"
+   },
+   {
+    "kind": "phone",
+    "value": "031-000-9038"
+   }
+  ],
+  "keep": [
+   "version: 1.2.3-beta.4"
+  ]
+ },
+ "pos/186.md": {
+  "items": [
+   {
+    "kind": "github_token",
+    "value": "{{GITHUB_PAT_PREFIX}}FAKEFAKEFAKEFAKEFAKEFAKEFAKEFAKEFAKE"
+   }
+  ],
+  "keep": [
+   "createdAt: 2024-01-15T09:30:00.123Z"
+  ]
+ },
+ "pos/187.slack.txt": {
+  "items": [
+   {
+    "kind": "jwt",
+    "value": "eyJhbGciOiJub25lIn0.eyJzdWIiOiJmYWtlLXVzZXIifQ.FAKESIGNATURE187"
+   },
+   {
+    "kind": "rrn",
+    "value": "861020-1234567"
+   }
+  ],
+  "keep": [
+   "const MAX_ROWS = 1000000"
+  ]
+ },
+ "pos/188.csv": {
+  "items": [
+   {
+    "kind": "private_key",
+    "value": "FAKEKEYBODY188"
+   },
+   {
+    "kind": "frn",
+    "value": "010925-7234567"
+   },
+   {
+    "kind": "health_ins",
+    "value": "00001504611"
+   }
+  ],
+  "keep": [
+   "ts: 1700000000000"
+  ]
+ },
+ "pos/189.log": {
+  "items": [
+   {
+    "kind": "assigned_secret",
+    "value": "fakeSecret1189Zq"
+   }
+  ],
+  "keep": [
+   "sha: 9c1185a5c5e9fc54612808977ee8f548b2258d31"
+  ]
+ },
+ "pos/190.java": {
+  "items": [
+   {
+    "kind": "anthropic_key",
+    "value": "{{ANTHROPIC_KEY_PREFIX}}api03-fakefakefakefakefake190"
+   },
+   {
+    "kind": "phone",
+    "value": "051-0000-9063"
+   }
+  ],
+  "keep": [
+   "host: 192.168.0.1"
+  ]
+ },
+ "pos/191.xml": {
+  "items": [
+   {
+    "kind": "slack_webhook",
+    "value": "https://{{SLACK_WEBHOOK_PREFIX}}T0000FAKE/B0000FAKE/FAKEFAKEFAKEFAKE191"
+   },
+   {
+    "kind": "email",
+    "value": "hong192@example.com"
+   },
+   {
+    "kind": "slack_token",
+    "value": "{{SLACK_BOT_PREFIX}}000000000000-FAKEFAKE000193"
+   }
+  ],
+  "keep": [
+   "import icon from './icon@2x.png'"
+  ]
+ },
+ "pos/192.ts": {
+  "items": [
+   {
+    "kind": "rrn",
+    "value": "4403072300000"
+   }
+  ],
+  "keep": [
+   "id: 123e4567-e89b-12d3-a456-426614174000"
+  ]
+ },
+ "pos/193.py": {
+  "items": [
+   {
+    "kind": "frn",
+    "value": "891121-5234567"
+   },
+   {
+    "kind": "health_ins",
+    "value": "00001536287"
+   }
+  ],
+  "keep": [
+   "version: 1.2.3-beta.4"
+  ]
+ },
+ "pos/194.go": {
+  "items": [
+   {
+    "kind": "mobile",
+    "value": "01000006974"
+   },
+   {
+    "kind": "name_birth",
+    "value": "김가나"
+   },
+   {
+    "kind": "private_key",
+    "value": "FAKEKEYBODY196"
+   }
+  ],
+  "keep": [
+   "createdAt: 2024-01-15T09:30:00.123Z"
+  ]
+ },
+ "pos/195.json": {
+  "items": [
+   {
+    "kind": "phone",
+    "value": "02-0000-9305"
+   }
+  ],
+  "keep": [
+   "const MAX_ROWS = 1000000"
+  ]
+ },
+ "pos/196.yaml": {
+  "items": [
+   {
+    "kind": "email",
+    "value": "customer+1196@example.org"
+   },
+   {
+    "kind": "slack_token",
+    "value": "{{SLACK_BOT_PREFIX}}000000000000-FAKEFAKE000197"
+   }
+  ],
+  "keep": [
+   "ts: 1700000000000"
+  ]
+ },
+ "pos/197.sql": {
+  "items": [
+   {
+    "kind": "card",
+    "value": "5100 0000 0000 0008"
+   },
+   {
+    "kind": "github_token",
+    "value": "{{GITHUB_PAT_PREFIX}}FAKEFAKEFAKEFAKEFAKEFAKEFAKEFAKEFAKE"
+   },
+   {
+    "kind": "slack_webhook",
+    "value": "https://{{SLACK_WEBHOOK_PREFIX}}T0000FAKE/B0000FAKE/FAKEFAKEFAKEFAKE199"
+   }
+  ],
+  "keep": [
+   "sha: 9c1185a5c5e9fc54612808977ee8f548b2258d31"
+  ]
+ },
+ "pos/198.md": {
+  "items": [
+   {
+    "kind": "health_ins",
+    "value": "00001567963"
+   }
+  ],
+  "keep": [
+   "host: 192.168.0.1"
+  ]
+ },
+ "pos/199.slack.txt": {
+  "items": [
+   {
+    "kind": "name_birth",
+    "value": "홍길동"
+   },
+   {
+    "kind": "private_key",
+    "value": "FAKEKEYBODY200"
+   }
+  ],
+  "keep": [
+   "import icon from './icon@2x.png'"
+  ]
+ },
+ "pos/200.csv": {
+  "items": [
+   {
+    "kind": "aws_access_key",
+    "value": "{{AWS_KEY_PREFIX}}FAKEFAKEFAKE0200"
+   },
+   {
+    "kind": "assigned_secret",
+    "value": "fakeSecret1201Zq"
+   },
+   {
+    "kind": "mobile",
+    "value": "011-000-4101"
+   }
+  ],
+  "keep": [
+   "id: 123e4567-e89b-12d3-a456-426614174000"
+  ]
+ },
+ "pos/201.log": {
+  "items": [
+   {
+    "kind": "slack_token",
+    "value": "{{SLACK_BOT_PREFIX}}000000000000-FAKEFAKE000201"
+   }
+  ],
+  "keep": [
+   "version: 1.2.3-beta.4"
+  ]
+ },
+ "pos/202.java": {
+  "items": [
+   {
+    "kind": "github_token",
+    "value": "{{GITHUB_PAT_PREFIX}}FAKEFAKEFAKEFAKEFAKEFAKEFAKEFAKEFAKE"
+   },
+   {
+    "kind": "slack_webhook",
+    "value": "https://{{SLACK_WEBHOOK_PREFIX}}T0000FAKE/B0000FAKE/FAKEFAKEFAKEFAKE203"
+   }
+  ],
+  "keep": [
+   "createdAt: 2024-01-15T09:30:00.123Z"
+  ]
+ },
+ "pos/203.xml": {
+  "items": [
+   {
+    "kind": "jwt",
+    "value": "eyJhbGciOiJub25lIn0.eyJzdWIiOiJmYWtlLXVzZXIifQ.FAKESIGNATURE203"
+   },
+   {
+    "kind": "rrn",
+    "value": "9503052234567"
+   },
+   {
+    "kind": "card",
+    "value": "2221 0000 0000 0009"
+   }
+  ],
+  "keep": [
+   "const MAX_ROWS = 1000000"
+  ]
+ },
+ "pos/204.ts": {
+  "items": [
+   {
+    "kind": "private_key",
+    "value": "FAKEKEYBODY204"
+   }
+  ],
+  "keep": [
+   "ts: 1700000000000"
+  ]
+ },
+ "pos/205.py": {
+  "items": [
+   {
+    "kind": "assigned_secret",
+    "value": "fakeSecret1205Zq"
+   },
+   {
+    "kind": "mobile",
+    "value": "010-1234-3407"
+   }
+  ],
+  "keep": [
+   "sha: 9c1185a5c5e9fc54612808977ee8f548b2258d31"
+  ]
+ },
+ "pos/206.go": {
+  "items": [
+   {
+    "kind": "anthropic_key",
+    "value": "{{ANTHROPIC_KEY_PREFIX}}api03-fakefakefakefakefake206"
+   },
+   {
+    "kind": "phone",
+    "value": "070-0000-0582"
+   },
+   {
+    "kind": "aws_access_key",
+    "value": "{{AWS_KEY_PREFIX}}FAKEFAKEFAKE0208"
+   }
+  ],
+  "keep": [
+   "host: 192.168.0.1"
+  ]
+ },
+ "pos/207.json": {
+  "items": [
+   {
+    "kind": "slack_webhook",
+    "value": "https://{{SLACK_WEBHOOK_PREFIX}}T0000FAKE/B0000FAKE/FAKEFAKEFAKEFAKE207"
+   }
+  ],
+  "keep": [
+   "import icon from './icon@2x.png'"
+  ]
+ },
+ "pos/208.yaml": {
+  "items": [
+   {
+    "kind": "rrn",
+    "value": "081108-3567890"
+   },
+   {
+    "kind": "card",
+    "value": "4000 0000 0000 0002"
+   }
+  ],
+  "keep": [
+   "id: 123e4567-e89b-12d3-a456-426614174000"
+  ]
+ },
+ "pos/209.sql": {
+  "items": [
+   {
+    "kind": "frn",
+    "value": "910302-6567890"
+   },
+   {
+    "kind": "health_ins",
+    "value": "00001662991"
+   },
+   {
+    "kind": "jwt",
+    "value": "eyJhbGciOiJub25lIn0.eyJzdWIiOiJmYWtlLXVzZXIifQ.FAKESIGNATURE211"
+   }
+  ],
+  "keep": [
+   "version: 1.2.3-beta.4"
+  ]
+ },
+ "pos/210.md": {
+  "items": [
+   {
+    "kind": "mobile",
+    "value": "011-000-7467"
+   }
+  ],
+  "keep": [
+   "createdAt: 2024-01-15T09:30:00.123Z"
+  ]
+ },
+ "pos/211.slack.txt": {
+  "items": [
+   {
+    "kind": "phone",
+    "value": "02-0000-9530"
+   },
+   {
+    "kind": "aws_access_key",
+    "value": "{{AWS_KEY_PREFIX}}FAKEFAKEFAKE0212"
+   }
+  ],
+  "keep": [
+   "const MAX_ROWS = 1000000"
+  ]
+ },
+ "pos/212.csv": {
+  "items": [
+   {
+    "kind": "email",
+    "value": "kim.fake212@mall.example.co.kr"
+   },
+   {
+    "kind": "slack_token",
+    "value": "{{SLACK_BOT_PREFIX}}000000000000-FAKEFAKE000213"
+   },
+   {
+    "kind": "anthropic_key",
+    "value": "{{ANTHROPIC_KEY_PREFIX}}api03-fakefakefakefakefake214"
+   }
+  ],
+  "keep": [
+   "ts: 1700000000000"
+  ]
+ },
+ "pos/213.log": {
+  "items": [
+   {
+    "kind": "card",
+    "value": "5100 0000 0000 0008"
+   }
+  ],
+  "keep": [
+   "sha: 9c1185a5c5e9fc54612808977ee8f548b2258d31"
+  ]
+ },
+ "pos/214.java": {
+  "items": [
+   {
+    "kind": "health_ins",
+    "value": "00001694667"
+   },
+   {
+    "kind": "jwt",
+    "value": "eyJhbGciOiJub25lIn0.eyJzdWIiOiJmYWtlLXVzZXIifQ.FAKESIGNATURE215"
+   }
+  ],
+  "keep": [
+   "host: 192.168.0.1"
+  ]
+ },
+ "pos/215.xml": {
+  "items": [
+   {
+    "kind": "name_birth",
+    "value": "조파하"
+   },
+   {
+    "kind": "private_key",
+    "value": "FAKEKEYBODY216"
+   },
+   {
+    "kind": "frn",
+    "value": "9509025567890"
+   }
+  ],
+  "keep": [
+   "import icon from './icon@2x.png'"
+  ]
+ },
+ "pos/216.ts": {
+  "items": [
+   {
+    "kind": "aws_access_key",
+    "value": "{{AWS_KEY_PREFIX}}FAKEFAKEFAKE0216"
+   }
+  ],
+  "keep": [
+   "id: 123e4567-e89b-12d3-a456-426614174000"
+  ]
+ },
+ "pos/217.py": {
+  "items": [
+   {
+    "kind": "slack_token",
+    "value": "{{SLACK_BOT_PREFIX}}000000000000-FAKEFAKE000217"
+   },
+   {
+    "kind": "anthropic_key",
+    "value": "{{ANTHROPIC_KEY_PREFIX}}api03-fakefakefakefakefake218"
+   }
+  ],
+  "keep": [
+   "version: 1.2.3-beta.4"
+  ]
+ },
+ "pos/218.go": {
+  "items": [
+   {
+    "kind": "github_token",
+    "value": "{{GITHUB_PAT_PREFIX}}FAKEFAKEFAKEFAKEFAKEFAKEFAKEFAKEFAKE"
+   },
+   {
+    "kind": "slack_webhook",
+    "value": "https://{{SLACK_WEBHOOK_PREFIX}}T0000FAKE/B0000FAKE/FAKEFAKEFAKEFAKE219"
+   },
+   {
+    "kind": "email",
+    "value": "user220@example.com"
+   }
+  ],
+  "keep": [
+   "createdAt: 2024-01-15T09:30:00.123Z"
+  ]
+ },
+ "pos/219.json": {
+  "items": [
+   {
+    "kind": "jwt",
+    "value": "eyJhbGciOiJub25lIn0.eyJzdWIiOiJmYWtlLXVzZXIifQ.FAKESIGNATURE219"
+   }
+  ],
+  "keep": [
+   "const MAX_ROWS = 1000000"
+  ]
+ },
+ "pos/220.yaml": {
+  "items": [
+   {
+    "kind": "private_key",
+    "value": "FAKEKEYBODY220"
+   },
+   {
+    "kind": "frn",
+    "value": "890515-5299999"
+   }
+  ],
+  "keep": [
+   "ts: 1700000000000"
+  ]
+ },
+ "pos/221.sql": {
+  "items": [
+   {
+    "kind": "assigned_secret",
+    "value": "fakeSecret1221Zq"
+   },
+   {
+    "kind": "mobile",
+    "value": "010-1234-0596"
+   },
+   {
+    "kind": "name_birth",
+    "value": "박영수"
+   }
+  ],
+  "keep": [
+   "sha: 9c1185a5c5e9fc54612808977ee8f548b2258d31"
+  ]
+ },
+ "pos/222.md": {
+  "items": [
+   {
+    "kind": "anthropic_key",
+    "value": "{{ANTHROPIC_KEY_PREFIX}}api03-fakefakefakefakefake222"
+   }
+  ],
+  "keep": [
+   "host: 192.168.0.1"
+  ]
+ },
+ "pos/223.slack.txt": {
+  "items": [
+   {
+    "kind": "slack_webhook",
+    "value": "https://{{SLACK_WEBHOOK_PREFIX}}T0000FAKE/B0000FAKE/FAKEFAKEFAKEFAKE223"
+   },
+   {
+    "kind": "email",
+    "value": "hong224@example.com"
+   }
+  ],
+  "keep": [
+   "import icon from './icon@2x.png'"
+  ]
+ },
+ "pos/224.csv": {
+  "items": [
+   {
+    "kind": "rrn",
+    "value": "411205-1345678"
+   },
+   {
+    "kind": "card",
+    "value": "4000000000000002"
+   },
+   {
+    "kind": "github_token",
+    "value": "{{GITHUB_PAT_PREFIX}}FAKEFAKEFAKEFAKEFAKEFAKEFAKEFAKEFAKE"
+   }
+  ],
+  "keep": [
+   "id: 123e4567-e89b-12d3-a456-426614174000"
+  ]
+ },
+ "pos/225.log": {
+  "items": [
+   {
+    "kind": "frn",
+    "value": "630402-6234567"
+   }
+  ],
+  "keep": [
+   "version: 1.2.3-beta.4"
+  ]
+ },
+ "pos/226.java": {
+  "items": [
+   {
+    "kind": "mobile",
+    "value": "011-000-6892"
+   },
+   {
+    "kind": "name_birth",
+    "value": "이영희"
+   }
+  ],
+  "keep": [
+   "createdAt: 2024-01-15T09:30:00.123Z"
+  ]
+ },
+ "pos/227.xml": {
+  "items": [
+   {
+    "kind": "phone",
+    "value": "051-0000-2997"
+   },
+   {
+    "kind": "aws_access_key",
+    "value": "{{AWS_KEY_PREFIX}}FAKEFAKEFAKE0228"
+   },
+   {
+    "kind": "assigned_secret",
+    "value": "fakeSecret1229Zq"
+   }
+  ],
+  "keep": [
+   "const MAX_ROWS = 1000000"
+  ]
+ },
+ "pos/228.ts": {
+  "items": [
+   {
+    "kind": "email",
+    "value": "user228@mall.example.co.kr"
+   }
+  ],
+  "keep": [
+   "ts: 1700000000000"
+  ]
+ },
+ "pos/229.py": {
+  "items": [
+   {
+    "kind": "card",
+    "value": "6011 0000 0000 0004"
+   },
+   {
+    "kind": "github_token",
+    "value": "{{GITHUB_PAT_PREFIX}}FAKEFAKEFAKEFAKEFAKEFAKEFAKEFAKEFAKE"
+   }
+  ],
+  "keep": [
+   "sha: 9c1185a5c5e9fc54612808977ee8f548b2258d31"
+  ]
+ },
+ "pos/230.go": {
+  "items": [
+   {
+    "kind": "health_ins",
+    "value": "00001821371"
+   },
+   {
+    "kind": "jwt",
+    "value": "eyJhbGciOiJub25lIn0.eyJzdWIiOiJmYWtlLXVzZXIifQ.FAKESIGNATURE231"
+   },
+   {
+    "kind": "rrn",
+    "value": "060305-3000001"
+   }
+  ],
+  "keep": [
+   "host: 192.168.0.1"
+  ]
+ },
+ "pos/231.json": {
+  "items": [
+   {
+    "kind": "name_birth",
+    "value": "이다라"
+   }
+  ],
+  "keep": [
+   "import icon from './icon@2x.png'"
+  ]
+ },
+ "pos/232.yaml": {
+  "items": [
+   {
+    "kind": "aws_access_key",
+    "value": "{{AWS_KEY_PREFIX}}FAKEFAKEFAKE0232"
+   },
+   {
+    "kind": "assigned_secret",
+    "value": "fakeSecret1233Zq"
+   }
+  ],
+  "keep": [
+   "id: 123e4567-e89b-12d3-a456-426614174000"
+  ]
+ },
+ "pos/233.sql": {
+  "items": [
+   {
+    "kind": "slack_token",
+    "value": "{{SLACK_BOT_PREFIX}}000000000000-FAKEFAKE000233"
+   },
+   {
+    "kind": "anthropic_key",
+    "value": "{{ANTHROPIC_KEY_PREFIX}}api03-fakefakefakefakefake234"
+   },
+   {
+    "kind": "phone",
+    "value": "(02) 000-6700"
+   }
+  ],
+  "keep": [
+   "version: 1.2.3-beta.4"
+  ]
+ },
+ "pos/234.md": {
+  "items": [
+   {
+    "kind": "github_token",
+    "value": "{{GITHUB_PAT_PREFIX}}FAKEFAKEFAKEFAKEFAKEFAKEFAKEFAKEFAKE"
+   }
+  ],
+  "keep": [
+   "createdAt: 2024-01-15T09:30:00.123Z"
+  ]
+ },
+ "pos/235.slack.txt": {
+  "items": [
+   {
+    "kind": "jwt",
+    "value": "eyJhbGciOiJub25lIn0.eyJzdWIiOiJmYWtlLXVzZXIifQ.FAKESIGNATURE235"
+   },
+   {
+    "kind": "rrn",
+    "value": "090827-3299999"
+   }
+  ],
+  "keep": [
+   "const MAX_ROWS = 1000000"
+  ]
+ },
+ "pos/236.csv": {
+  "items": [
+   {
+    "kind": "private_key",
+    "value": "FAKEKEYBODY236"
+   },
+   {
+    "kind": "frn",
+    "value": "081109-8234567"
+   },
+   {
+    "kind": "health_ins",
+    "value": "00001884723"
+   }
+  ],
+  "keep": [
+   "ts: 1700000000000"
+  ]
+ },
+ "pos/237.log": {
+  "items": [
+   {
+    "kind": "assigned_secret",
+    "value": "fakeSecret1237Zq"
+   }
+  ],
+  "keep": [
+   "sha: 9c1185a5c5e9fc54612808977ee8f548b2258d31"
+  ]
+ },
+ "pos/238.java": {
+  "items": [
+   {
+    "kind": "anthropic_key",
+    "value": "{{ANTHROPIC_KEY_PREFIX}}api03-fakefakefakefakefake238"
+   },
+   {
+    "kind": "phone",
+    "value": "070-0000-2566"
+   }
+  ],
+  "keep": [
+   "host: 192.168.0.1"
+  ]
+ },
+ "pos/239.xml": {
+  "items": [
+   {
+    "kind": "slack_webhook",
+    "value": "https://{{SLACK_WEBHOOK_PREFIX}}T0000FAKE/B0000FAKE/FAKEFAKEFAKEFAKE239"
+   },
+   {
+    "kind": "email",
+    "value": "user240@example.org"
+   },
+   {
+    "kind": "slack_token",
+    "value": "{{SLACK_BOT_PREFIX}}000000000000-FAKEFAKE000241"
+   }
+  ],
+  "keep": [
+   "import icon from './icon@2x.png'"
+  ]
+ },
+ "pos/240.ts": {
+  "items": [
+   {
+    "kind": "rrn",
+    "value": "991007-1345678"
+   }
+  ],
+  "keep": [
+   "id: 123e4567-e89b-12d3-a456-426614174000"
+  ]
+ },
+ "pos/241.py": {
+  "items": [
+   {
+    "kind": "frn",
+    "value": "0104157345678"
+   },
+   {
+    "kind": "health_ins",
+    "value": "00001916399"
+   }
+  ],
+  "keep": [
+   "version: 1.2.3-beta.4"
+  ]
+ },
+ "pos/242.go": {
+  "items": [
+   {
+    "kind": "mobile",
+    "value": "010 0000 8464"
+   },
+   {
+    "kind": "name_birth",
+    "value": "김가나"
+   },
+   {
+    "kind": "private_key",
+    "value": "FAKEKEYBODY244"
+   }
+  ],
+  "keep": [
+   "createdAt: 2024-01-15T09:30:00.123Z"
+  ]
+ },
+ "pos/243.json": {
+  "items": [
+   {
+    "kind": "phone",
+    "value": "(02) 000-0040"
+   }
+  ],
+  "keep": [
+   "const MAX_ROWS = 1000000"
+  ]
+ },
+ "pos/244.yaml": {
+  "items": [
+   {
+    "kind": "email",
+    "value": "test.user244@example.com"
+   },
+   {
+    "kind": "slack_token",
+    "value": "{{SLACK_BOT_PREFIX}}000000000000-FAKEFAKE000245"
+   }
+  ],
+  "keep": [
+   "ts: 1700000000000"
+  ]
+ },
+ "pos/245.sql": {
+  "items": [
+   {
+    "kind": "card",
+    "value": "2221000000000009"
+   },
+   {
+    "kind": "github_token",
+    "value": "{{GITHUB_PAT_PREFIX}}FAKEFAKEFAKEFAKEFAKEFAKEFAKEFAKEFAKE"
+   },
+   {
+    "kind": "slack_webhook",
+    "value": "https://{{SLACK_WEBHOOK_PREFIX}}T0000FAKE/B0000FAKE/FAKEFAKEFAKEFAKE247"
+   }
+  ],
+  "keep": [
+   "sha: 9c1185a5c5e9fc54612808977ee8f548b2258d31"
+  ]
+ },
+ "pos/246.md": {
+  "items": [
+   {
+    "kind": "health_ins",
+    "value": "00001948075"
+   }
+  ],
+  "keep": [
+   "host: 192.168.0.1"
+  ]
+ },
+ "pos/247.slack.txt": {
+  "items": [
+   {
+    "kind": "name_birth",
+    "value": "박마바"
+   },
+   {
+    "kind": "private_key",
+    "value": "FAKEKEYBODY248"
+   }
+  ],
+  "keep": [
+   "import icon from './icon@2x.png'"
+  ]
+ },
+ "pos/248.csv": {
+  "items": [
+   {
+    "kind": "aws_access_key",
+    "value": "{{AWS_KEY_PREFIX}}FAKEFAKEFAKE0248"
+   },
+   {
+    "kind": "assigned_secret",
+    "value": "fakeSecret1249Zq"
+   },
+   {
+    "kind": "mobile",
+    "value": "010 0000 4673"
+   }
+  ],
+  "keep": [
+   "id: 123e4567-e89b-12d3-a456-426614174000"
+  ]
+ },
+ "pos/249.log": {
+  "items": [
+   {
+    "kind": "slack_token",
+    "value": "{{SLACK_BOT_PREFIX}}000000000000-FAKEFAKE000249"
+   }
+  ],
+  "keep": [
+   "version: 1.2.3-beta.4"
+  ]
+ },
+ "pos/250.java": {
+  "items": [
+   {
+    "kind": "github_token",
+    "value": "{{GITHUB_PAT_PREFIX}}FAKEFAKEFAKEFAKEFAKEFAKEFAKEFAKEFAKE"
+   },
+   {
+    "kind": "slack_webhook",
+    "value": "https://{{SLACK_WEBHOOK_PREFIX}}T0000FAKE/B0000FAKE/FAKEFAKEFAKEFAKE251"
+   }
+  ],
+  "keep": [
+   "createdAt: 2024-01-15T09:30:00.123Z"
+  ]
+ },
+ "pos/251.xml": {
+  "items": [
+   {
+    "kind": "jwt",
+    "value": "eyJhbGciOiJub25lIn0.eyJzdWIiOiJmYWtlLXVzZXIifQ.FAKESIGNATURE251"
+   },
+   {
+    "kind": "rrn",
+    "value": "030311-3300000"
+   },
+   {
+    "kind": "card",
+    "value": "4000000000000002"
+   }
+  ],
+  "keep": [
+   "const MAX_ROWS = 1000000"
+  ]
+ },
+ "pos/252.ts": {
+  "items": [
+   {
+    "kind": "private_key",
+    "value": "FAKEKEYBODY252"
+   }
+  ],
+  "keep": [
+   "ts: 1700000000000"
+  ]
+ },
+ "pos/253.py": {
+  "items": [
+   {
+    "kind": "assigned_secret",
+    "value": "fakeSecret1253Zq"
+   },
+   {
+    "kind": "mobile",
+    "value": "011-000-4036"
+   }
+  ],
+  "keep": [
+   "sha: 9c1185a5c5e9fc54612808977ee8f548b2258d31"
+  ]
+ },
+ "pos/254.go": {
+  "items": [
+   {
+    "kind": "anthropic_key",
+    "value": "{{ANTHROPIC_KEY_PREFIX}}api03-fakefakefakefakefake254"
+   },
+   {
+    "kind": "phone",
+    "value": "031-000-8894"
+   },
+   {
+    "kind": "aws_access_key",
+    "value": "{{AWS_KEY_PREFIX}}FAKEFAKEFAKE0256"
+   }
+  ],
+  "keep": [
+   "host: 192.168.0.1"
+  ]
+ },
+ "pos/255.json": {
+  "items": [
+   {
+    "kind": "slack_webhook",
+    "value": "https://{{SLACK_WEBHOOK_PREFIX}}T0000FAKE/B0000FAKE/FAKEFAKEFAKEFAKE255"
+   }
+  ],
+  "keep": [
+   "import icon from './icon@2x.png'"
+  ]
+ },
+ "pos/256.yaml": {
+  "items": [
+   {
+    "kind": "rrn",
+    "value": "760426-2300000"
+   },
+   {
+    "kind": "card",
+    "value": "6011000000000004"
+   }
+  ],
+  "keep": [
+   "id: 123e4567-e89b-12d3-a456-426614174000"
+  ]
+ },
+ "pos/257.sql": {
+  "items": [
+   {
+    "kind": "frn",
+    "value": "540420-6111111"
+   },
+   {
+    "kind": "health_ins",
+    "value": "00002043103"
+   },
+   {
+    "kind": "jwt",
+    "value": "eyJhbGciOiJub25lIn0.eyJzdWIiOiJmYWtlLXVzZXIifQ.FAKESIGNATURE259"
+   }
+  ],
+  "keep": [
+   "version: 1.2.3-beta.4"
+  ]
+ },
+ "pos/258.md": {
+  "items": [
+   {
+    "kind": "mobile",
+    "value": "010.0000.5189"
+   }
+  ],
+  "keep": [
+   "createdAt: 2024-01-15T09:30:00.123Z"
+  ]
+ },
+ "pos/259.slack.txt": {
+  "items": [
+   {
+    "kind": "phone",
+    "value": "051-0000-4959"
+   },
+   {
+    "kind": "aws_access_key",
+    "value": "{{AWS_KEY_PREFIX}}FAKEFAKEFAKE0260"
+   }
+  ],
+  "keep": [
+   "const MAX_ROWS = 1000000"
+  ]
+ }
+}

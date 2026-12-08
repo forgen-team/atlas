@@ -1,0 +1,268 @@
+/** Shapes and calls of internal/http/ask.go (설계 §9.5 POST …/ask SSE, 대화 목록·내보내기·카드로 저장). */
+import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { apiFetch, errorFromBody, errorFromText } from "@/src/shared/api/client";
+import type { Card, Evidence, Grade, Verification } from "@/src/shared/api/knowledge";
+import { apiBase } from "@/src/shared/config/runtime";
+import { withNoise } from "@/src/shared/lib/noise";
+
+export type PackSource = "card" | "symbol" | "code" | "item" | "flow";
+
+export interface PackItem {
+  ref: string;
+  source: PackSource;
+  score: number;
+  matched: string[] | null;
+  label: string;
+  cardId?: string;
+  cardTitle?: string;
+  /** 카드 근거일 때 그 카드의 확인 상태 — confirmed 가 아니면 "확인 전" */
+  cardStatus?: string;
+  claim?: string;
+  evidence: Evidence;
+}
+
+export interface Pack {
+  question: string;
+  snapshotGroup: string;
+  concepts: Array<{ key: string; terms: string[] | null; ident?: boolean }> | null;
+  items: PackItem[] | null;
+  hash: string;
+  /** 노이즈(테스트·생성 파일·문서 저장소의 코드)로 뺀 후보 수 */
+  hidden?: number;
+  /** 질문의 API 호출 사슬(정적 분석) — 찾았을 때만. 단계의 ref 가 그 코드의 근거 항목 */
+  flow?: PackFlow;
+}
+
+export interface PackFlowStep {
+  id: string;
+  parent?: string;
+  kind: "screen" | "file" | "function" | "http" | "route" | "handler" | "table";
+  label: string;
+  sub?: string;
+  source: string;
+  op?: string;
+  target?: string;
+  ref?: string;
+  caller?: boolean;
+}
+
+export interface PackFlow {
+  start: string;
+  label: string;
+  steps: PackFlowStep[];
+  more: number;
+  others?: Array<{ start: string; label: string }>;
+}
+
+/** 처음 쓰는 사람이 한 번에 눌러 볼 예시(internal/ask ExamplesFor) — 이 작업 공간 코드에서 뽑았다. */
+export interface Examples {
+  asks: Array<{ start: string; label: string; callers: number }>;
+  changes: Array<{ target: string; label: string; churn?: number; rules?: number; window?: string }>;
+}
+
+export interface Cited {
+  ref: string;
+  verify: Verification;
+}
+
+/** 답에서 문장이 맡은 자리(서버 internal/ask Role*) — 역할 전에 저장한 답은 없다. */
+export type ClaimRole = "answer" | "behavior" | "condition" | "note";
+
+export interface AnswerClaim {
+  role?: ClaimRole;
+  text: string;
+  grade: Grade;
+  conflict: boolean;
+  evidence: Cited[] | null;
+}
+
+/** 모름 하나. 세부(본 근거·빠진 것·다음에 볼 곳·물어볼 사람)가 없는 것은 옛 답. */
+export interface Unknown {
+  question: string;
+  why: string;
+  fromClaim?: string;
+  evidenceIds?: string[];
+  missing?: string;
+  lookNext?: string[];
+  /** 그 코드를 최근 고친 사람(git 이력) — 모델이 쓴 이름이 아니다. */
+  askWho?: Array<{ name: string; commits?: number; lastAt?: string; window?: string }>;
+}
+
+export interface PredictionDiff {
+  matched: number[] | null;
+  missed: number[] | null;
+  wrong: string[] | null;
+  found: string[] | null;
+}
+
+export interface Answer {
+  mode: "llm" | "pack_only" | "error";
+  reason?: string;
+  claims: AnswerClaim[] | null;
+  unknowns: Unknown[] | null;
+  unseen: string[] | null;
+  removed: Array<{ claim: string; ref?: string; reason: string }> | null;
+  removedEvidence: number;
+  removedClaims: number;
+  model?: string;
+  prediction?: PredictionDiff | null;
+}
+
+export interface Turn {
+  id: string;
+  threadId: string;
+  question: string;
+  prediction?: string;
+  pack: Pack;
+  answer: Answer | null;
+  cardId?: string;
+  createdAt: string;
+}
+
+export interface Thread {
+  id: string;
+  title: string;
+  createdAt: string;
+  lastAt: string;
+  turnCount: number;
+  turns?: Turn[] | null;
+}
+
+const wsPath = (ws: string) => `/workspaces/${encodeURIComponent(ws)}`;
+
+export const askKeys = {
+  threads: (ws: string) => ["workspaces", ws, "ask", "threads"] as const,
+  thread: (ws: string, id: string) => ["workspaces", ws, "ask", "thread", id] as const,
+};
+
+export function useExamples(ws: string | null) {
+  return useQuery({
+    queryKey: ["workspaces", ws ?? "", "ask", "examples"],
+    queryFn: () => apiFetch<Examples>(`${wsPath(ws ?? "")}/ask/examples`),
+    enabled: Boolean(ws),
+    staleTime: 5 * 60_000,
+  });
+}
+
+export function useThreads(ws: string | null) {
+  return useQuery({
+    queryKey: askKeys.threads(ws ?? ""),
+    queryFn: async () => (await apiFetch<{ threads: Thread[] | null }>(`${wsPath(ws ?? "")}/ask/threads`)).threads ?? [],
+    enabled: Boolean(ws),
+  });
+}
+
+export function useThread(ws: string | null, id: string | null) {
+  return useQuery({
+    queryKey: askKeys.thread(ws ?? "", id ?? ""),
+    queryFn: () => apiFetch<Thread>(`${wsPath(ws ?? "")}/ask/threads/${encodeURIComponent(id ?? "")}`),
+    enabled: Boolean(ws && id),
+  });
+}
+
+/** 지운 대화 캐시 빼기 — 대화 화면이 그 thread 구독을 끊은 뒤에 부른다. */
+export function forgetThread(client: QueryClient, ws: string, id: string) {
+  client.removeQueries({ queryKey: askKeys.thread(ws, id), exact: true });
+}
+
+export function useDeleteThread(ws: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => apiFetch<void>(`${wsPath(ws)}/ask/threads/${encodeURIComponent(id)}`, { method: "DELETE" }),
+    // 지운 대화는 다시 부르지 않는다(QA-39): 최근 대화 목록만 다시 읽는다. ["…","ask"] 전체를 무효화하면
+    // 아직 붙어 있는 대화 화면이 지운 thread 를 GET 해 404 가 한 번 더 났다. 그 대화 캐시는 화면이 구독을 끊은 뒤 forgetThread 로 뺀다
+    // (붙어 있는 동안 빼면 다음 그리기에서 쿼리를 새로 만들어 다시 부른다).
+    onMutate: (id) => client.cancelQueries({ queryKey: askKeys.thread(ws, id), exact: true }),
+    onSuccess: () => client.invalidateQueries({ queryKey: askKeys.threads(ws) }),
+  });
+}
+
+export function useSaveCard(ws: string, threadId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (turnId: string) =>
+      apiFetch<{ card: Card; questions: Card[] | null }>(`${wsPath(ws)}/ask/turns/${encodeURIComponent(turnId)}/save-card`, { method: "POST", json: {} }),
+    onSuccess: () => Promise.all([
+      client.invalidateQueries({ queryKey: askKeys.thread(ws, threadId) }),
+      client.invalidateQueries({ queryKey: ["workspaces", ws, "cards"] }),
+      client.invalidateQueries({ queryKey: ["workspaces", ws, "review-queue"] }),
+    ]),
+  });
+}
+
+/** 대화 마크다운(GET …/export?format=md) — `대화 복사` 가 클립보드에 넣는다(재설계 §2-10, 옛 `대화 내보내기`). */
+export async function fetchThreadMarkdown(ws: string, threadId: string): Promise<string> {
+  const res = await fetch(`${apiBase()}${wsPath(ws)}/ask/threads/${encodeURIComponent(threadId)}/export?format=md`, { headers: { Accept: "text/markdown" } });
+  const text = await res.text();
+  if (!res.ok) { throw errorFromText(res.status, text); }
+  return text;
+}
+
+export interface AskRequest {
+  threadId?: string;
+  question: string;
+  prediction?: string;
+}
+
+export interface StreamEvent {
+  event: string;
+  data: Record<string, unknown>;
+}
+
+/** SSE 한 덩어리("event: x\ndata: {...}")를 읽는다. 알 수 없는 줄은 건너뛴다. */
+function parseBlock(block: string): StreamEvent | null {
+  let event = "message";
+  let data = "";
+  for (const line of block.split("\n")) {
+    if (line.startsWith("event: ")) { event = line.slice(7).trim(); }
+    if (line.startsWith("data: ")) { data += line.slice(6); }
+  }
+  if (!data) { return null; }
+  try {
+    return { event, data: JSON.parse(data) as Record<string, unknown> };
+  } catch (err) {
+    console.warn("atlas: bad ask event", event, err);
+    return null;
+  }
+}
+
+/** POST …/ask 를 열고 이벤트가 올 때마다 onEvent 를 부른다(EventSource 는 POST 를 못 해서 fetch 로 읽는다). */
+export async function streamAsk(ws: string, body: AskRequest, onEvent: (e: StreamEvent) => void, signal?: AbortSignal, noise = false): Promise<void> {
+  const res = await fetch(`${apiBase()}${withNoise(`${wsPath(ws)}/ask`, noise)}`, {
+    method: "POST",
+    headers: { Accept: "text/event-stream", "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    signal,
+  });
+  if (!res.ok) {
+    const err = (await res.json().catch((cause: unknown) => {
+      console.warn("atlas: ask error body is not JSON", res.status, cause);
+      return {};
+    })) as unknown;
+    throw errorFromBody(res.status, err);
+  }
+  if (!res.body) {
+    for (const block of (await res.text()).split("\n\n")) { emit(block, onEvent); }
+    return;
+  }
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) { break; }
+    buffer += decoder.decode(value, { stream: true });
+    let cut = buffer.indexOf("\n\n");
+    while (cut >= 0) {
+      emit(buffer.slice(0, cut), onEvent);
+      buffer = buffer.slice(cut + 2);
+      cut = buffer.indexOf("\n\n");
+    }
+  }
+  emit(buffer, onEvent);
+}
+
+function emit(block: string, onEvent: (e: StreamEvent) => void) {
+  const parsed = parseBlock(block.trim());
+  if (parsed && parsed.event !== "ping") { onEvent(parsed); }
+}

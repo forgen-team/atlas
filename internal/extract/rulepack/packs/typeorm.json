@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "name": "typeorm",
+  "version": "1.0.0",
+  "language": "javascript",
+  "description": "TypeORM entities (@Entity classes, columns, primary keys, NOT NULL, ManyToOne / OneToOne foreign keys) and repository / manager / active record operations",
+  "entities": {
+    "classDecorators": ["Entity"],
+    "tableNaming": "snake_case",
+    "columns": {
+      "Column": "", "PrimaryColumn": "pk", "PrimaryGeneratedColumn": "pk", "ObjectIdColumn": "pk",
+      "CreateDateColumn": "", "UpdateDateColumn": "", "DeleteDateColumn": "nullable", "VersionColumn": ""
+    },
+    "relations": { "ManyToOne": "owner", "OneToOne": "join-column" },
+    "joinColumn": "JoinColumn",
+    "nameKey": "name",
+    "typeKey": "type",
+    "nullableKey": "nullable",
+    "primaryKey": "primary",
+    "referencedColumn": "referencedColumnName"
+  },
+  "repositories": {
+    "ops": {
+      "find": "select", "findBy": "select", "findOne": "select", "findOneBy": "select", "findOneOrFail": "select",
+      "findOneByOrFail": "select", "findAndCount": "select", "findAndCountBy": "select", "count": "select", "countBy": "select",
+      "exists": "select", "existsBy": "select", "sum": "select", "average": "select", "minimum": "select", "maximum": "select",
+      "createQueryBuilder": "select", "query": "select",
+      "save": "merge", "upsert": "merge", "insert": "insert",
+      "update": "update", "increment": "update", "decrement": "update", "softDelete": "update", "softRemove": "update", "restore": "update", "recover": "update",
+      "delete": "delete", "remove": "delete", "clear": "delete"
+    },
+    "factories": ["getRepository", "getTreeRepository", "getMongoRepository"],
+    "types": ["Repository", "TreeRepository", "MongoRepository"],
+    "injectDecorators": ["InjectRepository"],
+    "managers": ["manager", "entityManager", "em"],
+    "activeRecord": true
+  }
+}

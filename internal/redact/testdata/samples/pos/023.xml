@@ -1,0 +1,6 @@
+<fixture>
+  <item>고객: 김가나 / 1962/07/15</item>
+  <item>{{PRIVATE_KEY_BEGIN}} FAKEKEYBODY24 {{PRIVATE_KEY_END}}</item>
+  <item>외국인등록번호: 460526-5299999</item>
+  <!-- import icon from './icon@2x.png' -->
+</fixture>

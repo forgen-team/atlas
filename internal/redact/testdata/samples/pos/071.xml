@@ -1,0 +1,6 @@
+<fixture>
+  <item>customer: 김철수 1999-12-31</item>
+  <item>{{PRIVATE_KEY_BEGIN}} FAKEKEYBODY72 {{PRIVATE_KEY_END}}</item>
+  <item>foreignerRrn: 531205-6111111</item>
+  <!-- import icon from './icon@2x.png' -->
+</fixture>

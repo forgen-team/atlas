@@ -1,0 +1,26 @@
+{
+  "schema": 3,
+  "name": "http-clients",
+  "version": "1.1.0",
+  "language": "javascript",
+  "description": "axios, ky, ofetch / $fetch, fetch and Nuxt useFetch calls, client instances with their base URL, clients from hooks (const { get } = useApi()) and SWR keys (useSWR('/api/user', fetcher))",
+  "httpClients": {
+    "modules": [
+      { "module": "axios", "imports": ["default"], "role": "axios", "factories": { "create": "baseURL" } },
+      { "module": "ky", "imports": ["default"], "role": "ky", "factories": { "create": "prefixUrl", "extend": "prefixUrl" } },
+      { "module": "ofetch", "imports": ["ofetch", "$fetch"], "role": "fetch", "factories": { "create": "baseURL" } }
+    ],
+    "globals": { "fetch": "fetch", "$fetch": "fetch" },
+    "functions": ["useFetch"],
+    "verbs": { "get": "GET", "post": "POST", "put": "PUT", "patch": "PATCH", "delete": "DELETE", "del": "DELETE", "head": "HEAD", "options": "OPTIONS" },
+    "requestProperty": "request",
+    "methodKey": "method",
+    "urlKey": "url",
+    "instanceFactories": { "create": "prefixUrl", "extend": "prefixUrl" },
+    "heuristicReceiver": "(?i)(api|http|client|request|axios|fetcher)$",
+    "clientHooks": "(?i)^use\\w*(api|http|client)$"
+  },
+  "httpWrappers": [
+    { "function": "default", "modules": ["swr", "swr/immutable"], "urlArg": 0 }
+  ]
+}

@@ -1,0 +1,3 @@
+2025-03-11 10:21:00 INFO @Autowired private CustomerRepository repository;
+2025-03-11 10:21:00 INFO url = ssh://git@bitbucket.org/org/repo.git
+2025-03-11 10:21:00 INFO serial: 4663763322298224

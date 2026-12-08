@@ -1,0 +1,4 @@
+fixture:
+  contact: "kim.fake52@mall.example.co.kr"
+  bot: "{{SLACK_BOT_PREFIX}}000000000000-FAKEFAKE000053"
+# ts: 1700000000000

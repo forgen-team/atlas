@@ -1,0 +1,6 @@
+<fixture>
+  <item>alert_url: https://{{SLACK_WEBHOOK_PREFIX}}T0000FAKE/B0000FAKE/FAKEFAKEFAKEFAKE47</item>
+  <item>email: test.user48@test.invalid</item>
+  <item>slack: {{SLACK_BOT_PREFIX}}000000000000-FAKEFAKE000049</item>
+  <!-- import icon from './icon@2x.png' -->
+</fixture>

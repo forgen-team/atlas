@@ -1,0 +1,83 @@
+# yaml-language-server: $schema=https://goreleaser.com/static/schema.json
+# Release build — the procedure is in docs/RELEASE.md. The UI is not built here: run `make web` first
+# (the design packages it needs are private on GitHub Packages here — see RELEASE.md "Blocked: private npm packages").
+version: 2
+project_name: atlas
+
+before:
+  hooks:
+    # So that no binary without the UI goes out: the output of make web (internal/webui/dist) must exist.
+    - sh -c 'test -f internal/webui/dist/index.html || { echo "internal/webui/dist is empty - run make web first" >&2; exit 1; }'
+
+builds:
+  - id: atlas
+    main: ./cmd/atlas
+    binary: atlas
+    env:
+      - CGO_ENABLED=0 # pure Go (modernc SQLite) - cross-compiles anywhere
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w -X main.version={{ .Tag }}
+    goos: [darwin, linux]
+    goarch: [amd64, arm64]
+    mod_timestamp: "{{ .CommitTimestamp }}"
+
+# macOS gets arm64 + amd64 in one binary (the same as lipo in make go-darwin).
+universal_binaries:
+  - id: atlas
+    ids: [atlas]
+    replace: true
+
+archives:
+  - id: atlas
+    ids: [atlas]
+    formats: [tar.gz]
+    # Same names as the earlier manual releases: atlas-v0.4.1-macos-universal / -linux-amd64 / -linux-arm64
+    name_template: >-
+      {{ .ProjectName }}-{{ .Tag }}-{{ if eq .Os "darwin" }}macos-universal{{ else }}{{ .Os }}-{{ .Arch }}{{ end }}
+    files:
+      - README.md
+      - README.ko.md
+      - SECURITY.md
+      - SECURITY.ko.md
+      - LICENSE*
+
+checksum:
+  name_template: checksums.txt
+  algorithm: sha256
+
+# Cask for macOS. The tap repository (forgen-team/homebrew-tap) does not exist yet - with skip_upload the
+# cask is only written to dist/homebrew. For Linux (and a formula on macOS) fill in packaging/homebrew/Formula/atlas.rb by hand.
+homebrew_casks:
+  - name: atlas
+    ids: [atlas]
+    binaries: [atlas]
+    directory: Casks
+    homepage: https://github.com/forgen-team/atlas
+    description: Evidence-backed map of a codebase's business rules, systems and owners
+    repository:
+      owner: forgen-team
+      name: homebrew-tap
+      token: "{{ .Env.HOMEBREW_TAP_TOKEN }}"
+    skip_upload: true
+    # Until signing and notarization: remove the quarantine mark of the downloaded binary so Gatekeeper does not block it (RELEASE.md).
+    hooks:
+      post:
+        install_steps: |
+          on_macos do
+            run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{ .StagedPath }}/atlas"]
+          end
+
+release:
+  github:
+    owner: forgen-team
+    name: atlas
+  draft: true # a person checks it, then publishes
+
+changelog:
+  use: github
+  sort: asc
+
+snapshot:
+  version_template: "{{ incpatch .Version }}-next"

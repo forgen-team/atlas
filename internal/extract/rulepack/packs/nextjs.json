@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "name": "nextjs",
+  "version": "1.0.0",
+  "language": "javascript",
+  "description": "Next.js file routing: app router pages and route handlers (app/**/page.tsx, app/**/route.ts), pages router pages and API routes (pages/**, pages/api/**)",
+  "fileRoutes": [
+    {
+      "framework": "next-page", "kind": "screen", "deps": ["next"],
+      "roots": ["app", "src/app"], "extensions": [".tsx", ".jsx", ".ts", ".js", ".mdx"],
+      "files": ["page"], "privatePrefix": "_", "method": "GET"
+    },
+    {
+      "framework": "next", "kind": "server", "deps": ["next"],
+      "roots": ["app", "src/app"], "extensions": [".ts", ".js", ".tsx", ".jsx"],
+      "files": ["route"], "privatePrefix": "_", "methodExports": true
+    },
+    {
+      "framework": "next-page", "kind": "screen", "deps": ["next"],
+      "roots": ["pages", "src/pages"], "extensions": [".tsx", ".jsx", ".ts", ".js", ".mdx"],
+      "index": "index", "ignore": ["api"], "privatePrefix": "_", "method": "GET"
+    },
+    {
+      "framework": "next", "kind": "server", "deps": ["next"],
+      "roots": ["pages/api", "src/pages/api"], "prefix": "/api", "extensions": [".ts", ".js"],
+      "index": "index", "privatePrefix": "_", "method": "ALL"
+    }
+  ]
+}

@@ -1,0 +1,4 @@
+fixture:
+  pem: "{{PRIVATE_KEY_BEGIN}}\nFAKEKEYBODY172\n{{PRIVATE_KEY_END}}"
+  외국인등록번호: "6902225111111"
+# ts: 1700000000000

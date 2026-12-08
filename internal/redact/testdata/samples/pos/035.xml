@@ -1,0 +1,6 @@
+<fixture>
+  <item>fax: 02-0000-0072</item>
+  <item>aws_key: {{AWS_KEY_PREFIX}}FAKEFAKEFAKE0036</item>
+  <item>db_password = "fakeSecret1037Zq"</item>
+  <!-- const MAX_ROWS = 1000000 -->
+</fixture>

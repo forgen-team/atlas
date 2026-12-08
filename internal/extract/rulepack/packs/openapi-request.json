@@ -1,0 +1,11 @@
+{
+  "schema": 3,
+  "name": "openapi-request",
+  "version": "1.0.0",
+  "language": "javascript",
+  "description": "request(url, { method }) / request({ url, method }) wrappers: @umijs/openapi and umi generated clients, umi-request, and a project request module (@/utils/request)",
+  "httpWrappers": [
+    { "function": "request", "modules": ["umi", "@umijs/max", "*/request"], "urlArg": 0, "configArg": 1 },
+    { "function": "default", "modules": ["umi-request", "*/request"], "urlArg": 0, "configArg": 1 }
+  ]
+}

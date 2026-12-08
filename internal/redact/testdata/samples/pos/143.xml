@@ -1,0 +1,6 @@
+<fixture>
+  <item>notify: https://{{SLACK_WEBHOOK_PREFIX}}T0000FAKE/B0000FAKE/FAKEFAKEFAKEFAKE143</item>
+  <item>mail: customer+1144@mall.example.co.kr</item>
+  <item>tokenValue: {{SLACK_BOT_PREFIX}}000000000000-FAKEFAKE000145</item>
+  <!-- import icon from './icon@2x.png' -->
+</fixture>

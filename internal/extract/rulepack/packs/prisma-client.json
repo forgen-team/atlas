@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "name": "prisma-client",
+  "version": "1.1.0",
+  "language": "javascript",
+  "description": "Prisma client calls prisma.<model>.<op>() (also this.prisma, prisma.client, client, tx inside $transaction)",
+  "modelClients": {
+    "receivers": ["prisma", "prismaService", "prismaClient", "client", "db", "tx"],
+    "ops": {
+      "findMany": "select", "findFirst": "select", "findFirstOrThrow": "select", "findUnique": "select", "findUniqueOrThrow": "select",
+      "count": "select", "aggregate": "select", "groupBy": "select",
+      "create": "insert", "createMany": "insert", "createManyAndReturn": "insert",
+      "update": "update", "updateMany": "update", "updateManyAndReturn": "update",
+      "upsert": "merge",
+      "delete": "delete", "deleteMany": "delete"
+    }
+  }
+}

@@ -1,0 +1,6 @@
+<fixture>
+  <item>Authorization: Bearer eyJhbGciOiJub25lIn0.eyJzdWIiOiJmYWtlLXVzZXIifQ.FAKESIGNATURE59</item>
+  <item>rrn: 5007212567890</item>
+  <item>카드번호: 4000000000000002</item>
+  <!-- const MAX_ROWS = 1000000 -->
+</fixture>

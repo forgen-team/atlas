@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "name": "nuxt",
+  "version": "1.0.0",
+  "language": "javascript",
+  "description": "Nuxt file routing: pages/**.vue screens and Nitro server routes (server/api/** under /api, server/routes/**), method from a .get/.post file suffix",
+  "fileRoutes": [
+    {
+      "framework": "nuxt-page", "kind": "screen", "deps": ["nuxt"],
+      "roots": ["pages", "app/pages"], "extensions": [".vue", ".tsx", ".jsx"],
+      "index": "index", "method": "GET"
+    },
+    {
+      "framework": "nuxt", "kind": "server", "deps": ["nuxt"],
+      "roots": ["server/api"], "prefix": "/api", "extensions": [".ts", ".js", ".mjs"],
+      "index": "index", "methodSuffix": true, "method": "ALL"
+    },
+    {
+      "framework": "nuxt", "kind": "server", "deps": ["nuxt"],
+      "roots": ["server/routes"], "extensions": [".ts", ".js", ".mjs"],
+      "index": "index", "methodSuffix": true, "method": "ALL"
+    }
+  ]
+}

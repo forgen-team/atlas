@@ -1,0 +1,6 @@
+<fixture>
+  <item>대표번호: 031-000-9546</item>
+  <item>accessKeyId: {{AWS_KEY_PREFIX}}FAKEFAKEFAKE0180</item>
+  <item>apiKey = "fakeSecret1181Zq"</item>
+  <!-- const MAX_ROWS = 1000000 -->
+</fixture>

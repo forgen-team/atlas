@@ -1,0 +1,93 @@
+# atlas PR review comment — the business rules a change touches, its impact scope,
+# people to ask and missing tests.
+# The runner gets atlas (the release binary when there is one, else a build from this
+# action's source), runs atlas init → review-pr on the checked-out repository, adds one
+# comment to the PR and edits that comment on every new commit.
+# No LLM is called (ATLAS_LLM_PROVIDER=none). The comment carries no source code —
+# only paths, symbol names and counts.
+# Usage: docs/examples/atlas-review.yml
+name: atlas review
+description: Comment the business rules, impact scope, people to ask and missing tests of a pull request (no LLM, no source code in the comment).
+inputs:
+  atlas-version:
+    description: >-
+      Release tag of the atlas binary (e.g. v0.5.0). Empty: the release matching the
+      tag this action is used at (e.g. @v0.5.3); with no such
+      release (or @main / a commit SHA), atlas is built from this action's source.
+    required: false
+    default: ""
+  path:
+    description: Repository folder to review (relative to GITHUB_WORKSPACE). actions/checkout must fetch it with fetch-depth 0.
+    required: false
+    default: "."
+  lang:
+    description: Comment language, en | ko
+    required: false
+    default: en
+  card-titles:
+    description: >-
+      Show policy card titles (false: status, grade, place and card id only). Titles of
+      candidates read from code are never shown, whatever this says.
+    required: false
+    default: "true"
+  max-items:
+    description: Most items per list
+    required: false
+    default: "10"
+  comment:
+    description: false writes the result to the job summary only, without a PR comment.
+    required: false
+    default: "true"
+  github-token:
+    description: Token for the comment (pull-requests write) and for reading atlas releases
+    required: false
+    default: ${{ github.token }}
+outputs:
+  report:
+    description: Path of the comment Markdown file
+    value: ${{ steps.review.outputs.report }}
+runs:
+  using: composite
+  steps:
+    - name: Download the atlas release
+      id: release
+      shell: bash
+      env:
+        ATLAS_VERSION: ${{ inputs.atlas-version }}
+        ACTION_REF: ${{ github.action_ref }}
+        ACTION_REPO: ${{ github.action_repository }}
+        GH_TOKEN: ${{ inputs.github-token }}
+      run: '"$GITHUB_ACTION_PATH/install.sh"'
+    - name: Set up Go (no release binary)
+      if: steps.release.outputs.installed != 'true'
+      uses: actions/setup-go@v5
+      with:
+        go-version-file: ${{ github.action_path }}/../../../go.mod
+        cache: false # go.sum is outside the workspace (in the action folder), so no cache key
+    - name: Build atlas from source (no release binary)
+      if: steps.release.outputs.installed != 'true'
+      shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+      run: '"$GITHUB_ACTION_PATH/build.sh"'
+    - name: Review
+      id: review
+      shell: bash
+      env:
+        REPO_PATH: ${{ inputs.path }}
+        REVIEW_LANG: ${{ inputs.lang }}
+        CARD_TITLES: ${{ inputs.card-titles }}
+        MAX_ITEMS: ${{ inputs.max-items }}
+        BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        ATLAS_LLM_PROVIDER: none
+        ATLAS_LLM_CLAUDE_BIN: /usr/bin/false
+      run: '"$GITHUB_ACTION_PATH/review.sh"'
+    - name: Comment
+      if: inputs.comment == 'true'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+        PR_NUMBER: ${{ github.event.pull_request.number }}
+        REPORT: ${{ steps.review.outputs.report }}
+      run: '"$GITHUB_ACTION_PATH/comment.sh"'

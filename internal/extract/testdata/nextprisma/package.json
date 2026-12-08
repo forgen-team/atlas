@@ -1,0 +1,5 @@
+{
+  "name": "nextprisma-fixture",
+  "private": true,
+  "dependencies": { "next": "16.0.0", "react": "19.0.0", "@prisma/client": "7.0.0", "@tanstack/react-query": "5.0.0" }
+}

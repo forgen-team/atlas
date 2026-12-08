@@ -1,0 +1,33 @@
+--- a/common/define-grammar.js
++++ b/common/define-grammar.js
+@@ -63,7 +63,6 @@
+       [$.decorator_call_expression, $.decorator],
+       [$.literal_type, $.pattern],
+       [$.predefined_type, $.pattern],
+-      [$.call_expression, $._type_query_call_expression],
+       [$.call_expression, $._type_query_call_expression_in_type_annotation],
+       [$.new_expression, $.primary_expression],
+       [$.meta_property, $.primary_expression],
+@@ -111,6 +110,9 @@
+       [$.array_pattern, $.tuple_type],
+ 
+       [$.template_literal_type, $.template_string],
++
++      // atlas patch: typeof import('x') inside call type arguments, f<typeof import('x')>()
++      [$.call_expression, $._type_query_call_expression],
+     ]).concat(
+       dialect === 'typescript' ? [
+         [$.primary_type, $.type_parameter],
+@@ -178,6 +180,12 @@
+         )),
+         prec('template_call', seq(
+           field('function', choice($.primary_expression, $.new_expression)),
++          field('arguments', $.template_string),
++        )),
++        // atlas patch: generic tagged template, sql<number>`...` (cf. upstream PR #350)
++        prec('call', seq(
++          field('function', $.expression),
++          field('type_arguments', $.type_arguments),
+           field('arguments', $.template_string),
+         )),
+         prec('member', seq(

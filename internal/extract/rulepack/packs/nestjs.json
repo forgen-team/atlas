@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "name": "nestjs",
+  "version": "1.0.0",
+  "language": "javascript",
+  "description": "Nest controllers: @Controller('p') classes with @Get(':id') methods",
+  "decoratorRoutes": {
+    "framework": "nest",
+    "classDecorators": ["Controller"],
+    "methods": {
+      "Get": "GET", "Post": "POST", "Put": "PUT", "Patch": "PATCH", "Delete": "DELETE",
+      "Options": "OPTIONS", "Head": "HEAD", "All": "ALL"
+    }
+  }
+}

@@ -1,0 +1,4 @@
+fixture:
+  accessKeyId: "{{AWS_KEY_PREFIX}}FAKEFAKEFAKE0136"
+  apiKey: "fakeSecret1137Zq"
+# id: 123e4567-e89b-12d3-a456-426614174000

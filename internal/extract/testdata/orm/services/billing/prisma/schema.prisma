@@ -1,0 +1,43 @@
+// Billing schema
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum InvoiceStatus {
+  DRAFT
+  PAID
+}
+
+model Customer {
+  id        Int       @id @default(autoincrement())
+  email     String    @unique
+  name      String?
+  createdAt DateTime  @default(now()) @map("created_at")
+  invoices  Invoice[]
+
+  @@map("customers")
+}
+
+model Invoice {
+  id         String        @id @default(uuid())
+  customerId Int           @map("customer_id")
+  customer   Customer      @relation(fields: [customerId], references: [id])
+  status     InvoiceStatus @default(DRAFT)
+  total      Decimal
+  lines      InvoiceLine[]
+}
+
+model InvoiceLine {
+  invoiceId String
+  lineNo    Int
+  invoice   Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  amount    Decimal
+
+  @@id([invoiceId, lineNo])
+  @@map("invoice_lines")
+}

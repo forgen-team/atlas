@@ -1,0 +1,6 @@
+<fixture>
+  <item>fax: (02) 000-0374</item>
+  <item>key: {{AWS_KEY_PREFIX}}FAKEFAKEFAKE0084</item>
+  <item>authToken = "fakeSecret1085Zq"</item>
+  <!-- const MAX_ROWS = 1000000 -->
+</fixture>

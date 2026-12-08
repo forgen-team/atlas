@@ -1,0 +1,128 @@
+# Changelog
+
+All notable changes to atlas are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow the `v*` tags. atlas is pre-1.0: anything may change between minor versions.
+
+## 0.5.3 — 2026-12-08
+
+### Changed
+- Tests: secret-shaped strings in the redact fixtures are now built at test time instead of being stored in the sample files. No change in behaviour.
+
+## 0.5.2 — 2026-12-08
+
+### Fixed
+- Releases include Linux binaries (`atlas-<tag>-linux-amd64.tar.gz`, `atlas-<tag>-linux-arm64.tar.gz`, both in `checksums.txt`), so the GitHub Action installs the release binary instead of building from source.
+- The example workflow (`docs/examples/atlas-review.yml`) pins the action to a full release tag (`@v0.5.2`) instead of `@v0`, a tag that does not exist. There is no moving major tag; to upgrade, change the pin to a newer release tag.
+- README (English and Korean): Linux download and the action's install behaviour match what the release and the action do.
+
+## 0.5.1 — 2026-12-07
+
+- Moved to forgen-team; install with `brew install forgen-team/tap/atlas`.
+
+## 0.5.0 — 2026-12-07
+
+### Added
+- `atlas init <folder>`: one command that finds the repositories under a folder, creates a workspace, collects, reads the code, builds the map and policy candidates, then opens the UI. Local folders only — no network, no LLM.
+- Local MCP server `atlas mcp` (stdio, read-only), so coding agents can query the knowledge map.
+- Extraction rule packs: framework rules are declared as JSON instead of code. Built-in packs for Next.js and Nuxt file-based routing, Prisma and TypeORM models (tables, columns, keys, queries) and Drizzle query kinds.
+- Human-judged golden set: a judging queue, import/export, golden metrics and `atlas judge`.
+- Business areas can be edited by hand: pin, unpin, rename and confirm.
+- User journeys: journeys per button, names people actually use, branch conditions, and broken chains drawn as dashed steps; journey search.
+- Code view: feature entry points as targets, area rules, callers and recently viewed code.
+- Relationship diagram: Drizzle reads and writes, table keys (PK, NOT NULL, foreign keys), pre-computed system diagram.
+- "Collect now" with progress steps.
+- Review rows explain themselves: the business title, what disagreed, why, and which judgement.
+- Release tooling: goreleaser configuration, a Homebrew formula template and a release guide.
+- GitHub connector for pull requests and issues: `github` (token) and `github-gh` (this Mac's `gh` login); GitHub Enterprise through `base_url`.
+- `atlas review-pr`: a review comment for a pull request — business rules it touches, impact, people to ask and missing tests — from the CLI or a GitHub Action (`docs/examples/atlas-review.yml`).
+- MCP: impact can start from a sentence that describes the change, with starting points by kind (API, table, service, library).
+- Real-world Next.js + Prisma apps: client hooks, declared wrappers, the `/api` prefix and full-stack roles.
+- Architecture overview: `docs/ARCHITECTURE.md`.
+
+### Changed
+- The UI is redesigned around one tab, **Features**: a feature list (what a user can do, with changes in the last 30 days, who to tell and what to watch out for), a feature page at `/features/<name>` (how it works, if you change it, watch out, where the code is) and an ask bar that opens an answer at `/answers/<id>`. It replaces the four sections Today, Ask, Map and Knowledge.
+- "If you change it" on a feature page answers *What if I change this?* for an API or a screen: the data it writes and reads, the screens and features it affects, and the people to tell.
+- Feature names: a code word by default, a business name when you ask AI to name features; features can be grouped by work (optionally with AI).
+- The README screens table, flow description and screenshots show the new UI; the screenshots use the demo workspace only.
+- The first `make build` time in the README is the measured one (80 s and 103 s in two independent runs), not an estimate.
+- Policy candidates are more precise and are checked against documents.
+- Business-area assignment covers more code: first API path segment, repository name, API modules and pinned people.
+- "Fix and approve" now edits the claim text; an answered question card becomes a tacit-knowledge card; a single unknown can be turned into a question.
+- The UI moved to the shared design packages (tokens, Tailwind preset, components).
+- "Check these" redesigned: automatic checks, detaching evidence, one judgement row and a single number.
+- Ask uses a shared term bridge (`internal/terms`) with fewer false citation-check failures and regression tests.
+- Impact for a symbol follows only the places that import that name (aliases, namespaces, re-export chains).
+- The "look here first" ranking is evidence-based, with a precision@k harness.
+- Documents and pull requests that only share words no longer count as evidence conflicts; card titles use business wording.
+- `ATLAS_LLM_PROVIDER` overrides the workspace LLM setting; `none` means nothing is sent from any point.
+- One page width across the standalone app.
+- The README screen table matches the current routes; the `person` and `risk` card kinds, which nothing produced, were removed.
+
+### Removed
+- The `/ask`, `/map…`, `/knowledge`, `/today` and `/code…` screens. The addresses still work and redirect to the feature page that holds that code or card, or to `/`.
+- The evaluation screen (`/ops/eval`) is no longer in the public UI; `atlas eval` and the HTTP API are unchanged.
+- The host app mode (a Witems container with its own publish and full-copy upload) is no longer in the public source tree or the public Dockerfile.
+
+### Fixed
+- Impact results could blank the whole app (empty lists, missing error boundary); reloading a file address returned 404.
+- Impact analysis works on copies made with an older extraction version, and a failed run shows its error code with a one-line hint.
+- Follow-up jobs after extraction run once (graph and policy were queued several times).
+
+## 0.4.1 — 2026-11-27
+
+### Changed
+- Document rules are also matched against full code text: option objects, long comments, constant names and file names.
+
+## 0.4.0 — 2026-11-27
+
+### Added
+- Noise filtering: test files, generated files and documentation-only repositories can be left out, and unconfirmed candidates are marked as such.
+- Collection setups can be paused or removed; repositories that disappeared are skipped; Bitbucket pull requests can be selected.
+- Easier collection setup: names, resuming an existing setup, creating a setup straight from a repository.
+
+### Changed
+- Document rules are matched only against code on the same topic, with strong / weak / none grades.
+- Policy candidates from documents keep only normative sentences (results, reports and truncated fragments are dropped).
+- Test-file detection is one shared rule (`filerole.IsTest`).
+
+### Fixed
+- Wording of the collector install hint.
+
+## 0.2.0 — 2026-11-27
+
+### Added
+- Flow view: the whole system, a business area or one feature, followed through the extracted graph without an LLM.
+- Impact as a layered graph (depth columns from left to right) and a "look here first" file ranking.
+- Shared database tables used by many files are folded behind "show more" in impact results.
+- Cross-service links: HTTP calls matched to routes, typed method calls, frontend API modules as flow steps.
+- Claude-connected sources (no tokens stored by atlas): Jira, Confluence, Slack, Notion and Bitbucket pull requests through your Claude connectors. Slack DMs and group DMs are blocked in code; default look-back is six months; oversized results are re-read in smaller pages.
+- Golden-set drafts generated from issues, documents, Slack and pull requests.
+- Automatic self-check harness: estimates impact precision/recall, owners, routes and policy candidates against independent evidence a team already has, and compares runs.
+
+### Changed
+- Graph readability: minimum zoom fit, label chips on edges, faint business-area edges that highlight on selection, larger text; zoom controls moved to the top right.
+- Graph colors follow the app theme instead of the system theme.
+- Faster tool calls to the Claude CLI (started without user hooks).
+
+### Fixed
+- Notion page ids no longer absorb trailing hex characters from titles.
+- Jira incremental queries no longer miss issues across time zones.
+- Citation re-checks in evaluation use the same text as the answer-time verifier; failed answers are excluded from citation metrics.
+- CLI timeouts kill the whole process group.
+
+## 0.1.0 — 2026-11-26
+
+First version.
+
+### Added
+- Workspaces (one SQLite file each), the git connector, snapshots and a job queue.
+- Tree-sitter (WASM, no CGO) parsing for TypeScript, JavaScript and Vue: symbols, imports, calls, routes, HTTP calls, Drizzle tables, Vue template component usage.
+- Git history analysis: identity merging, churn, ownership, knowledge islands, change coupling.
+- Components, business-area candidates, the component graph and system cards; the map view.
+- Policy, term and question cards without an LLM, matched against documents.
+- Evidence, grades and re-anchoring when code moves; the cards and review views, with undo.
+- Connectors: Bitbucket pull requests (with links to issues and commits), Jira, Confluence, Slack and Notion; credentials in the OS keychain, a sealed file or environment variables.
+- LLM router with four providers (off by default), outbound controls with preview, consent and an egress log; two-stage masking of secrets and personal data.
+- Ask (with prediction mode), narration and impact analysis, all with a shared local citation verifier.
+- Golden-set evaluation: questions, runs, judgements and nine metrics.
+- Export of confirmed cards to a companion review app.
+- Optional host app mode (see `docs/HOST-MODE.md`).

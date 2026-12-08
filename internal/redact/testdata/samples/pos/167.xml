@@ -1,0 +1,6 @@
+<fixture>
+  <item>customer: 박영수 / 1975년 12월 25일</item>
+  <item>{{PRIVATE_KEY_BEGIN}} FAKEKEYBODY168 {{PRIVATE_KEY_END}}</item>
+  <item>ssn: 4408225000001</item>
+  <!-- import icon from './icon@2x.png' -->
+</fixture>

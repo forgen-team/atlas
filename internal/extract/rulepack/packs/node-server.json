@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "name": "node-server",
+  "version": "1.0.0",
+  "language": "javascript",
+  "description": "express, fastify, hono and koa routers: router.get('/p', handler), mounts with prefixes and fastify route objects",
+  "serverRoutes": {
+    "frameworks": [
+      { "name": "fastify", "deps": ["fastify"] },
+      { "name": "express", "deps": ["express"] },
+      { "name": "hono", "deps": ["hono"] },
+      { "name": "koa", "deps": ["koa", "koa-router", "@koa/router"] }
+    ],
+    "extraDeps": ["@nestjs/core", "@nestjs/common"],
+    "methodCalls": {
+      "get": "GET", "post": "POST", "put": "PUT", "patch": "PATCH", "delete": "DELETE",
+      "del": "DELETE", "options": "OPTIONS", "head": "HEAD", "all": "ALL"
+    },
+    "pathArg": 0,
+    "handlerArg": -1,
+    "receivers": ["app", "router", "server", "fastify", "instance", "r"],
+    "mounts": [
+      { "property": "register", "form": "prefix-option", "prefixKey": "prefix" },
+      { "property": "use", "form": "use", "unwrap": ["routes", "middleware"] },
+      { "property": "route", "form": "route", "pathKeys": ["url", "path"], "methodKey": "method", "handlerKey": "handler" },
+      { "property": "registerRoutes", "form": "route-map", "baseKey": "prefixBase", "mapKey": "routes" }
+    ],
+    "globalPrefix": ["setGlobalPrefix"]
+  }
+}

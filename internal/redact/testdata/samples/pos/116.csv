@@ -1,0 +1,4 @@
+id,note,memo
+1,mail: customer+1116@test.invalid,ts: 1700000000000
+2,slack: {{SLACK_BOT_PREFIX}}000000000000-FAKEFAKE000117,ts: 1700000000000
+3,provider: {{ANTHROPIC_KEY_PREFIX}}api03-fakefakefakefakefake118,ts: 1700000000000

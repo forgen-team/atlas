@@ -1,0 +1,4 @@
+id,note,memo
+1,contact: hong20@example.org,ts: 1700000000000
+2,tokenValue: {{SLACK_BOT_PREFIX}}000000000000-FAKEFAKE000021,ts: 1700000000000
+3,claude: {{ANTHROPIC_KEY_PREFIX}}api03-fakefakefakefakefake22,ts: 1700000000000

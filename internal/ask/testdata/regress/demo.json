@@ -1,0 +1,12 @@
+[
+  {"q": "팀원 초대는 어디서 처리하나", "want": {"path": "app/(login)/actions.ts", "symbol": "inviteTeamMember"}},
+  {"q": "결제 세션은 어디서 만드나", "want": {"path": "lib/payments/stripe.ts", "symbol": "createCheckoutSession"}},
+  {"q": "구독 변경은 어떻게 처리하나", "want": {"path": "lib/payments/stripe.ts", "symbol": "handleSubscriptionChange"}},
+  {"q": "비밀번호 변경은 어디서 하나", "want": {"path": "app/(login)/actions.ts", "symbol": "updatePassword"}},
+  {"q": "계정 삭제는 어떻게 하나", "want": {"path": "app/(login)/actions.ts", "symbol": "deleteAccount"}},
+  {"q": "활동 로그 테이블은 어디 있나", "want": {"path": "lib/db/schema.ts", "symbol": "activityLogs"}},
+  {"q": "캡차 확인은 어디서 하나", "want": {"path": "src/modules/auth/services/captcha.service.ts", "symbol": "checkImgCaptcha"}},
+  {"q": "부서 트리는 어떻게 만드나", "want": {"path": "src/modules/system/dept/dept.service.ts", "symbol": "getDeptTree"}},
+  {"q": "로그인 기록은 어디에 남기나", "want": {"path": "src/modules/system/log/services/login-log.service.ts"}},
+  {"q": "로그인 화면은 어디 있나", "want": {"path": "src/views/login/index.vue"}}
+]

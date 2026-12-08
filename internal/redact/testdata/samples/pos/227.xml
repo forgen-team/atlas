@@ -1,0 +1,6 @@
+<fixture>
+  <item>shopTel: 051-0000-2997</item>
+  <item>accessKeyId: {{AWS_KEY_PREFIX}}FAKEFAKEFAKE0228</item>
+  <item>db_password = "fakeSecret1229Zq"</item>
+  <!-- const MAX_ROWS = 1000000 -->
+</fixture>
