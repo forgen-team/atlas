@@ -4,6 +4,7 @@ import { apiFetch, errorFromBody, errorFromText } from "@/src/shared/api/client"
 import type { Card, Evidence, Grade, Verification } from "@/src/shared/api/knowledge";
 import { apiBase } from "@/src/shared/config/runtime";
 import { withNoise } from "@/src/shared/lib/noise";
+import type { Coverage } from "@/src/shared/ui/CoverageBar";
 
 export type PackSource = "card" | "symbol" | "code" | "item" | "flow" | "impact";
 
@@ -38,7 +39,7 @@ export interface Pack {
 }
 
 export interface PackImpactPlace {
-  kind: "define" | "migration" | "write" | "read" | "type" | "screen";
+  kind: "define" | "migration" | "write" | "read" | "type" | "screen" | "value";
   op?: string;
   source: string;
   path: string;
@@ -63,6 +64,8 @@ export interface PackFlowStep {
   target?: string;
   ref?: string;
   caller?: boolean;
+  /** 화면 전용: 답에 나온 단계만 볼 때 중간 단계를 건너뛰고 이은 단계 */
+  gap?: boolean;
 }
 
 export interface PackFlow {
@@ -71,6 +74,26 @@ export interface PackFlow {
   steps: PackFlowStep[];
   more: number;
   others?: Array<{ start: string; label: string }>;
+  /** 같은 요청을 보내는 입력 화면(최대 3) — 대표(main, steps 의 첫 화면 단계와 같은 파일)가 먼저. 옛 답에는 없다 */
+  screens?: PackFlowScreen[];
+}
+
+/** 업무 이름은 답의 names[ref] */
+export interface PackFlowScreen {
+  /** 파일 이름 */
+  label: string;
+  /** "경로:줄" — 요청 훅을 부르는 줄 */
+  sub?: string;
+  /** 저장소 */
+  source: string;
+  /** "저장소:경로" (지도 파일 키) */
+  target?: string;
+  /** 그 화면 코드의 근거 E 번호 */
+  ref?: string;
+  /** 대표 화면 */
+  main?: boolean;
+  /** 그 화면을 여는 곳: 템플릿에 이 화면을 쓰는 파일 경로(같은 저장소, 페이지 먼저, 최대 4) */
+  entries?: string[];
 }
 
 /** 처음 쓰는 사람이 한 번에 눌러 볼 예시(internal/ask ExamplesFor) — 이 작업 공간 코드에서 뽑았다. */
@@ -125,6 +148,44 @@ export interface Answer {
   removedClaims: number;
   model?: string;
   prediction?: PredictionDiff | null;
+  /** 흐름도 단계의 업무 이름(근거 번호 → 이름, AI 가 붙인 이름표 — 검증한 주장이 아니다) */
+  names?: Record<string, string>;
+  /** 질문을 한눈에 답하는 블록(AI 가 고른 종류, 행마다 받치는 답 문장 번호 — 검증에서 빠진 문장은 서버가 뺐다). 옛 답에는 없다 */
+  hero?: Hero | null;
+  /** 같은 답의 다른 블록(누르면 주인공 자리로) */
+  faces?: Hero[] | null;
+  /** 어떻게 도는지 한 문장(AI 가 답 문장에서 쓰고 서버가 검증 — 받치는 문장이 빠졌으면 서버가 뺐다). 옛 답에는 없다 */
+  conclusion?: Conclusion | null;
+}
+
+/** 결론 한 문장과 그것이 요약한 답 문장 번호(1부터). */
+export interface Conclusion {
+  text: string;
+  claims: number[];
+}
+
+export type HeroKind = "fields" | "steps" | "checks" | "people";
+
+export interface HeroItem {
+  label: string;
+  key?: string;
+  detail?: string;
+  default?: string;
+  rule?: string;
+  layer?: string;
+  group?: string;
+  optional?: boolean;
+  sub?: boolean;
+  auto?: boolean;
+  /** 답 문장이 아니라 이 코드(근거 ref)에서 읽은 줄 — 목록 값의 요소 칸. claims 는 비어 있다 */
+  ref?: string;
+  /** 받치는 답 문장 번호(1부터, answer.claims 순서) */
+  claims: number[];
+}
+
+export interface Hero {
+  kind: HeroKind;
+  items: HeroItem[];
 }
 
 export interface Turn {
@@ -136,6 +197,8 @@ export interface Turn {
   answer: Answer | null;
   cardId?: string;
   createdAt: string;
+  /** 이 답이 본 코드·못 본 서브모듈(응답할 때 계산, 저장하지 않음) */
+  coverage?: Coverage;
 }
 
 export interface Thread {
@@ -221,6 +284,8 @@ export interface AskRequest {
   threadId?: string;
   question: string;
   prediction?: string;
+  /** 다시 묻는 실패한 차례(답 mode error) — 새 차례가 그 자리를 대신한다 */
+  retryOf?: string;
 }
 
 export interface StreamEvent {

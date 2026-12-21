@@ -119,16 +119,19 @@ TypeScript·JavaScript(`.ts`·`.tsx`·`.mts`·`.cts`·`.js`·`.jsx`·`.mjs`·`.c
 
 ## 화면
 
-화면 탭은 **기능** 하나와 설정이다. 기능 목록에서 시작해 기능을 열고, 바꿀 때 무엇이 걸리는지 보고, 위쪽 입력줄로 평범한 말로 묻는다.
+화면 탭은 **기능** · **변경 영향** 둘과 설정이다. 기능 목록에서 시작해 기능을 열고, 바꿀 때 무엇이 걸리는지 보고, 위쪽 입력줄로 평범한 말로 묻는다. 바꾸면 무엇이 깨질지는(브랜치·PR 을 붙이든 말든) 변경 영향에서 묻는다.
 
 | 화면 | 주소 | 하는 일 |
 |---|---|---|
 | 기능 | `/` | 기능 목록 — 사용자가 하는 일(주문 저장, 로그인 …) — 과 최근 90일 변경·챙길 사람·주의할 규칙 개수. 이름으로 기능 찾기, 업무별 묶기(원하면 AI), 위의 입력줄로 무엇이든 묻기. 처음이면 첫 사용 안내 |
 | 기능 페이지 | `/features/<이름>` | **어떻게 동작해**(업무 말로, 그리고 코드 호출 흐름: 화면 → API → 서비스 → DB), **이걸 바꾸면**(쓰고 읽는 데이터, 영향받는 화면·기능, 챙길 사람, API·화면별 *바꾸면 어떻게 돼?*), **주의할 규칙**(이 기능 코드에서 찾은 규칙, 어디서 검사하는지, 테스트가 있는지), **코드 위치**(API·파일·표) |
 | 답 | `/answers/<id>` | 질문의 답: 근거 묶음 → 검증된 답, 원하면 "내 예상" 먼저, 답을 카드로 저장 |
+| 변경 영향 | `/impact` | 한 칸에 자연어로 묻는다: "무엇을 어떻게 바꾸나요? 무엇이 궁금한가요?". 선택으로 [PR 붙이기](수집된 PR 검색) · [브랜치 붙이기](저장소 → 바꾼 쪽·기준, 기준을 비우면 저장소의 기본 브랜치 origin/HEAD → main → master), 원하면 "내 예상" 먼저. 붙이지 않으면 질문에서 관련 기능·코드를 찾는다. 붙인 대상은 묻고 돌아와도 이 탭에 남는다(떼기 전까지). 아래 최근 질문 목록(문서·설정만 바꾼 브랜치를 물었으면 "코드 변경 없음") |
+| 질문 스레드 | `/impact/threads/<id>` | 진행(대상 찾기 → 영향 분석 → 답 쓰기, 호스트 앱 사본에 붙인 브랜치·PR 은 맥의 받음 → 분석 → 올림), 찾은 대상(기능 이름 먼저, 대상마다 ✕ 로 빼고 다시 분석), **이 변경이 닿는 기능**, 답(영향 곳 · 문제 포인트 · 확인할 테스트 · 물어볼 사람, 문장마다 근거 번호), 전체 결과 링크, 아래 **이어 묻기**("결제 쪽은 빼고")는 같은 분석 위에서 다시 답한다. 이어 묻기에서 "… 빼고"·"…만"이라고 하면 그 대상을 빼거나 남기고 다시 분석한다(✕ 나 이렇게 뺀 차례는 "… 빼고 다시 분석"). 답은 질문의 언어로. AI 를 못 쓰면 찾은 대상·영향 분석과 분석 요점(영향 곳 수와 상위 몇 곳, 테스트 없는 곳, 물어볼 사람, 걸린 규칙), 그리고 실제 이유(공급자 없음 · 환경 변수로 꺼짐 · '영향 설명' 꺼짐 · 동의 없음 · 하루 한도) 한 줄과 그 설정으로 가는 링크. 문서·설정만 바꾼 브랜치는 실패가 아니라 "코드 변경 없음" |
+| 영향 결과 | `/impact/runs/<id>` | **이 변경이 닿는 기능**(기능마다 기능 페이지 링크, 영향 곳, 주의할 규칙 → 그 기능의 `#watch`, 테스트, 코드 위치 → `#code`), 그 아래 전체 결과(그래프·목록·물어볼 사람·보지 못한 것). 다시 분석 · 결과 복사. 스레드에서 왔으면 뒤로 가기는 그 질문으로 |
 | 설정 | `/settings` | 허브. 수집 `/settings/collect`(소스 연결·수집 상태, 작업 공간 삭제) · 노이즈 빼기 `/settings/noise` · AI·외부 전송 `/settings/ai`(LLM 공급자·상한, 외부 전송 규칙·기록) |
 
-`⌘K` 는 명령 팔레트: 기능·규칙·설정을 이름으로 찾는다. 옛 주소(`/ask`·`/map…`·`/knowledge`·`/today`·`/code…`)는 그대로 열린다 — 그 코드나 카드가 든 기능 페이지로, 못 찾으면 `/` 로 넘어간다.
+`⌘K` 는 명령 팔레트: 기능·변경 영향·규칙·설정을 이름으로 찾는다. 옛 주소(`/ask`·`/map…`·`/knowledge`·`/today`·`/code…`)는 그대로 열린다 — 그 코드나 카드가 든 기능 페이지로, 못 찾으면 `/` 로 넘어간다. 옛 `/impact?run=<id>` 는 `/impact/runs/<id>` 로 간다.
 
 ## 데이터 위치
 
@@ -136,7 +139,7 @@ TypeScript·JavaScript(`.ts`·`.tsx`·`.mts`·`.cts`·`.js`·`.jsx`·`.mjs`·`.c
 - `atlas.db` = 작업 공간 목록, `workspaces/<id>.db` = 작업 공간 하나(지우면 그 회사 자료가 통째로 지워짐), 토큰은 키체인 또는 봉인 파일([SECURITY.ko.md](SECURITY.ko.md)).
 - 환경변수: `ATLAS_PORT`·`ATLAS_DATA_DIR`·`ATLAS_OPEN_BROWSER`·`ATLAS_MODE`·`ATLAS_LISTEN`.
 - CLI 언어: `--lang` › `ATLAS_LANG` › 로캘(`LC_ALL` › `LC_MESSAGES` › `LANG`) › 영어 순으로 정한다. 한국어 로캘이면 한국어로 찍고, 스크립트·CI 에서 늘 영어로 두려면 `ATLAS_LANG=en`. API 오류 코드는 [docs/API-ERRORS.ko.md](docs/API-ERRORS.ko.md).
-- LLM 환경변수: `ATLAS_LLM_PROVIDER`(`claudecli`·`anthropic`·`none`)는 **작업 공간 설정보다 먼저 적용**된다. `none` 이면 작업 공간이 무엇으로 저장돼 있든 어떤 지점도 밖으로 보내지 않는다(질문·서술·여정 자동 생성·평가·MCP·호스트 앱 사본 모두, 자동 여정 생성 작업도 쌓이지 않음). 모르는 값도 `none` 으로 본다. 다른 공급자를 가리키면 그 공급자로 보내되 그 공급자에 대한 동의가 있어야 한다. `ATLAS_LLM_PROVIDER_<지점>=none`(예 `ATLAS_LLM_PROVIDER_L9=none`)은 그 지점만 끈다. 질의응답(`L6`)과 영향 설명(`L7`)은 비용이 가장 큰 Opus 모델을 쓰고, 공급자가 켜지면 바로 돌 수 있다. 환경 변수로 공급자를 정하면 이 둘은 켜진 채이니 쓰지 않으려면 끈다(`ATLAS_LLM_PROVIDER_L6=none`, `ATLAS_LLM_PROVIDER_L7=none`). 동의 미리보기(`atlas llm consent`, 설정 › AI·외부 전송)가 켜진 Opus 작업을 모두 이름으로 알려 준다. 설정 화면(또는 지점 목록 없이 API)에서 공급자를 처음 고르면 이 둘은 꺼진 채로 시작한다. 설정 화면에서 저장한 값은 그대로 남고, 변수를 지우면 다시 적용된다(화면·`atlas llm status` 가 "환경 변수로 꺼짐"을 보여 줌). 그 밖 `ATLAS_LLM_CLAUDE_BIN`·`ANTHROPIC_API_KEY` 는 기계 단위 설정.
+- LLM 환경변수: `ATLAS_LLM_PROVIDER`(`claudecli`·`anthropic`·`none`)는 **작업 공간 설정보다 먼저 적용**된다. `none` 이면 작업 공간이 무엇으로 저장돼 있든 어떤 지점도 밖으로 보내지 않는다(질문·서술·여정 자동 생성·평가·MCP·호스트 앱 사본 모두, 자동 여정 생성 작업도 쌓이지 않음). 모르는 값도 `none` 으로 본다. 다른 공급자를 가리키면 그 공급자로 보내되 그 공급자에 대한 동의가 있어야 한다. `ATLAS_LLM_PROVIDER_<지점>=none`(예 `ATLAS_LLM_PROVIDER_L9=none`)은 그 지점만 끈다. 질의응답(`L6`)과 영향 설명(`L7`)은 비용이 가장 큰 Opus 모델을 쓰고, 공급자가 켜지면 바로 돌 수 있다. 환경 변수로 공급자를 정하면 이 둘은 켜진 채이니 쓰지 않으려면 끈다(`ATLAS_LLM_PROVIDER_L6=none`, `ATLAS_LLM_PROVIDER_L7=none`). 동의 미리보기(`atlas llm consent`, 설정 › AI·외부 전송)가 켜진 Opus 작업을 모두 이름으로 알려 준다. 설정 화면(또는 지점 목록 없이 API)에서 공급자를 처음 고르면 질의응답(`L6`)은 꺼진 채로, 영향 설명(`L7`)은 변경 영향 화면의 질문에 답하므로 켜진 채로 시작한다(이미 저장된 스위치는 바꾸지 않는다). 설정 화면에서 저장한 값은 그대로 남고, 변수를 지우면 다시 적용된다(화면·`atlas llm status` 가 "환경 변수로 꺼짐"을 보여 줌). 그 밖 `ATLAS_LLM_CLAUDE_BIN`·`ANTHROPIC_API_KEY` 는 기계 단위 설정.
 - AI 출력 언어: 설정 › AI·외부 전송의 "AI 출력 언어"(`en`·`ko`, 작업 공간 설정 `output.language`). 새 작업 공간은 CLI 언어를 따른다(`--lang`·`ATLAS_LANG`·로캘이 한국어가 아니면 `en`). 이 설정이 생기기 전에 만든 작업 공간(값 없음)은 지금까지처럼 `ko` 이고 만들어 둔 서술 캐시도 그대로 쓴다. 환경 변수 `ATLAS_OUTPUT_LANG`(`en`·`ko`)이 있으면 먼저 적용된다(모르는 값은 무시). 언어는 서술·여정 캐시 키에 들어가 바꾸면 다음 생성 때 그 언어로 다시 만든다.
 
 ## LLM 과 동의
@@ -145,9 +148,18 @@ TypeScript·JavaScript(`.ts`·`.tsx`·`.mts`·`.cts`·`.js`·`.jsx`·`.mjs`·`.c
 - 켜면(개인 Claude CLI 구독 `claudecli` 또는 Anthropic API) 첫 전송 전에 보낼 근거 미리보기를 보고 **동의**해야 한다(`atlas llm consent`). 보내는 것은 마스킹한 근거 묶음뿐이고, 모든 호출은 `egress_log` 에 남는다(`atlas egress`).
 - 모델 답은 로컬에서 인용을 검증한 문장만 보여 주고, 등급은 모델이 아니라 근거로 계산한다.
 
-## Claude Code 에서 쓰기(MCP)
+## Claude Code 에서 쓰기
 
-`atlas mcp` 는 이 맥의 atlas 데이터를 읽는 로컬 MCP 서버(stdio, 읽기 전용)다. 고치기 전에 Claude Code 가 "이 일의 범위·영향"을 atlas 에 물어볼 수 있다.
+**플러그인**은 코드를 쓰는 자리에서 변경을 검토한다. 어느 줄이 깨지는지, 전과 후에 동작이 어떻게 다른지, 무엇을 할지를 열어 두지 않은 저장소까지 알려 준다.
+
+```sh
+claude plugin marketplace add forgen-team/atlas
+claude plugin install atlas@atlas
+```
+
+그다음 atlas 가 색인한 저장소에서 `/atlas:change-impact`(커밋하지 않은 변경), `/atlas:change-impact main`(브랜치), `/atlas:change-impact 123`(PR)을 부른다. `atlas` 가 PATH 에 있어야 한다. 다른 저장소의 코드는 atlas 가 색인한 커밋이므로 가끔 수집을 다시 돌린다.
+
+**MCP 서버만 쓰기**: `atlas mcp` 는 이 맥의 atlas 데이터를 읽는 로컬 MCP 서버(stdio, 읽기 전용)다. 고치기 전에 Claude Code 가 "이 일의 범위·영향"을 atlas 에 물어볼 수 있다.
 
 ```sh
 claude mcp add atlas -- atlas mcp                                   # 작업 공간이 하나일 때
@@ -156,7 +168,7 @@ claude mcp add atlas -- atlas --data-dir /path/to/data mcp          # 데이터 
 claude mcp add --scope project atlas -- atlas mcp                   # 저장소의 .mcp.json 에 넣어 팀과 공유
 ```
 
-- 도구: `find_code`(코드 찾기) · `impact`(영향 범위: 파일 목록 또는 "하려는 일" 문장) · `business_rules`(정책 카드와 근거 등급) · `ask`(근거 인용 답) · `journeys`(사용자 여정). 입력·출력은 [docs/MCP.ko.md](docs/MCP.ko.md).
+- 도구: `find_code`(코드 찾기) · `impact`(영향 범위: 파일 목록 또는 "하려는 일" 문장) · `other_repos`(바뀐 줄과 이어진 다른 저장소의 코드) · `search_code`·`read_code`(색인된 모든 저장소의 코드 찾기·읽기) · `business_rules`(정책 카드와 근거 등급) · `ask`(근거 인용 답) · `journeys`(사용자 여정). 입력·출력은 [docs/MCP.ko.md](docs/MCP.ko.md).
 - 답은 요약 한 줄 + JSON, 긴 목록은 상위 N개와 total(기본 10, 최대 50, 24KB 상한).
 - 읽기만 한다. 작업 공간 DB 는 query_only 로 열고, 마이그레이션·작업 큐를 돌리지 않으므로 atlas 앱이 켜져 있어도 된다. DB 가 바이너리보다 오래됐으면 앱을 한 번 실행하라고 답한다.
 - `ask` 의 AI 사용은 작업 공간의 LLM 설정·외부 전송 동의를 그대로 따른다. 꺼져 있거나 동의가 없으면 근거 묶음만 준다. AI 를 쓴 호출은 앱과 똑같이 `egress_log` 에 남는다(서버가 쓰는 유일한 기록). 대화는 저장하지 않는다.
@@ -175,7 +187,7 @@ atlas review-pr acme --pr 1501 --format json --lang en                          
 - 규칙마다 근거가 **바뀐 줄**에 있는지, 바뀐 파일의 다른 줄인지 적는다. 바뀐 줄에 있는데 어느 카드도 덮지 않는 규칙 같은 조건(권한·역할 조건, 조기 반환, 아직 카드가 없는 규칙 후보)은 규칙 아래에 따로 적어, 카드가 생기기 전에도 권한 변경이 보인다. 걸린 규칙이 0이면 이유(정책 카드가 아직 없음 · 바뀐 파일이 코드 지도 밖 · 어느 카드도 변경을 가리키지 않음)를 한 줄로 적는다.
 - 머리의 빠진 테스트 수는 그 절이 나열하는 파일 수와 같다(이름 규칙, 정적 그래프는 근거만 더한다).
 - 코멘트 언어는 CLI 언어 규칙을 따른다(`--lang` → `ATLAS_LANG` → 로캘 → 영어).
-- GitHub Action: [`docs/examples/atlas-review.yml`](docs/examples/atlas-review.yml) 을 `.github/workflows/` 에 복사하고 액션을 전체 릴리스 태그(예시는 `v0.5.6` — `v0` 같은 이동 태그는 없다) 또는 커밋 SHA 로 고정한다. 릴리스 태그면 러너는 그 릴리스의 리눅스 바이너리(`atlas-<태그>-linux-<arch>.tar.gz`, `checksums.txt` 로 검사)를 받아 쓰고, 커밋 SHA·브랜치면 소스에서 빌드한다. 그다음 `atlas init` → `review-pr` 을 돌리고, 표식(`<!-- atlas-review-pr -->`)이 붙은 코멘트 **하나를** 새 커밋마다 고친다. 쓰기 권한은 `pull-requests: write` 하나(`contents: read` 는 checkout 용). 포크 PR 은 토큰이 읽기 전용이라 작업 요약에만 남는다.
+- GitHub Action: [`docs/examples/atlas-review.yml`](docs/examples/atlas-review.yml) 을 `.github/workflows/` 에 복사하고 액션을 전체 릴리스 태그(예시는 `v0.6.0` — `v0` 같은 이동 태그는 없다) 또는 커밋 SHA 로 고정한다. 릴리스 태그면 러너는 그 릴리스의 리눅스 바이너리(`atlas-<태그>-linux-<arch>.tar.gz`, `checksums.txt` 로 검사)를 받아 쓰고, 커밋 SHA·브랜치면 소스에서 빌드한다. 그다음 `atlas init` → `review-pr` 을 돌리고, 표식(`<!-- atlas-review-pr -->`)이 붙은 코멘트 **하나를** 새 커밋마다 고친다. 쓰기 권한은 `pull-requests: write` 하나(`contents: read` 는 checkout 용). 포크 PR 은 토큰이 읽기 전용이라 작업 요약에만 남는다.
 
 ## 평가
 

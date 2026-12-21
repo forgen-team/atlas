@@ -13,8 +13,9 @@ import (
 )
 
 // R7 N17: choosing a provider for the first time over the API (no point list)
-// leaves the Opus tasks off, like the settings screen; the consent preview
-// names every Opus task that is on.
+// leaves the Opus tasks off, like the settings screen — except L7 (영향 설명),
+// which answers the 변경 영향 question (2026-12-09); the consent preview names
+// every Opus task that is on.
 func TestLLMSettingsOpusOffOnFirstProvider(t *testing.T) {
 	ctx := context.Background()
 	dir := t.TempDir()
@@ -88,7 +89,7 @@ func TestLLMSettingsOpusOffOnFirstProvider(t *testing.T) {
 		t.Fatalf("provider none lists %v", got)
 	}
 
-	// first choice, no point list: L6 and L7 (Opus) off, the rest on
+	// first choice, no point list: L6 (Opus) off, L7 (Opus, 영향 설명) and the rest on
 	put(`{"provider":"claudecli"}`)
 	on := enabled()
 	for _, p := range []string{"L1", "L2", "L3", "L4", "L5", "L8", "L9", "L10"} {
@@ -96,24 +97,24 @@ func TestLLMSettingsOpusOffOnFirstProvider(t *testing.T) {
 			t.Errorf("%s should stay on: %v", p, on)
 		}
 	}
-	if on["L6"] || on["L7"] {
-		t.Fatalf("Opus points on after the first choice: %v", on)
+	if on["L6"] || !on["L7"] {
+		t.Fatalf("after the first choice want L6 off, L7 on: %v", on)
 	}
-	if got := costly(); !same(got) {
-		t.Fatalf("Opus off but listed: %v", got)
+	if got := costly(); !same(got, "L7") {
+		t.Fatalf("preview lists %v, want [L7]", got)
 	}
 
 	// a client that turns L6 on itself keeps it; L7 stays as saved (not the first choice any more)
 	put(`{"provider":"claudecli","points":[{"point":"L6","enabled":true}]}`)
 	on = enabled()
-	if !on["L6"] || on["L7"] {
+	if !on["L6"] || !on["L7"] {
 		t.Fatalf("L6 set by the client, L7 untouched: %v", on)
 	}
-	if got := costly(); !same(got, "L6") {
-		t.Fatalf("preview lists %v, want [L6]", got)
+	if got := costly(); !same(got, "L6", "L7") {
+		t.Fatalf("preview lists %v, want [L6 L7]", got)
 	}
 
-	// back to none, then a first choice again that sets only L7: L7 on, L6 off
+	// back to none, then a first choice again: L7 on, L6 off
 	put(`{"provider":"none"}`)
 	put(`{"provider":"anthropic","points":[{"point":"L7","enabled":true}]}`)
 	on = enabled()

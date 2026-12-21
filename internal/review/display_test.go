@@ -33,7 +33,7 @@ func TestCodeName(t *testing.T) {
 		{"demo-api/(root)", "demo-api", "demo-api"},
 		{"demo-api/auth", "auth", "demo-api"},
 		{"demo-web/app/features/dataTable", "dataTable", "demo-web"},
-		{"demo-shop/apps/mobile/src/features/treatmentRoom", "mobile › treatmentRoom", "demo-shop"},
+		{"demo-shop/apps/mobile/src/features/overhaulRoom", "mobile › overhaulRoom", "demo-shop"},
 		{"Order total", "Order total", ""},
 		{"a sentence with/slash inside", "a sentence with/slash inside", ""},
 	}

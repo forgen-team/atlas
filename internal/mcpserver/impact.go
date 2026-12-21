@@ -13,6 +13,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/forgen-team/atlas/internal/ask"
+	"github.com/forgen-team/atlas/internal/crossrepo"
 	"github.com/forgen-team/atlas/internal/evidence"
 	"github.com/forgen-team/atlas/internal/filerole"
 	"github.com/forgen-team/atlas/internal/flow"
@@ -304,7 +305,7 @@ func resolveTargets(ctx context.Context, db *sql.DB, in []string) (targets []str
 			targets = append(targets, t)
 			continue
 		}
-		ids, err := lookupFile(ctx, db, t)
+		ids, err := crossrepo.LookupFile(ctx, db, t)
 		if err != nil {
 			return nil, nil, nil, err
 		}
@@ -314,39 +315,6 @@ func resolveTargets(ctx context.Context, db *sql.DB, in []string) (targets []str
 		fileIDs = append(fileIDs, ids...)
 	}
 	return targets, fileIDs, missed, nil
-}
-
-// lookupFile finds the latest files a user path names (at most 3 when only a suffix matches).
-func lookupFile(ctx context.Context, db *sql.DB, p string) ([]int64, error) {
-	source := ""
-	if i := strings.IndexByte(p, ':'); i > 0 && !strings.ContainsAny(p[:i], "/\\") {
-		source, p = p[:i], p[i+1:]
-	}
-	p = strings.TrimPrefix(strings.TrimPrefix(p, "./"), "/")
-	rows, err := db.QueryContext(ctx, `SELECT f.id, f.path FROM files f JOIN snapshots sn ON sn.id = f.snapshot_id JOIN sources src ON src.id = sn.source_id
-		WHERE f.snapshot_id IN (`+latestSnapshots+`) AND (? = '' OR src.name = ? OR src.id = ?)
-		AND (f.path = ? OR substr(f.path, -length(?) - 1) = '/' || ? OR substr(?, -length(f.path) - 1) = '/' || f.path)
-		ORDER BY f.path = ? DESC, length(f.path), f.id LIMIT 4`, source, source, source, p, p, p, p, p, p)
-	if err != nil {
-		return nil, fmt.Errorf("find file %q: %w", p, err)
-	}
-	defer rows.Close()
-	var ids []int64
-	exact := false
-	for rows.Next() {
-		var id int64
-		var path string
-		if err := rows.Scan(&id, &path); err != nil {
-			return nil, err
-		}
-		if path == p {
-			exact = true
-		} else if exact {
-			break
-		}
-		ids = append(ids, id)
-	}
-	return ids[:min(len(ids), 3)], rows.Err()
 }
 
 // dataExts hold data, not logic: a translation table or a fixture names every
@@ -410,7 +378,7 @@ func taskPack(ctx context.Context, db *sql.DB, workspaceID, task string) (taskIn
 		}
 		seen[key] = true
 		var id int64
-		err := db.QueryRowContext(ctx, `SELECT id FROM files WHERE snapshot_id = ? AND path = ? AND snapshot_id IN (`+latestSnapshots+`)`,
+		err := db.QueryRowContext(ctx, `SELECT id FROM files WHERE snapshot_id = ? AND path = ? AND snapshot_id IN (`+crossrepo.LatestSnapshots+`)`,
 			loc.SnapshotID, loc.Path).Scan(&id)
 		if errors.Is(err, sql.ErrNoRows) {
 			continue

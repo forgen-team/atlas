@@ -103,7 +103,7 @@ func TestStdioRoundTrip(t *testing.T) {
 	c.send(map[string]any{"method": "notifications/initialized", "params": map[string]any{}})
 
 	tools := c.request("tools/list", map[string]any{})["tools"].([]any)
-	if len(tools) != 5 {
+	if len(tools) != 8 {
 		t.Errorf("tools/list: %d tools", len(tools))
 	}
 	res := c.request("tools/call", map[string]any{"name": "impact", "arguments": map[string]any{"files": []string{"orbit-api:src/payment/service.ts"}}})

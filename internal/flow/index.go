@@ -149,8 +149,24 @@ type index struct {
 	hiddenFiles   int              // files left out as noise
 	hiddenSources int              // repositories left out (doc / config repositories)
 
+	logOnce sync.Once
+	logs    map[string]bool // append-only record tables (logTables, lazy)
+
 	tableFilesOnce sync.Once
 	tableFiles     map[int64]bool // files that declare a table (seeds.go, lazy)
+
+	upOnce sync.Once
+	up     map[int64][]int64 // symbol → symbols calling it (makers.go, lazy)
+
+	handlersOnce sync.Once
+	handlers     map[int64]bool // files a deploy file declares as a handler (queue.go, lazy)
+	handlersErr  error
+
+	importersOnce sync.Once
+	importers     map[int64][]int64 // file → files importing it (makers.go importersOf, lazy)
+	eventsOnce    sync.Once
+	events        *eventHandoffs // event hand-offs (events.go, lazy)
+	eventsErr     error
 
 	spanMu sync.Mutex
 	spans  map[int64]map[int64]span // route file → route → registration lines (lazy)
@@ -183,9 +199,25 @@ type slot struct {
 
 var cache = struct {
 	sync.Mutex
-	byDB  map[slot]*index
-	light map[slot]*index // buildLight indexes with their relation materials (erd_store.go)
-}{byDB: map[slot]*index{}, light: map[slot]*index{}}
+	byDB     map[slot]*index
+	light    map[slot]*index // buildLight indexes with their relation materials (erd_store.go)
+	building map[buildKey]*building
+}{byDB: map[slot]*index{}, light: map[slot]*index{}, building: map[buildKey]*building{}}
+
+// building is an index being built: callers asking for the same one wait for
+// it, nobody else does (the lock is not held while it builds).
+type building struct {
+	done    chan struct{}
+	ix      *index
+	err     error
+	dropped bool // its database was let go meanwhile (Forget): not kept
+}
+
+type buildKey struct {
+	light bool
+	at    slot
+	key   string
+}
 
 // cacheKey changes when the latest snapshots or the graph run change, and
 // when people edit areas without a graph rerun (a new area such as 공통 기반,
@@ -212,7 +244,7 @@ func load(ctx context.Context, db *sql.DB) (*index, error) {
 	if err != nil {
 		return nil, err
 	}
-	return cached(cache.byDB, slot{db, nf == nil}, key, func() (*index, error) { return build(ctx, db, nf) })
+	return cached(false, slot{db, nf == nil}, key, func() (*index, error) { return build(ctx, db, nf) })
 }
 
 // indexKey is the cache key of the index ctx asks for, and its noise filter.
@@ -228,21 +260,77 @@ func indexKey(ctx context.Context, db *sql.DB) (string, *filerole.Filter, error)
 	return key + "|" + nf.Key(), nf, nil
 }
 
-// cached returns the index of a cache slot when its key matches, else builds
-// and keeps a new one (make may return nil: nothing to keep).
-func cached(by map[slot]*index, at slot, key string, make func() (*index, error)) (*index, error) {
+// Forget lets go of the indexes built from db (a closed workspace database:
+// a replaced copy would otherwise keep its old index in memory).
+func Forget(db *sql.DB) {
 	cache.Lock()
 	defer cache.Unlock()
+	for _, by := range []map[slot]*index{cache.byDB, cache.light} {
+		for at := range by {
+			if at.db == db {
+				delete(by, at)
+			}
+		}
+	}
+	for bk, b := range cache.building {
+		if bk.at.db == db {
+			b.dropped = true
+		}
+	}
+}
+
+// cached returns the index of a cache slot when its key matches, else builds
+// and keeps a new one (mk may return nil: nothing to keep). One build runs
+// per slot and key; the cache is not locked meanwhile, so other workspaces
+// and Ready do not wait for it.
+func cached(light bool, at slot, key string, mk func() (*index, error)) (*index, error) {
+	bk := buildKey{light, at, key}
+	cache.Lock()
+	by := cache.byDB
+	if light {
+		by = cache.light
+	}
 	if ix := by[at]; ix != nil && ix.key == key {
+		cache.Unlock()
 		return ix, nil
 	}
-	ix, err := make()
-	if err != nil || ix == nil {
-		return nil, err
+	if b := cache.building[bk]; b != nil {
+		cache.Unlock()
+		<-b.done
+		return b.ix, b.err
 	}
-	ix.key = key
-	by[at] = ix
-	return ix, nil
+	b := &building{done: make(chan struct{})}
+	cache.building[bk] = b
+	cache.Unlock()
+
+	ix, err := mk()
+	if err == nil && ix != nil {
+		ix.key = key
+	} else {
+		ix = nil
+	}
+	cache.Lock()
+	if ix != nil && !b.dropped {
+		by[at] = ix
+	}
+	delete(cache.building, bk)
+	cache.Unlock()
+	b.ix, b.err = ix, err
+	close(b.done)
+	return ix, err
+}
+
+// Ready reports whether the index the reads of ctx need is built and current,
+// without building it.
+func Ready(ctx context.Context, db *sql.DB) (bool, error) {
+	key, nf, err := indexKey(ctx, db)
+	if err != nil {
+		return false, err
+	}
+	cache.Lock()
+	defer cache.Unlock()
+	ix := cache.byDB[slot{db, nf == nil}]
+	return ix != nil && ix.key == key, nil
 }
 
 func newIndex(nf *filerole.Filter) *index {

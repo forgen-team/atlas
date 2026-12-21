@@ -1,0 +1,12 @@
+{
+  "name": "atlas",
+  "owner": { "name": "forgen-team", "url": "https://github.com/forgen-team/atlas" },
+  "metadata": { "description": "atlas for Claude Code: what a change breaks, also in repositories you do not have open" },
+  "plugins": [
+    {
+      "name": "atlas",
+      "source": "./plugin",
+      "description": "Reviews what a change breaks — which line, what behaves differently, what to do — also in repositories you do not have open"
+    }
+  ]
+}

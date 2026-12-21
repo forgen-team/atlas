@@ -32,7 +32,7 @@ func RuleTitle(text string, list []Feature) (string, bool) {
 	return verb + ": " + msg, true
 }
 
-// featureNameOf is the feature a code subject ("appointed prescriptions",
+// featureNameOf is the feature a code subject ("appointed quotations",
 // "patient medical statement") is about: the whole words as one resource,
 // then each word from the last.
 func featureNameOf(subject string, list []Feature) string {

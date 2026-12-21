@@ -71,7 +71,7 @@ func (a *analyzer) methodRoute(i, o int, as []int, mc rulepack.MethodCall) {
 	p, ok := a.pathValue(pathArg)
 	if !ok {
 		a.f.unseen = append(a.f.unseen, unseenFact{line: a.line(i), kind: UnseenRouteDynamic, note: clip(a.text(pathArg), 80)})
-		return
+		p = dynamicPath(a.text(pathArg))
 	}
 	r := routeFact{method: mc.Method, path: p, line: a.line(i), owner: a.ownerKey(i, o), sym: a.owner[i]}
 	if a.kind(last) == "identifier" {
@@ -105,7 +105,10 @@ func (a *analyzer) routeCall(i, o int, as []int, m rulepack.Mount) {
 	p, ok := a.pathValue(u)
 	if !ok {
 		a.f.unseen = append(a.f.unseen, unseenFact{line: a.line(i), kind: UnseenRouteDynamic, note: clip(a.text(u), 80)})
-		return
+		if _, has := props[m.HandlerKey]; m.HandlerKey == "" || !has {
+			return
+		}
+		p = dynamicPath(a.text(u))
 	}
 	mv, has := props[m.MethodKey]
 	if !has {
@@ -113,11 +116,25 @@ func (a *analyzer) routeCall(i, o int, as []int, m rulepack.Mount) {
 	}
 	for _, method := range a.methodsOf(mv) {
 		r := routeFact{method: method, path: p, line: a.line(i), owner: a.ownerKey(i, o), sym: a.owner[i]}
-		if h, ok := props[m.HandlerKey]; ok && m.HandlerKey != "" && a.kind(h) == "identifier" {
+		if h, ok := props[m.HandlerKey]; ok && m.HandlerKey != "" && (a.kind(h) == "identifier" || a.kind(h) == "shorthand_property_identifier") {
 			r.handler = a.text(h)
 		}
 		a.f.routes = append(a.f.routes, r)
 	}
+}
+
+// dynamicPath names a route whose path is only known at run time
+// (`fastify.route({ url, handler })` in a loop over configured paths) by
+// the expression that holds it: `<url>`. The route still has a handler
+// people ask about, but no request can be matched to it (httplink.go
+// loadRoutes skips it).
+func dynamicPath(expr string) string {
+	return "<" + clip(strings.ReplaceAll(expr, "/", " "), 40) + ">"
+}
+
+// isDynamicPath reports a path made by dynamicPath, alone or behind a prefix.
+func isDynamicPath(p string) bool {
+	return strings.HasSuffix(p, ">") && strings.Contains(p, "<")
 }
 
 // methodsOf reads method: 'GET' or ['GET', 'HEAD'].
@@ -199,12 +216,16 @@ func (a *analyzer) routeMap(i, o int, as []int, m rulepack.Mount) {
 	if !ok {
 		return
 	}
-	if a.kind(routes) == "identifier" {
+	if k := a.kind(routes); k == "identifier" || k == "shorthand_property_identifier" {
 		if v, ok := a.localObject(a.text(routes)); ok {
 			routes = v
 		}
 	}
 	if a.kind(routes) != "object" {
+		// registerRoutes({ routes }) with the map passed in from another file:
+		// every plugin gets a key of it ("desk") before its paths, and the
+		// extractor cannot read which. The workspace link lets calls carry one.
+		a.f.unseen = append(a.f.unseen, unseenFact{line: a.line(i), kind: UnseenRoutePrefix, note: clip(a.text(routes), 80)})
 		return
 	}
 	for key, v := range a.objectProps(routes) {
@@ -375,7 +396,8 @@ func (a *analyzer) pathValue(i int) (string, bool) {
 	return b.String(), true
 }
 
-// onClassRoutes reads Nest controllers: @Controller('p') class with @Get(':id') methods.
+// onClassRoutes reads Nest controllers: @Controller('p') class with @Get(':id') methods,
+// and controllers of that shape under a class decorator of another name.
 func (a *analyzer) onClassRoutes(i int) {
 	decs := a.decorators(i)
 	if p := a.parent(i); p >= 0 && a.kind(p) == "export_statement" {
@@ -388,8 +410,25 @@ func (a *analyzer) onClassRoutes(i int) {
 		}
 	}
 	body := a.field(i, "body")
-	if cls == "" || body < 0 {
+	if body < 0 {
 		return
+	}
+	shape := false
+	if cls == "" {
+		// a controller under a decorator of another name (@RestController,
+		// @JsonController): a class decorator taking a path, over methods
+		// under the verb decorators
+		for _, d := range decs {
+			if name, arg := a.decoratorCall(d); arg >= 0 {
+				if p, ok := a.pathValue(arg); ok && strings.HasPrefix(p, "/") {
+					prefix, cls, shape = p, name, true
+					break
+				}
+			}
+		}
+		if cls == "" {
+			return
+		}
 	}
 	var pending []int
 	for _, m := range a.named(body) {
@@ -397,7 +436,7 @@ func (a *analyzer) onClassRoutes(i int) {
 		case "decorator":
 			pending = append(pending, m)
 		case "method_definition":
-			a.nestMethod(m, cls, prefix, pending)
+			a.nestMethod(m, cls, prefix, pending, shape)
 			pending = nil
 		default:
 			pending = nil
@@ -405,10 +444,13 @@ func (a *analyzer) onClassRoutes(i int) {
 	}
 }
 
-func (a *analyzer) nestMethod(m int, cls, prefix string, decs []int) {
+func (a *analyzer) nestMethod(m int, cls, prefix string, decs []int, shape bool) {
 	for _, d := range decs {
 		name, arg := a.decoratorCall(d)
 		fw, method, ok := a.rules.DecoratorMethod(cls, name)
+		if shape {
+			fw, method, ok = a.rules.VerbDecorator(name)
+		}
 		if !ok {
 			continue
 		}

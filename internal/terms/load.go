@@ -33,6 +33,7 @@ var glossIgnoreKo = set("기반 필수 선택 현재 기존 신규 공통 기본
 type cached struct {
 	stamp string
 	x     *Expander
+	code  *codeIndex
 }
 
 var (
@@ -40,11 +41,19 @@ var (
 	cache   = map[*sql.DB]cached{}
 )
 
-// Load is the workspace's expander: its term cards and the glosses of its
-// documents, tickets and PRs (and markdown files of the latest snapshots).
-// The glosses are read again only when those change.
+// Forget lets go of what was read from db (a closed workspace database).
+func Forget(db *sql.DB) {
+	cacheMu.Lock()
+	defer cacheMu.Unlock()
+	delete(cache, db)
+}
+
+// Load is the workspace's expander: its term cards, the glosses of its
+// documents, tickets and PRs (and markdown files of the latest snapshots)
+// and the code names of the latest snapshots (romanized words, roman.go).
+// Glosses and code names are read again only when those change.
 func Load(ctx context.Context, db *sql.DB) (*Expander, error) {
-	cards, err := cardSynonyms(ctx, db)
+	cards, guessed, err := cardSynonyms(ctx, db)
 	if err != nil {
 		return nil, err
 	}
@@ -60,29 +69,49 @@ func Load(ctx context.Context, db *sql.DB) (*Expander, error) {
 		if err != nil {
 			return nil, err
 		}
-		c = cached{stamp: stamp, x: New(nil, glosses)}
+		code, err := readCodeIndex(ctx, db)
+		if err != nil {
+			return nil, err
+		}
+		c = cached{stamp: stamp, x: New(nil, glosses), code: code}
 		cacheMu.Lock()
 		cache[db] = c
 		cacheMu.Unlock()
 	}
-	return New(cards, c.x.glosses), nil
+	// a guessed card's words stay the card's (same terms), said as a gloss
+	only := map[string]bool{}
+	for w, ids := range guessed {
+		if _, sure := cards[w]; !sure {
+			only[w] = true
+		}
+		cards[w] = append(cards[w], ids...)
+	}
+	x := New(cards, c.x.glosses)
+	x.code, x.ctx, x.guessed = c.code, ctx, only
+	return x, nil
 }
 
-// cardSynonyms reads term cards (label, aliases → codeIdentifiers).
-func cardSynonyms(ctx context.Context, db *sql.DB) (map[string][]string, error) {
-	rows, err := db.QueryContext(ctx, `SELECT body_json FROM cards WHERE kind = 'term' AND archived_at IS NULL AND status <> 'rejected' ORDER BY id`)
+// cardSynonyms reads term cards (label, aliases → codeIdentifiers). A card
+// the extractor proposed from co-occurrence alone and no one has confirmed
+// (용어 후보: 부도 ↔ appointments — 부도 is said near appointments, it does
+// not name them) is a guess like a document gloss: it is returned apart, in
+// guessed. Its words still give the card's code names; a word only such
+// cards hold is said to come from a gloss (Expander.guessed).
+func cardSynonyms(ctx context.Context, db *sql.DB) (out, guessed map[string][]string, err error) {
+	rows, err := db.QueryContext(ctx, `SELECT body_json, status, origin FROM cards WHERE kind = 'term' AND archived_at IS NULL AND status <> 'rejected' ORDER BY id`)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	defer rows.Close()
-	out := map[string][]string{}
+	out, guessed = map[string][]string{}, map[string][]string{}
 	for rows.Next() {
-		var raw string
-		if err := rows.Scan(&raw); err != nil {
-			return nil, err
+		var raw, status, origin string
+		if err := rows.Scan(&raw, &status, &origin); err != nil {
+			return nil, nil, err
 		}
 		var body struct {
-			Term *termBody `json:"term"`
+			Term         *termBody `json:"term"`
+			Cooccurrence *float64  `json:"cooccurrence"`
 			termBody
 		}
 		if err := json.Unmarshal([]byte(raw), &body); err != nil {
@@ -93,13 +122,17 @@ func cardSynonyms(ctx context.Context, db *sql.DB) (map[string][]string, error) 
 		if body.Term != nil {
 			t = *body.Term
 		}
+		dst := out
+		if body.Cooccurrence != nil && status != "confirmed" && origin == "extracted" {
+			dst = guessed
+		}
 		for _, name := range append([]string{t.Label}, t.Aliases...) {
 			if name = strings.TrimSpace(name); name != "" && len(t.CodeIdentifiers) > 0 {
-				out[name] = append(out[name], t.CodeIdentifiers...)
+				dst[name] = append(dst[name], t.CodeIdentifiers...)
 			}
 		}
 	}
-	return out, rows.Err()
+	return out, guessed, rows.Err()
 }
 
 type termBody struct {

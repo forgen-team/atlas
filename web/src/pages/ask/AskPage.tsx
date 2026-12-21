@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
-import { Button, ErrorState, ListSkeleton, useConfirm } from "@wooo-jin/ui";
-import { useFeatures } from "@/src/pages/features/api";
+import { ErrorState, ListSkeleton, useConfirm } from "@wooo-jin/ui";
 import { setupCardOf, useTodayCards } from "@/src/pages/today/api";
 import { describeError } from "@/src/shared/api/client";
 import type { Workspace } from "@/src/shared/api/types";
-import { useT } from "@/src/shared/i18n";
+import { t as tr, useT } from "@/src/shared/i18n";
 import { notify } from "@/src/shared/lib/notice";
 import { READ_ONLY_REASON, useReadOnly } from "@/src/shared/lib/read-only";
 import { usePageActions, useScreenTitle, useScreenWidth } from "@/src/shared/lib/screen-chrome";
@@ -22,31 +21,13 @@ import { useAskStream, type LiveTurn } from "./useAskStream";
 import { useThreadActions, useUnknownAction } from "./thread-actions";
 
 function savedTurn(t: Turn): TurnData {
-  return { question: t.question, prediction: t.prediction, pack: t.pack, claims: t.answer?.claims ?? [], answer: t.answer, phase: "done", cardId: t.cardId };
+  // AI 가 답을 쓰지 못한 차례(mode error): 서버가 적은 이유 한 줄을 오류로 — 다시 시도를 둔다
+  const error = t.answer?.mode === "error" ? (t.answer.reason || tr("ask.error")) : undefined;
+  return { question: t.question, prediction: t.prediction, pack: t.pack, coverage: t.coverage, claims: t.answer?.claims ?? [], answer: t.answer, phase: "done", cardId: t.cardId, error };
 }
 
 function liveTurn(t: LiveTurn): TurnData {
   return { ...t, answer: t.answer ?? null };
-}
-
-/**
- * 묶음 숨기기(`?wide=1`): 왼쪽 업무 묶음 칸을 접어 답 칸을 넓힌다. 주소에 남아 뒤로 가기로 돌아온다.
- * 숨길 묶음이 없으면(업무 묶음 0개) 버튼도 없다 — 눌러도 바뀌는 게 없어서.
- */
-function WideToggle({ ws }: { ws: string }) {
-  const t = useT();
-  const [params, setParams] = useSearchParams();
-  const groups = useFeatures(ws).data?.groups ?? [];
-  const wide = params.get("wide") === "1";
-  if (groups.length === 0) { return null; }
-  return (
-    <div className="flex justify-end">
-      <Button variant="secondary" title={wide ? t("ask.narrow_tip") : t("ask.wide_tip")}
-        onClick={() => setParams((p) => { if (wide) { p.delete("wide"); } else { p.set("wide", "1"); } return p; }, { replace: true })}>
-        {wide ? t("ask.narrow") : t("ask.wide")}
-      </Button>
-    </div>
-  );
 }
 
 /**
@@ -56,7 +37,7 @@ function WideToggle({ ws }: { ws: string }) {
 function NewQuestion({ workspace }: { workspace: Workspace }) {
   const navigate = useNavigate();
   const [params] = useSearchParams();
-  const { live, ask, retry } = useAskStream(workspace.id, (threadId) => navigate(`/answers/${encodeURIComponent(threadId)}${params.get("wide") === "1" ? "?wide=1" : ""}`, { replace: true }));
+  const { live, ask, retry } = useAskStream(workspace.id, (threadId) => navigate(`/answers/${encodeURIComponent(threadId)}`, { replace: true }));
   const off = useAiOff(workspace.id, [live?.answer]);
   usePageActions(null);
   // 맨 위 묻기 창에서 넘어온 질문(?q=)은 한 번만 바로 묻는다
@@ -71,7 +52,6 @@ function NewQuestion({ workspace }: { workspace: Workspace }) {
   if (!q) { return <Navigate to="/" replace />; }
   return (
     <div className="flex flex-col gap-4">
-      <WideToggle ws={workspace.id} />
       {off ? <AiOffBanner /> : null}
       <NoiseChipBar />
       {live ? <TurnView turn={liveTurn(live)} onRetry={retry} /> : <ListSkeleton rows={3} />}
@@ -97,7 +77,14 @@ function ThreadView({ workspace, threadId }: { workspace: Workspace; threadId: s
   const thread = useThread(workspace.id, gone ? null : threadId);
   const remove = useDeleteThread(workspace.id);
   const confirm = useConfirm();
-  const { live, ask, retry, clear } = useAskStream(workspace.id, () => clear());
+  // 다시 묻는 실패한 차례 — 새 답이 흐르는 동안 그 자리에 흐르는 답을 보인다(끝나면 서버가 그 자리를 새 차례로 바꿨다)
+  const [retrying, setRetrying] = useState<string | null>(null);
+  const { live, ask, retry, clear } = useAskStream(workspace.id, () => { clear(); setRetrying(null); }, (message) => {
+    // 다른 창이 먼저 다시 묻는 중 — 안내하고 그 차례를 그대로 보이며, 대화를 다시 읽어 그쪽 답이 오면 바꿔 보인다
+    setRetrying(null);
+    notify(message);
+    void thread.refetch();
+  });
   const turns = thread.data?.turns ?? [];
   const off = useAiOff(workspace.id, [...turns.map((turn) => turn.answer), live?.answer]);
   const unknownAction = useUnknownAction();
@@ -122,10 +109,17 @@ function ThreadView({ workspace, threadId }: { workspace: Workspace; threadId: s
   const busy = Boolean(live && live.phase !== "done");
   return (
     <div className="flex flex-col gap-4">
-      <WideToggle ws={workspace.id} />
       {off ? <AiOffBanner /> : null}
-      {turns.map((turn, i) => <TurnView key={turn.id} turn={savedTurn(turn)} unknownAction={unknownAction(turn)} titled={i === 0 && oneLine(turn.question) === thread.data?.title} />)}
-      {live ? <TurnView turn={liveTurn(live)} onRetry={retry} /> : null}
+      {/* 다시 묻는 차례는 그 자리에서 새 답이 흐른다(서버도 같은 자리에 둔다) */}
+      {turns.map((turn, i) => (live && turn.id === retrying ? <TurnView key={turn.id} turn={liveTurn(live)} onRetry={retry} /> : (
+        <TurnView key={turn.id} turn={savedTurn(turn)} unknownAction={unknownAction(turn)} titled={i === 0 && oneLine(turn.question) === thread.data?.title}
+          onRetry={turn.answer?.mode === "error" ? () => {
+            if (busy) { return; }
+            setRetrying(turn.id);
+            void ask({ question: turn.question, ...(turn.prediction ? { prediction: turn.prediction } : {}), threadId, retryOf: turn.id });
+          } : undefined} retryDisabled={busy} />
+      )))}
+      {live && !(retrying && turns.some((turn) => turn.id === retrying)) ? <TurnView turn={liveTurn(live)} onRetry={retry} /> : null}
       {readOnly ? <ReadOnlyNote>{READ_ONLY_REASON.saveCard}</ReadOnlyNote> : null}
       <AskForm busy={busy} followUp onAsk={(req) => void ask({ ...req, threadId })} />
     </div>

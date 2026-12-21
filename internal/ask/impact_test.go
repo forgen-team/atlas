@@ -199,7 +199,7 @@ func TestHowQuestionHasNoImpact(t *testing.T) {
 // The impact rules join the system prompt only for an impact question.
 func TestImpactContract(t *testing.T) {
 	plain, impact := contractFor(outlang.KO, false), contractFor(outlang.KO, true)
-	if strings.Contains(plain, "impact") || plain != outlang.KO.Fill(contract) {
+	if strings.Contains(plain, "impact") || plain != outlang.KO.Fill(withHero(contract)) {
 		t.Errorf("a plain question's contract changed:\n%s", plain)
 	}
 	for _, want := range []string{`role "change"`, `role "check"`, `role "safe"`, "impact map", "unknowns"} {

@@ -249,12 +249,15 @@ func DeleteClaim(ctx context.Context, db *sql.DB, claimID string) error {
 }
 
 // CurrentSnapshotGroup names the workspace's current code state: the newest
-// done snapshot id of each source, ordered by source id, joined with ",".
+// done snapshot id of each enabled source, ordered by source id, joined with
+// ",". A source turned off is left out, as extract.LatestCodeSnapshots does
+// (2026-12-10: answers quoted a retired repository the user had turned off).
 // It is "" before the first snapshot.
 func CurrentSnapshotGroup(ctx context.Context, db evidence.DB) (string, error) {
 	var group string
 	err := db.QueryRowContext(ctx, `SELECT COALESCE(group_concat(id, ','), '') FROM (
-		SELECT s.id FROM snapshots s WHERE s.status = 'done' AND s.id = (
+		SELECT s.id FROM snapshots s JOIN sources src ON src.id = s.source_id AND src.enabled = 1
+		WHERE s.status = 'done' AND s.id = (
 			SELECT t.id FROM snapshots t WHERE t.source_id = s.source_id AND t.status = 'done' ORDER BY t.taken_at DESC, t.id DESC LIMIT 1)
 		ORDER BY s.source_id)`).Scan(&group)
 	if err != nil {

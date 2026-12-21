@@ -87,7 +87,8 @@ function PlanEditor({ ws, inventory }: { ws: PlanWorkspace; inventory: Inventory
     <form onSubmit={submit} noValidate aria-label={t("settings.collect.plan_form", { name: ws.name })} className="flex flex-col gap-8">
       <TextField label={t("settings.name")} value={draft.name} onValueChange={({ value }) => patch({ name: value })} errorMessage={errors.name} invalid={!!errors.name} />
       <Section title={t("settings.repos")} description={t("settings.repos_picked", { reported: inventory?.repos.length ?? 0, picked: draft.repos.length })}>
-        <RepoPicker inventory={inventory} repos={draft.repos} setRepos={(repos) => patch({ repos })} />
+        <RepoPicker inventory={inventory} repos={draft.repos} setRepos={(repos) => patch({ repos })}
+          bases={draft.repoBases} setBase={(path, branch) => patch({ repoBases: { ...draft.repoBases, [path]: branch } })} />
       </Section>
       <PlanSourcesSection wsPath={wsPath(ws.id)} draft={draft} suggestion={suggestion} setSource={(kind, s) => patch({ sources: { ...draft.sources, [kind]: s } })} />
       {sourceError ? <InlineMessage tone="danger">{t("settings.collect.ext_error", { error: sourceError })}</InlineMessage> : null}

@@ -24,6 +24,7 @@ function once<T>(list: T[], key: (x: T) => string): T[] {
 /**
  * 맨 위 묻기 창 하나: 누르면 최근 질문이 펼쳐지고, 적는 동안 맞는 기능이 먼저 보인다(묶음과 상관없이).
  * Enter·[묻기] 는 답 화면(`/answers?q=`)에서 바로 묻는다.
+ * 폭: 칸(form role=search)은 키트가 768 로 묶고, 바깥 상자도 같은 768(atlas-oneline) — 드롭다운(inset-x-0)이 칸보다 넓어지지 않게(개정 5).
  */
 export function AskBar({ ws, features }: { ws: string; features: Feature[] }) {
   const t = useT();
@@ -51,7 +52,7 @@ export function AskBar({ ws, features }: { ws: string; features: Feature[] }) {
   }
   const shown = open && (found.length > 0 || recent.length > 0);
   return (
-    <div ref={box} className="relative min-w-0"
+    <div ref={box} className="atlas-oneline relative min-w-0"
       onBlur={(e) => { if (!box.current?.contains(e.relatedTarget as Node | null)) { setOpen(false); } }}>
       <form role="search" aria-label={t("features.ask.label")} onSubmit={submit} className="flex items-center gap-2">
         <input type="search" value={q} aria-label={t("features.ask.label")} placeholder={answering ? t("features.ask.new_placeholder") : t("features.ask.placeholder")}

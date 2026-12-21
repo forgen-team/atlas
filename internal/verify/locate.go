@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
+	"strings"
 
 	"github.com/forgen-team/atlas/internal/evidence"
 )
@@ -102,4 +103,35 @@ func exists(ctx context.Context, db evidence.DB, reason, q string, arg any) (str
 		return "", fmt.Errorf("verify: locate: %w", err)
 	}
 	return "", nil
+}
+
+// enclosingNames are the names of the symbols (function, method, class) a
+// code span lies inside, innermost first: a span cut out of a long function
+// ("receipts.ts:71-803") is still that function's code though its own lines
+// no longer hold the name. Other evidence has none.
+func enclosingNames(ctx context.Context, db evidence.DB, ev evidence.Evidence) (string, error) {
+	l := ev.Locator
+	if ev.Kind != evidence.KindCodeSpan || l.SnapshotID == "" || l.Path == "" || l.StartLine <= 0 {
+		return "", nil
+	}
+	end := l.EndLine
+	if end < l.StartLine {
+		end = l.StartLine
+	}
+	rows, err := db.QueryContext(ctx, `SELECT s.name FROM symbols s JOIN files f ON f.id = s.file_id
+		WHERE f.snapshot_id = ? AND f.path = ? AND s.start_line <= ? AND s.end_line >= ?
+		ORDER BY s.end_line - s.start_line LIMIT 4`, l.SnapshotID, l.Path, l.StartLine, end)
+	if err != nil {
+		return "", fmt.Errorf("verify: enclosing: %w", err)
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return "", fmt.Errorf("verify: enclosing: %w", err)
+		}
+		out = append(out, name)
+	}
+	return strings.Join(out, "\n"), rows.Err()
 }

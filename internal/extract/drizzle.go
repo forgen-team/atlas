@@ -1,6 +1,7 @@
 package extract
 
 import (
+	"regexp"
 	"strings"
 
 	"github.com/forgen-team/atlas/internal/extract/rulepack"
@@ -70,6 +71,12 @@ func (a *analyzer) tableArgs(v int) (rulepack.TableArgs, bool) {
 
 // tableCall records table definitions and string table references (kysely).
 func (a *analyzer) tableCall(i, fn int) {
+	if len(a.rules.TableStringOps) > 0 && a.kind(fn) == "identifier" && a.text(fn) == "sql" {
+		if t := a.field(i, "arguments"); t >= 0 && a.kind(t) == "template_string" {
+			a.sqlTemplate(i, t)
+		}
+		return
+	}
 	if _, prop, ok := a.memberParts(fn); ok {
 		if op, ok := a.rules.TableStringOps[prop]; ok {
 			if t := argAt(a.args(i), op.TableArg); t >= 0 {
@@ -109,7 +116,14 @@ func (a *analyzer) tableCall(i, fn int) {
 }
 
 // columns reads { col: type('db_name').notNull(), … } or (t) => ({ … }).
-func (a *analyzer) columns(v int) []column {
+// A spread of a const of the file ({ ...common, extra: … }, the columns
+// several tables share) adds that object's columns in its place.
+func (a *analyzer) columns(v int) []column { return a.columnsIn(v, 0) }
+
+// maxColumnSpreads bounds nested spreads (a const spreading another).
+const maxColumnSpreads = 3
+
+func (a *analyzer) columnsIn(v, depth int) []column {
 	if a.isFunc(v) {
 		body := a.field(v, "body")
 		for body >= 0 && a.kind(body) == "parenthesized_expression" {
@@ -129,6 +143,12 @@ func (a *analyzer) columns(v int) []column {
 	}
 	var out []column
 	for _, c := range a.named(v) {
+		if a.kind(c) == "spread_element" && depth < maxColumnSpreads {
+			if obj := a.spreadObject(c); obj >= 0 {
+				out = append(out, a.columnsIn(obj, depth+1)...)
+			}
+			continue
+		}
 		if a.kind(c) != "pair" {
 			continue
 		}
@@ -144,6 +164,32 @@ func (a *analyzer) columns(v int) []column {
 		out = append(out, col)
 	}
 	return out
+}
+
+// spreadObject is the object literal a spread names: `...common` where the
+// file declares `const common = { … }` (through `as const`, `satisfies T`
+// and parentheses), else -1.
+func (a *analyzer) spreadObject(spread int) int {
+	inner := a.named(spread)
+	if len(inner) != 1 || a.kind(inner[0]) != "identifier" {
+		return -1
+	}
+	v, ok := a.consts[a.text(inner[0])]
+	for ok && v >= 0 {
+		switch a.kind(v) {
+		case "object":
+			return v
+		case "as_expression", "satisfies_expression", "parenthesized_expression":
+			kids := a.named(v)
+			if len(kids) == 0 {
+				return -1
+			}
+			v = kids[0]
+		default:
+			return -1
+		}
+	}
+	return -1
 }
 
 // columnChain walks a builder chain down to its root call:
@@ -286,4 +332,41 @@ func tableName(s string) string {
 func (a *analyzer) isTableCall(v int) bool {
 	_, ok := a.tableArgs(v)
 	return ok
+}
+
+// sqlTableRef is a table a raw SQL template reads or writes after its
+// keyword: ${sql.id(schema, '수금상세')}, ${sql.id(schema)}."수리",
+// "schema"."table" or "table".
+var sqlTableRef = regexp.MustCompile(`(?i)\b(delete\s+from|from|join|into|update)\s+(?:\$\{\s*sql\.id\(\s*[^,()]*,\s*['"]([^'"]+)['"]\s*\)\s*\}|(?:\$\{[^}]*\}\s*\.\s*)?"([^"]+)"(?:\s*\.\s*"([^"]+)")?)`)
+
+// sqlTemplate records the tables of a kysely raw SQL template (sql`…`):
+// queries too wide for the builder (a filter's aggregate, a report) name
+// their tables there.
+func (a *analyzer) sqlTemplate(i, t int) {
+	text := a.text(t)
+	for _, m := range sqlTableRef.FindAllStringSubmatchIndex(text, -1) {
+		name := ""
+		switch {
+		case m[4] >= 0:
+			name = text[m[4]:m[5]]
+		case m[8] >= 0:
+			name = text[m[8]:m[9]]
+		case m[6] >= 0:
+			name = text[m[6]:m[7]]
+		}
+		if name == "" {
+			continue
+		}
+		op := "select"
+		switch kw := strings.ToLower(strings.Join(strings.Fields(text[m[2]:m[3]]), " ")); kw {
+		case "delete from":
+			op = "delete"
+		case "into":
+			op = "insert"
+		case "update":
+			op = "update"
+		}
+		line := a.line(t) + strings.Count(text[:m[0]], "\n")
+		a.f.tableStrs = append(a.f.tableStrs, tableStr{name: name, op: op, line: line, sym: a.owner[i]})
+	}
 }

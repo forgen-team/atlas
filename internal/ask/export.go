@@ -51,6 +51,9 @@ func writeAnswer(b *strings.Builder, turn Turn) {
 		writeEvidence(b, turn.Pack.Items)
 		return
 	}
+	if a.Conclusion != nil { // the gist first, as a quote line
+		fmt.Fprintf(b, "> %s\n\n", a.Conclusion.Text)
+	}
 	for _, c := range a.Claims {
 		refs := make([]string, len(c.Evidence))
 		for i, ce := range c.Evidence {

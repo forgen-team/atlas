@@ -298,3 +298,34 @@ func TestParamText(t *testing.T) {
 		}
 	}
 }
+
+// The chain of a route shows the request type its handler takes.
+func TestStepRequestTypes(t *testing.T) {
+	db := ruleFixture(t)
+	tr, err := TraceFeature(ctx, db, "", "shop-api:POST /orders", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := StepRequestTypes(ctx, db, tr.Steps, 3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) == 0 || got[0].Symbol != "src/orders/dto/create-order.dto.ts#CreateOrderDto" || got[0].Source != "shop-api" {
+		t.Fatalf("types %+v (steps %+v)", got, tr.Steps)
+	}
+}
+
+// A type re-exported through a package's index files is the one the importer names.
+func TestReExported(t *testing.T) {
+	ix := &index{files: map[int64]*file{
+		1: {id: 1, path: "cli/ctl.ts"}, 2: {id: 2, path: "api-types/src/index.ts"},
+		3: {id: 3, path: "api-types/src/dto/index.ts"}, 4: {id: 4, path: "api-types/src/dto/create.dto.ts"},
+		5: {id: 5, path: "cli/helpers.ts"}, 6: {id: 6, path: "other/thing.ts"},
+	}, fileImports: map[int64][]int64{1: {2, 5}, 2: {3}, 3: {4}, 5: {6}}}
+	if !ix.reExported(1, 4) {
+		t.Error("through two index files")
+	}
+	if ix.reExported(1, 6) {
+		t.Error("an ordinary file's import is not re-exported")
+	}
+}

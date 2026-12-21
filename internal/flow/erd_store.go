@@ -71,7 +71,7 @@ func storedBuilder(ctx context.Context, db *sql.DB) (*erdBuilder, error) {
 	if err != nil {
 		return nil, err
 	}
-	ix, err := cached(cache.light, slot{db, nf == nil}, key, func() (*index, error) {
+	ix, err := cached(true, slot{db, nf == nil}, key, func() (*index, error) {
 		m, err := readMaterials(ctx, db, materialsVariant(nf), key)
 		if err != nil || m == nil {
 			return nil, err

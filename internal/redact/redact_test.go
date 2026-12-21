@@ -23,6 +23,14 @@ func TestExcludedPath(t *testing.T) {
 		"docs/certificate-guide.md":     "",
 		"src/components/Distance.vue":   "",
 		"src/credentialsForm/index.vue": "",
+		// code named after what it handles is code: the controller, the service
+		"packages/cli/src/credentials/credentials.controller.ts": "",
+		"src/credentials-finder.service.ts":                      "",
+		"app/secrets_manager.py":                                 "",
+		"config/credentials.ts":                                  ReasonCredential,
+		"config/secrets.js":                                      ReasonSecrets,
+		"config/credentials.prod.json":                           ReasonCredential,
+		"docs/credentials.md":                                    ReasonCredential,
 	}
 	for p, want := range cases {
 		got, excluded := ExcludedPath(p)

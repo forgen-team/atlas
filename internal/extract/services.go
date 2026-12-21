@@ -131,7 +131,8 @@ func callService(c wsCall, tokens map[string][]string) string {
 //     server) names no service and is left unmatched, however much its paths
 //     look like some service's. From a front end it may reach any service
 //     (its own API often sits behind a neutral env name), the named one when
-//     there is one;
+//     there is one; an address nothing names (client "base:" alone) reaches
+//     only its own repository's routes;
 //   - with no match, leading literal segments naming a service are taken as
 //     a gateway prefix (`/crm/private/x` → crm's `/private/x`); gateway is true then.
 func matchCall(c wsCall, routes []wsRoute, bySegs map[int][]int, tokens map[string][]string) (m []int, gateway bool) {
@@ -165,7 +166,12 @@ func matchCall(c wsCall, routes []wsRoute, bySegs map[int][]int, tokens map[stri
 			if svc == "" {
 				svc = gatewayService(segs, tokens)
 			}
-			if svc == "" || svc == c.source {
+			if svc == "" && c.client == basePrefix {
+				// an address nothing names (a page script's own host,
+				// `${host}/api/send`): the repository's own API, when it
+				// serves the path
+				svc = c.source
+			} else if svc == "" || svc == c.source {
 				return nil, false
 			}
 		}

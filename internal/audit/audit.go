@@ -29,6 +29,7 @@ const (
 	MImpactRecall = "impactRecall"
 	MImpactAt10   = "impactRecallAt10"
 	MImpactAt20   = "impactRecallAt20"
+	MAskRecall    = "askRecall"
 	MOwners       = "owners"
 	MRoutes       = "routes"
 	MPolicy       = "policySupport"
@@ -50,6 +51,8 @@ type Params struct {
 	ImpactSample int `json:"impactSample"`
 	PRFilesMin   int `json:"prFilesMin"`
 	PRFilesMax   int `json:"prFilesMax"`
+	// AskSample: merged PRs whose title is asked as a question (askRecall).
+	AskSample int `json:"askSample"`
 	// OwnerSample: directories compared; each needs OwnerMinPRs pull requests touching it.
 	OwnerSample int `json:"ownerSample"`
 	OwnerMinPRs int `json:"ownerMinPrs"`
@@ -64,6 +67,7 @@ const (
 	DefaultPRFilesMin   = 2
 	DefaultPRFilesMax   = 40
 	DefaultOwnerSample  = 20
+	DefaultAskSample    = 30
 	DefaultOwnerMinPRs  = 3
 	DefaultPolicyTop    = 50
 )
@@ -82,6 +86,7 @@ func (p Params) WithDefaults() Params {
 	def(&p.PRFilesMin, DefaultPRFilesMin)
 	def(&p.PRFilesMax, DefaultPRFilesMax)
 	def(&p.OwnerSample, DefaultOwnerSample)
+	def(&p.AskSample, DefaultAskSample)
 	def(&p.OwnerMinPRs, DefaultOwnerMinPRs)
 	def(&p.PolicyTop, DefaultPolicyTop)
 	return p
@@ -137,6 +142,7 @@ var checks = []check{
 	{MImpactRecall, impactRecall},
 	{MImpactAt10, impactTopK(10)},
 	{MImpactAt20, impactTopK(20)},
+	{MAskRecall, askRecall},
 	{MOwners, ownerMatch},
 	{MRoutes, routeCount},
 	{MPolicy, policySupport},

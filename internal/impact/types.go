@@ -26,6 +26,10 @@ type Input struct {
 	Targets   []string `json:"targets,omitempty"`
 	SymbolIDs []int64  `json:"symbolIds,omitempty"`
 	FileIDs   []int64  `json:"fileIds,omitempty"`
+	// HintSymbolIDs are symbols near the question by meaning (internal/embed),
+	// walked after the main result: they and what they reach go under
+	// "더 보기" (Graph.More), never into the main result.
+	HintSymbolIDs []int64 `json:"hintSymbolIds,omitempty"`
 	// diff: a git source (id or name) and two revisions; base...head
 	// (changes on head since the merge base). pr: Source narrows the repo.
 	Source string `json:"source,omitempty"`
@@ -78,8 +82,14 @@ type Graph struct {
 	Uses []Node `json:"uses"`
 	// Related are files to look at with no direct link ("함께 볼 곳"):
 	// siblings, co-dependents and test pairs, scored below every walked edge.
-	Related []Node    `json:"related"`
-	Coupled []Coupled `json:"coupled"`
+	Related []Node `json:"related"`
+	// Parts are components the reached screens render (template children,
+	// around.go); SharedUses are what the changed code calls together with
+	// many others; Forks are choices the change has to settle first.
+	Parts      []Node      `json:"parts,omitempty"`
+	SharedUses []SharedUse `json:"sharedUses,omitempty"`
+	Forks      []Fork      `json:"forks,omitempty"`
+	Coupled    []Coupled   `json:"coupled"`
 	// Hidden are the noise files left out of Nodes, More, Uses and Related
 	// (tests, generated files, excluded paths, doc repositories) — kept, the
 	// screen shows them with "테스트·생성 파일 포함"; HiddenCoupled likewise.
@@ -100,6 +110,9 @@ type Graph struct {
 	Unseen         Unseen          `json:"unseen"`
 	Notes          []string        `json:"notes"`
 	Diff           *DiffInfo       `json:"diff,omitempty"`
+	// NoCodeChange: the branch or PR changed no code (only docs, settings,
+	// tests, images …) — a finished result with nothing to walk, not a failure.
+	NoCodeChange *NoCodeChange `json:"noCodeChange,omitempty"`
 	// Truncated: the walk hit MaxNodes and left reached code out (the depth
 	// limit and the side lists' own caps do not set it).
 	Truncated bool `json:"truncated"`
@@ -109,6 +122,19 @@ type Graph struct {
 	// churn: "<source id>:<path>" → commits that changed the file in the
 	// coupling window (history metrics), read for the ranking only.
 	churn map[string]int
+}
+
+// NoCodeChange counts the changed files of a diff that touched no code, by
+// file role (filerole: doc, config, test, generated; "asset" for images,
+// fonts and media, "data" for data files, "submodule" for submodule
+// pointers).
+type NoCodeChange struct {
+	Files int            `json:"files"`
+	Roles map[string]int `json:"roles"`
+	// Unread counts changed code files that are not in the code that was
+	// read (a path the map does not read, like scripts/, or a file new since
+	// the last collection): the diff changed code, but none the map knows.
+	Unread int `json:"unread,omitempty"`
 }
 
 // GraphStats counts the result for lists and the summary line.
@@ -142,7 +168,8 @@ type Node struct {
 	Depth      int     `json:"depth"`
 	Score      float64 `json:"score"`
 	Test       bool    `json:"test,omitempty"`
-	Via        *Via    `json:"via,omitempty"` // how it was reached (nil for seeds)
+	Hint       bool    `json:"hint,omitempty"` // a hint (Input.HintSymbolIDs) or reached only from one
+	Via        *Via    `json:"via,omitempty"`  // how it was reached (nil for seeds and hints)
 }
 
 // Via is the edge that reached a node: Node --kind--> From.
@@ -219,6 +246,11 @@ type DiffFile struct {
 	Status  string   `json:"status"` // A, M, D, R…
 	Ranges  [][2]int `json:"ranges,omitempty"`
 	InIndex bool     `json:"inIndex"` // found in the latest snapshot
+	// Patch is the file's hunks (masked, cut at patchLines); runs made before
+	// it was kept have none.
+	Patch string `json:"patch,omitempty"`
+	// Submodule marks a submodule pointer change (gitlink), not a file.
+	Submodule bool `json:"submodule,omitempty"`
 }
 
 // PRInfo is the pull request a pr input resolved to.

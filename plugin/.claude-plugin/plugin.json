@@ -1,0 +1,10 @@
+{
+  "name": "atlas",
+  "version": "0.1.0",
+  "description": "Reviews what a change breaks — which line, what behaves differently, what to do — also in repositories you do not have open. Needs the atlas app (https://github.com/forgen-team/atlas) with your repositories indexed.",
+  "author": { "name": "forgen-team" },
+  "homepage": "https://github.com/forgen-team/atlas",
+  "repository": "https://github.com/forgen-team/atlas",
+  "license": "MIT",
+  "keywords": ["impact", "code-review", "cross-repository"]
+}

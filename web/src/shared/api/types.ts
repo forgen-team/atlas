@@ -16,6 +16,8 @@ export interface Source {
   kind?: SourceKind;
   path?: string;
   origin?: string;
+  /** git: 기준 브랜치(변경 기록). 없으면 기록하지 않는다 */
+  base?: string;
   enabled: boolean;
   cursor?: string | null;
   lastOkAt?: string | null;

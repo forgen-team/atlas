@@ -16,7 +16,7 @@ describe("English screen", () => {
     mockApi({ "GET /v1/workspaces": { workspaces: [] }, "GET /v1/today-cards?detail=1": [] });
     const first = renderApp("/");
     expect(screen.getByRole("heading", { level: 1, name: "Features" })).toBeInTheDocument();
-    expect(tabs().getAllByRole("link").map((l) => l.textContent)).toEqual(["Features"]);
+    expect(tabs().getAllByRole("link").map((l) => l.textContent)).toEqual(["Features", "Change impact", "Changes"]);
     expect(screen.getByRole("link", { name: "atlas settings" })).toHaveAttribute("href", "/settings");
 
     fireEvent.click(screen.getByRole("link", { name: "atlas settings" }));
@@ -43,7 +43,7 @@ describe("English screen", () => {
     expect(titleFor("/answers/t1")).toBe("Features");
     expect(titleFor("/ask")).toBe("Not found");
     // 없앤 화면은 제목이 없다(주소는 옛 주소 넘김이 받는다)
-    expect(titleFor("/map")).toBe("Not found");
+    expect(titleFor("/map")).toBe("Feature map");
     expect(titleFor("/knowledge")).toBe("Not found");
     expect(titleFor("/settings/collect")).toBe("Collect");
     expect(titleFor("/ops/eval")).toBe("Evaluation");

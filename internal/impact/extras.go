@@ -3,6 +3,8 @@ package impact
 import (
 	"database/sql"
 	"fmt"
+	"math"
+	"path"
 	"sort"
 	"strings"
 
@@ -266,19 +268,39 @@ func collectPolicies(rows *sql.Rows, node string, seen map[string]bool, out *[]P
 	return rows.Err()
 }
 
-// tests splits the reached test files out and lists the seeds no test reaches.
-func tests(seeds, nodes []Node) Tests {
+// tests splits the reached test files out and lists the seeds no test
+// reaches. viaHTTP are the tests that send a request to a route of a seed or
+// of a reached node (walker.httpTests); a test reaches what its chain leads
+// back to either way. Files are ordered for a reader who sees only the first
+// few: tests calling a seed's route over HTTP, then tests reached over
+// imports and calls, then tests reached only through a shared table (a DB
+// string), each class nearest first and one per directory before a second
+// one of any directory (bi/, crm/ … do not crowd out receipts/).
+func tests(seeds, nodes, viaHTTP []Node) Tests {
 	t := Tests{Files: []Node{}, Untested: []string{}}
 	covered := map[string]bool{}
 	byID := map[string]Node{}
 	for _, n := range nodes {
 		byID[n.ID] = n
 	}
+	isSeed := map[string]bool{}
+	for _, s := range seeds {
+		isSeed[s.ID] = true
+	}
+	httpFile := map[int64]bool{}
+	for _, n := range viaHTTP {
+		httpFile[n.FileID] = true
+	}
+	var found []Node
 	for _, n := range nodes {
-		if !n.Test {
-			continue
+		if n.Test && !httpFile[n.FileID] { // a file the HTTP pass found is listed once, as reached over HTTP
+			found = append(found, n)
 		}
-		t.Files = append(t.Files, n)
+	}
+	found = append(found, viaHTTP...)
+	class := map[string]int{}
+	for _, n := range found {
+		class[n.ID] = testClass(n, byID, isSeed)
 		if !filerole.IsTestCode(n.Path) { // a story or a mock does not cover its seed
 			continue
 		}
@@ -291,12 +313,153 @@ func tests(seeds, nodes []Node) Tests {
 			cur = next
 		}
 	}
+	sort.SliceStable(found, func(i, j int) bool {
+		a, b := found[i], found[j]
+		if class[a.ID] != class[b.ID] {
+			return class[a.ID] < class[b.ID]
+		}
+		if a.Depth != b.Depth {
+			return a.Depth < b.Depth
+		}
+		if a.Score != b.Score {
+			return a.Score > b.Score
+		}
+		return a.Source+"/"+a.Path < b.Source+"/"+b.Path
+	})
+	turn := map[string]int{} // how many earlier files of the same class share the directory
+	seen, listed := map[string]int{}, map[int64]bool{}
+	for _, n := range found {
+		if listed[n.FileID] { // another symbol of a file already listed goes after every first one
+			turn[n.ID] = MaxNodes
+			continue
+		}
+		listed[n.FileID] = true
+		k := fmt.Sprint(class[n.ID], " ", n.Source, "/", path.Dir(n.Path))
+		turn[n.ID] = seen[k]
+		seen[k]++
+	}
+	sort.SliceStable(found, func(i, j int) bool {
+		a, b := found[i], found[j]
+		if class[a.ID] != class[b.ID] {
+			return class[a.ID] < class[b.ID]
+		}
+		return turn[a.ID] < turn[b.ID]
+	})
+	t.Files = append(t.Files, found...)
 	for _, s := range seeds {
-		if !covered[s.ID] && !s.Test {
+		// only code wants a test: a document, a config, a style file or a UI text dictionary is never "untested"
+		if !covered[s.ID] && !s.Test && filerole.Of(s.Path) == filerole.Code && !filerole.IsDictionary(s.Path) {
 			t.Untested = append(t.Untested, s.ID)
 		}
 	}
 	return t
+}
+
+// testClass orders a reached test: 0 it calls a seed's route over HTTP,
+// 2 its chain to a seed passes a shared table (db, db_shared: a DB string),
+// 1 anything else (imports, calls, HTTP to a reached route).
+func testClass(n Node, byID map[string]Node, isSeed map[string]bool) int {
+	if n.Via != nil && n.Via.Kind == "http" && isSeed[n.Via.From] {
+		return 0
+	}
+	for cur, hops := n, 0; cur.Via != nil && hops <= MaxNodes; hops++ {
+		if cur.Via.Kind == "db" || cur.Via.Kind == "db_shared" {
+			return 2
+		}
+		next, ok := byID[cur.Via.From]
+		if !ok {
+			break
+		}
+		cur = next
+	}
+	return 1
+}
+
+// httpTests lists the tests that send a request to a route declared by a
+// seed or a reached node (test_http_links, written by the extractor for
+// app.inject / supertest requests; never http edges). A route belongs to a
+// file node of its file, to its handler symbol and to a symbol that holds
+// the handler (a class of handler methods). One node per test file, reached
+// from the first such node, seeds first.
+func (w *walker) httpTests(seeds, nodes []Node) ([]Node, error) {
+	var targets []Node
+	byFile := map[int64][]int{}
+	for _, list := range [][]Node{seeds, nodes} {
+		for _, n := range list {
+			if n.Test || w.onOtherPath(&n) {
+				continue
+			}
+			byFile[n.FileID] = append(byFile[n.FileID], len(targets))
+			targets = append(targets, n)
+		}
+	}
+	fileIDs := make([]int64, 0, len(byFile))
+	for id := range byFile {
+		fileIDs = append(fileIDs, id)
+	}
+	sort.Slice(fileIDs, func(i, j int) bool { return fileIDs[i] < fileIDs[j] })
+	type hit struct {
+		target, line int
+		detail       string
+	}
+	best := map[int64]hit{}
+	var order []int64
+	const batch = 500
+	for start := 0; start < len(fileIDs); start += batch {
+		part := fileIDs[start:min(start+batch, len(fileIDs))]
+		args := append([]any{}, w.snaps...)
+		for _, id := range part {
+			args = append(args, id)
+		}
+		rows, err := w.db.QueryContext(w.ctx, `SELECT r.file_id, COALESCE(r.handler_symbol, 0), COALESCE(y.symbol_path, ''), h.file_id, COALESCE(h.line, 0),
+			COALESCE(l.detail_json, '{}') FROM test_http_links l JOIN routes r ON r.id = l.route_id JOIN http_calls h ON h.id = l.call_id
+			JOIN files f ON f.id = h.file_id LEFT JOIN symbols y ON y.id = r.handler_symbol
+			WHERE f.snapshot_id IN (`+w.in+`) AND r.file_id IN (`+strings.TrimSuffix(strings.Repeat("?,", len(part)), ",")+`)
+			ORDER BY h.file_id, h.line, h.id`, args...)
+		if err != nil {
+			return nil, fmt.Errorf("tests over http: %w", err)
+		}
+		for rows.Next() {
+			var routeFile, handler, testFile int64
+			var handlerPath, detail string
+			var line int
+			if err := rows.Scan(&routeFile, &handler, &handlerPath, &testFile, &line, &detail); err != nil {
+				rows.Close()
+				return nil, err
+			}
+			for _, ti := range byFile[routeFile] {
+				t := targets[ti]
+				if t.SymbolID != 0 && t.SymbolID != handler && !strings.HasPrefix(handlerPath, t.Symbol+".") {
+					continue
+				}
+				if old, ok := best[testFile]; !ok || ti < old.target {
+					if !ok {
+						order = append(order, testFile)
+					}
+					best[testFile] = hit{target: ti, line: line, detail: detail}
+				}
+				break
+			}
+		}
+		rows.Close()
+		if err := rows.Err(); err != nil {
+			return nil, err
+		}
+	}
+	out := []Node{}
+	for _, fid := range order {
+		h := best[fid]
+		n, err := w.makeNode(fid, 0)
+		if err != nil {
+			return nil, err
+		}
+		from := targets[h.target]
+		n.Depth = from.Depth + 1
+		n.Score = math.Round(from.Score*certaintyWeight["string_match"]*depthDecay*1000) / 1000
+		n.Via = &Via{From: from.ID, Kind: "http", Certainty: "string_match", Line: h.line, Detail: edgeDetail("http", h.detail), Cross: n.SourceID != from.SourceID}
+		out = append(out, n)
+	}
+	return out, nil
 }
 
 // unseenOnPath lists the unseen rows in the seed and reached files.

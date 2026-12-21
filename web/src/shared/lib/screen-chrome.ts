@@ -13,7 +13,7 @@ export interface PageAction extends Omit<ShellAction, "kind"> {
 }
 
 /**
- * 화면 본문 폭(정책 20 §7): @wooo-jin/ui Page width(narrow 672 · default 768 · wide 896 · split 1440 · full · reading).
+ * 화면 본문 폭(정책 20 §7): @wooo-jin/ui Page width(narrow 672 · default 768 · wide 896 · split 상한 없음(앱 자리 전체) · full · reading).
  * 셸 계약 ctx.setPageWidth 와 같은 이름이다. 화면 종류(read·split·canvas) → 폭은 app/screen-width.ts.
  */
 export type ScreenWidth = PageWidth;

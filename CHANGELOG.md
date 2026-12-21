@@ -2,6 +2,25 @@
 
 All notable changes to atlas are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow the `v*` tags. atlas is pre-1.0: anything may change between minor versions.
 
+## 0.6.0 — 2026-12-22
+
+### Added
+- Claude Code plugin: `/atlas:change-impact` reviews the uncommitted change, a branch or a pull request and says which line breaks, how it behaves before and after, and what to do — also in repositories you do not have open. Install with `claude plugin marketplace add forgen-team/atlas` and `claude plugin install atlas@atlas`.
+- MCP tools `other_repos` (code of other repositories tied to the changed lines by requests and tables), `search_code` (exact text in every indexed repository) and `read_code` (lines of an indexed file). They use no AI and hold back the paths on the do-not-send list of the workspace.
+- Change impact answers read the code: every problem says what happens now, what happens after the change and what to do, with the code lines it stands on. Problems, affected places and people to talk to are listed in full, and files that only share the words of the question are kept in a list of their own.
+- Feature answers show where a feature is used, the order of its steps and a one-sentence conclusion, and read further code for what they could not confirm before asking a person.
+- Feature descriptions, a feature map with a structure map above it, and a change record that lists the features each commit changes or affects.
+- Optional search by meaning for feature questions: `atlas embed` with `ATLAS_EMBED_URL` and `ATLAS_EMBED_MODEL`.
+
+### Changed
+- Extraction reads more request styles (local wrappers, path builders, URLs put together with `+`), dynamic routes, injected services, queue hand-offs and requests sent by tests.
+
+### Fixed
+- MCP: a feature question no longer fails on the read-only connection when it looks up recent commits.
+
+### Upgrade notes
+- The extractor version changed. Run `atlas extract <workspace>` once after upgrading; until then the workspace answers without its code index.
+
 ## 0.5.6 — 2026-12-08
 
 ### Added

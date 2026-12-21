@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { useT } from "@/src/shared/i18n";
 import { cn, focusRing } from "@/src/shared/lib/cn";
 
-/** 접힌 원문이 보여 주는 줄 수 — max-h-64(16rem) 에 leading-5 줄이 이만큼 든다. */
+/** 접힌 원문이 보여 주는 줄 수 — 위 여백 0.5rem + leading-5 줄 이만큼이 max-h-[15.5rem] 이라 마지막 줄이 반만 보이지 않는다. */
 export const QUOTE_LINES = 12;
 
 /**
@@ -16,7 +16,7 @@ export function CodeQuote({ text, children, className }: { text: string; childre
   const long = lines > QUOTE_LINES;
   return (
     <div className="flex min-w-0 flex-col items-start gap-1">
-      <pre className={cn("w-full whitespace-pre-wrap break-words p-2 font-mono text-xs leading-5 text-fg", long && !full ? "max-h-64 overflow-hidden" : "", className)}>
+      <pre className={cn("w-full whitespace-pre-wrap break-words p-2 font-mono text-xs leading-5 text-fg", long && !full ? "max-h-[15.5rem] overflow-hidden pb-0" : "", className)}>
         {children ?? text}
       </pre>
       {long ? (

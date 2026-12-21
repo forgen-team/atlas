@@ -36,6 +36,13 @@ func (ix *index) featureKeys() (keys map[int64]string, repo map[string]string) {
 			continue
 		}
 		res := resourceOf(r.path, prefixes)
+		if res == "" && len(pathWords(r.path)) == 0 {
+			// DELETE /:rid of the record router: no word of its own, the
+			// resource is the one its callers mount it under (/record)
+			if m := ix.mount(id); m != "" {
+				res = resourceOf(m+r.path, prefixes)
+			}
+		}
 		if res == "" {
 			continue
 		}

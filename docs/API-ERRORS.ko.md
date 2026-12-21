@@ -79,7 +79,9 @@ atlas HTTP API(단독판 `/v1`, Witems 앱 `/apps-api/atlas/v1`)의 오류는 �
 | `STANDALONE_ONLY` | 403 | Witems 는 수집·골든 세트 판정을 하지 않음(맥에서) |
 | `READ_ONLY` | 409 | 요약으로 받은 읽기 전용 작업 공간 |
 | `FULL_COPY_READ_ONLY` | 403 | 맥이 올린 전체 사본은 서버에서 바꾸지 않음 |
-| `NO_REPOSITORY` | 403 | 서버에 저장소가 없어 diff·PR 입력 불가 |
+| `NO_REPOSITORY` | 403 | 서버에 저장소가 없어 diff·PR 입력 불가 — Witems 는 `POST /v1/impact-requests` 로 맥에 요청 |
+| `NOT_FULL_COPY` | 409 | 영향 분석 요청(`POST /v1/impact-requests`, Witems 만): 맥이 올린 전체 사본이 아니다 |
+| `REQUEST_OVER` | 409 | 영향 분석 요청이 이미 끝났다(맥이 단계·결과를 다시 올림) |
 | `PAUSED` | 409 | 일시 중지된 작업 공간 |
 | `INVALID_PLAN` | 400 | 수집 구성 입력이 틀림 |
 | `INVALID_BUNDLE` | 400 | 요약 묶음이 틀림 |

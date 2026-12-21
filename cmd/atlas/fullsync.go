@@ -4,11 +4,16 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
+	"os"
 	"time"
 
 	"github.com/forgen-team/atlas/internal/audit"
+	"github.com/forgen-team/atlas/internal/changes"
 	"github.com/forgen-team/atlas/internal/collector"
 	"github.com/forgen-team/atlas/internal/connector"
+	"github.com/forgen-team/atlas/internal/embed"
+	"github.com/forgen-team/atlas/internal/flow"
 	"github.com/forgen-team/atlas/internal/jobs"
 	"github.com/forgen-team/atlas/internal/narrate"
 	"github.com/forgen-team/atlas/internal/snapshot"
@@ -21,6 +26,10 @@ import (
 func collect(ctx context.Context, ws *workspace.Workspace) error {
 	return collectStages(ctx, ws, func(string) {})
 }
+
+// embedBudget bounds the embeddings one collection makes; the rest waits
+// for the next (the first run of a large workspace takes longer).
+const embedBudget = 30 * time.Minute
 
 // collectStages is collect telling stage when the analysis (audit,
 // journey narration) begins. It is also 지금 모으기 of the standalone app
@@ -62,24 +71,43 @@ func collectStages(ctx context.Context, ws *workspace.Workspace, stage func(stri
 		}
 	}
 	stage(collector.StageAnalyze)
+	// before the audit: its question recall asks with the embeddings
+	if r, err := embed.Index(ctx, ws.DB(), embed.FromEnv(os.Getenv), embedBudget); err != nil {
+		if !errors.Is(err, embed.ErrUnavailable) {
+			errs = append(errs, fmt.Errorf("embeddings: %w", err))
+		}
+	} else if r.Embedded+r.Removed > 0 {
+		log.Printf("embeddings: %d made, %d removed, %d left for the next run (%s)", r.Embedded, r.Removed, r.Remaining, r.Took.Round(time.Second))
+	}
 	if err := auditAndWait(ctx, ws); err != nil {
 		errs = append(errs, err)
 	}
 	if err := narrateJourneysAndWait(ctx, ws); err != nil {
 		errs = append(errs, err)
 	}
+	// after the names: the change log names features as the screens do
+	if _, err := changes.Record(ctx, ws.DB(), ws.ID, func(ctx context.Context) ([]flow.Feature, error) {
+		list, _, err := narrate.Features(ctx, ws.DB())
+		return list, err
+	}); err != nil {
+		errs = append(errs, fmt.Errorf("change log: %w", err))
+	}
 	return errors.Join(errs...)
 }
 
-// narrateJourneysAndWait queues the automatic journey narration (it skips
-// itself when AI is off or there is no consent) and waits for every journey
-// job of the workspace, so the copy sent next carries the narrations.
+// narrateJourneysAndWait queues the automatic journey narration and the
+// feature names and groups (each skips itself when AI is off or there is no
+// consent) and waits for every such job of the workspace, so the copy sent
+// next carries the narrations and the names.
 func narrateJourneysAndWait(ctx context.Context, ws *workspace.Workspace) error {
 	if err := narrate.QueueJourneys(ctx, ws.DB(), ws.ID); err != nil {
 		return fmt.Errorf("journeys: %w", err)
 	}
-	rows, err := ws.DB().QueryContext(ctx, `SELECT id FROM jobs WHERE kind = ? AND workspace_id = ? AND state IN (?, ?)`,
-		narrate.JourneyJobKind, ws.ID, jobs.Queued, jobs.Running)
+	if err := narrate.QueueFeatureGroups(ctx, ws.DB(), ws.ID); err != nil {
+		return fmt.Errorf("feature names: %w", err)
+	}
+	rows, err := ws.DB().QueryContext(ctx, `SELECT id FROM jobs WHERE kind IN (?, ?) AND workspace_id = ? AND state IN (?, ?)`,
+		narrate.JourneyJobKind, narrate.FeatureGroupsJobKind, ws.ID, jobs.Queued, jobs.Running)
 	if err != nil {
 		return fmt.Errorf("journeys: %w", err)
 	}

@@ -1,5 +1,5 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { stubApi, WS, type ApiCall } from "@/src/pages/knowledge/__tests__/fixtures";
 import { READ_ONLY_REASON } from "@/src/shared/lib/read-only";
 import { renderApp } from "@/src/test/api";
@@ -79,7 +79,7 @@ describe("settings › AI·외부 전송", () => {
     expect(put.deny.paths).toEqual(["hr/", "apps/payroll"]);
     expect(await screen.findByText(/저장됨 …9876/)).toBeInTheDocument();
     expect(screen.getByLabelText("Anthropic API 키")).toHaveValue("");
-  });
+  }, 15_000); // 입력·저장 단계가 많아 전체 병렬 실행 부하에서 기본 5초를 넘긴다
 
   it("ATLAS_LLM_PROVIDER=none: the saved provider stays chosen, one line says the variable turned AI off, no consent controls", async () => {
     const state = { settings: llmSettings({ envProvider: "none", destination: "", consent: { at: "2026-11-25T16:00:00Z", by: "me", provider: "claudecli", destination: "Anthropic" } }) };
@@ -266,6 +266,18 @@ describe("settings › AI — 고른 공급자에 맞는 표시(oss-r6 S5·S8)",
     expect(within(form).queryByText("claude CLI 를 찾지 못했어요")).toBeNull();
   });
 
+  it("변경 영향의 '설정에서 바꾸기'(#ai-points)로 오면 AI 작업 표까지 내린다", async () => {
+    const state = { settings: llmSettings({ provider: "claudecli" }) };
+    stubApi(routes(state));
+    const scrolled: string[] = [];
+    const was = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = vi.fn(function (this: Element) { scrolled.push(this.id); });
+    onTestFinished(() => { Element.prototype.scrollIntoView = was; });
+    renderApp("/settings/ai#ai-points");
+    await waitFor(() => expect(scrolled).toContain("ai-points"));
+    expect(document.getElementById("ai-points")).toContainElement(screen.getByRole("table", { name: "지점별 모델" }));
+  });
+
   it("AI 작업 목록에 코드(L1~L9)를 보이지 않고, 공급자가 꺼져 있으면 켬 칸을 비우고 막는다 — 저장값은 그대로 보낸다", async () => {
     const state = { settings: llmSettings({ provider: "none" }) };
     const calls = stubApi(routes(state, { "PUT /v1/workspaces/ws1/settings/llm": () => ({ body: state.settings }) }));
@@ -282,11 +294,11 @@ describe("settings › AI — 고른 공급자에 맞는 표시(oss-r6 S5·S8)",
     fireEvent.click(within(form).getByRole("button", { name: "AI 설정 저장" }));
     await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
     const put = calls.find((c) => c.method === "PUT")!.body as { points: Array<{ point: string; enabled: boolean }> };
-    // 비싼 모델(Opus: L6·L7)이 붙은 지점은 처음 켤 때 꺼진 채로 시작 — 나머지는 켜짐(감사 r7 N17)
-    expect(put.points.filter((p) => !p.enabled).map((p) => p.point)).toEqual(["L6", "L7"]);
+    // 비싼 모델(Opus)이 붙은 지점은 처음 켤 때 꺼진 채로 시작(감사 r7 N17) — 영향 설명 L7 은 변경 영향 묻기의 답이라 켠 채로(2026-12-09)
+    expect(put.points.filter((p) => !p.enabled).map((p) => p.point)).toEqual(["L6"]);
   });
 
-  it("공급자를 처음 켜면 Opus 지점은 꺼지고 안내 한 줄이 나오며, 사용자가 켠 것은 저장되고, 이미 켜진 공급자를 바꿀 때는 스위치를 건드리지 않는다", async () => {
+  it("공급자를 처음 켜면 Opus 지점(영향 설명 L7 빼고)은 꺼지고 안내 한 줄이 나오며, 사용자가 켠 것은 저장되고, 이미 켜진 공급자를 바꿀 때는 스위치를 건드리지 않는다", async () => {
     const state = { settings: llmSettings({ provider: "none" }) };
     const calls = stubApi(routes(state, { "PUT /v1/workspaces/ws1/settings/llm": () => ({ body: state.settings }) }));
     renderApp("/settings/ai");
@@ -296,13 +308,13 @@ describe("settings › AI — 고른 공급자에 맞는 표시(oss-r6 S5·S8)",
     fireEvent.click(within(form).getByLabelText("Claude CLI(개인 구독)"));
     expect(within(form).getByText(/Opus 모델을 쓰는 작업은/)).toBeInTheDocument();
     const opus = within(table).getAllByRole("checkbox").filter((b) => !(b as HTMLInputElement).checked);
-    expect(opus).toHaveLength(2);
+    expect(opus).toHaveLength(1);
     fireEvent.click(opus[0]!);
     fireEvent.click(within(form).getByLabelText("Anthropic API"));
-    expect(within(table).getAllByRole("checkbox").filter((b) => !(b as HTMLInputElement).checked)).toHaveLength(1);
+    expect(within(table).getAllByRole("checkbox").filter((b) => !(b as HTMLInputElement).checked)).toHaveLength(0);
     fireEvent.click(within(form).getByLabelText("끔(보내지 않음)"));
     fireEvent.click(within(form).getByLabelText("Claude CLI(개인 구독)"));
-    expect(within(table).getAllByRole("checkbox").filter((b) => !(b as HTMLInputElement).checked)).toHaveLength(2);
+    expect(within(table).getAllByRole("checkbox").filter((b) => !(b as HTMLInputElement).checked)).toHaveLength(1);
     expect(calls.some((c) => c.method === "PUT")).toBe(false);
   });
 });

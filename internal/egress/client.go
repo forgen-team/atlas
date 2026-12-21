@@ -178,10 +178,10 @@ func fingerprint(cfg llm.Config) string {
 		P, AK, AB, GU, GT, GA, Bin, Tmp string
 		PP, M                           map[llm.Point]string
 		N                               int
-		T, RD                           time.Duration
+		T, RD, RM                       time.Duration
 		Pr                              map[string]llm.Price
 	}{cfg.Provider, cfg.AnthropicAPIKey, cfg.AnthropicBaseURL, cfg.GatewayURL, cfg.GatewayToken, cfg.GatewayApp, cfg.ClaudeBin, cfg.TempBase,
-		cfg.PointProvider, cfg.Models, cfg.CLIConcurrency, cfg.Timeout, cfg.RetryDelay, cfg.Prices})
+		cfg.PointProvider, cfg.Models, cfg.CLIConcurrency, cfg.Timeout, cfg.RetryDelay, cfg.RetryMaxWait, cfg.Prices})
 	if err != nil {
 		b = []byte(fmt.Sprint(time.Now().UnixNano())) // unreachable for these types; never share then
 	}

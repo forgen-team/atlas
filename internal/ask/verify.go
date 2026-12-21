@@ -2,6 +2,7 @@ package ask
 
 import (
 	"context"
+	"encoding/json"
 	"database/sql"
 	"fmt"
 	"strings"
@@ -42,6 +43,14 @@ type Answer struct {
 	Model           string          `json:"model,omitempty"`
 	CallID          string          `json:"callId,omitempty"`
 	Prediction      *PredictionDiff `json:"prediction,omitempty"`
+	// Names label the flow chart's steps in business words, by evidence id.
+	Names map[string]string `json:"names,omitempty"`
+	// Hero is the block that answers the question at a glance (hero.go);
+	// Faces are the other blocks the reader can switch to. Old answers have none.
+	Hero  *Hero  `json:"hero,omitempty"`
+	Faces []Hero `json:"faces,omitempty"`
+	// Conclusion sums up how it works in one sentence (conclusion.go). Old answers have none.
+	Conclusion *Conclusion `json:"conclusion,omitempty"`
 }
 
 // Claim roles (Claim.Role): where the sentence sits in the answer. Answers
@@ -118,15 +127,24 @@ func reasonText(code string) string {
 }
 
 type modelOutput struct {
-	Answer   []sentence     `json:"answer"`
-	Unknowns []modelUnknown `json:"unknowns"`
-	Unseen   []string       `json:"unseen"`
+	Answer []sentence `json:"answer"`
+	// Names are the model's short business names of call-chain steps, by
+	// evidence id ("E3": "order screen"). Labels for the flow chart, not claims.
+	Names    map[string]string `json:"names"`
+	Unknowns []modelUnknown    `json:"unknowns"`
+	Unseen   []string          `json:"unseen"`
+	// Hero and Faces are read leniently (hero.go): a malformed block is dropped, not a failed answer.
+	Hero       json.RawMessage `json:"hero"`
+	Faces      json.RawMessage `json:"faces"`
+	Conclusion json.RawMessage `json:"conclusion"`
 }
 
 // sentence is one model sentence: the shared check's sentence plus its role in the answer.
 type sentence struct {
 	verify.Sentence
 	Role string `json:"role,omitempty"`
+	// N is the sentence's number that hero items cite (any JSON value; hero.go reads it).
+	N any `json:"n,omitempty"`
 }
 
 func (o modelOutput) sentences() []verify.Sentence {
@@ -204,7 +222,7 @@ func Verify(ctx context.Context, db *sql.DB, pack Pack, sent []string, out model
 	if err != nil {
 		return Answer{}, nil, err
 	}
-	res, err := verify.Check(ctx, db, vp, out.sentences(), verify.Options{Allowed: sent})
+	res, err := verify.Check(ctx, db, vp, out.sentences(), verify.Options{Allowed: sent, Names: routeNames(pack)})
 	if err != nil {
 		return Answer{}, nil, err
 	}
@@ -212,7 +230,7 @@ func Verify(ctx context.Context, db *sql.DB, pack Pack, sent []string, out model
 	if err != nil {
 		return Answer{}, nil, err
 	}
-	a := Answer{Mode: ModeLLM, Claims: []Claim{}, Unknowns: []Unknown{}, Unseen: cleanStrings(out.Unseen), Removed: []Removed{}}
+	a := Answer{Mode: ModeLLM, Claims: []Claim{}, Unknowns: []Unknown{}, Unseen: cleanStrings(out.Unseen), Removed: []Removed{}, Names: stepNames(out.Names, pack)}
 	kept := keptIndexes(res.Log)
 	answers := 0
 	for n, k := range res.Kept {
@@ -228,6 +246,13 @@ func Verify(ctx context.Context, db *sql.DB, pack Pack, sent []string, out model
 		}
 		a.Claims = append(a.Claims, c)
 	}
+	quotes, chain := heroQuotes(pack)
+	a.Hero, a.Faces = heroBlocks(out, kept, a.Claims, quotes, chain)
+	listElemFields(a.Hero, pack.Items)
+	for i := range a.Faces {
+		listElemFields(&a.Faces[i], pack.Items)
+	}
+	a.Conclusion = conclusionOf(out, kept, a.Claims)
 	for _, e := range res.Log {
 		a.note(e, out.Answer[e.Index].Sentence, sent)
 	}
@@ -244,6 +269,30 @@ func Verify(ctx context.Context, db *sql.DB, pack Pack, sent []string, out model
 		a.Unknowns = append(a.Unknowns, Unknown{Question: pack.Question, Why: i18n.T("srv.ask.why.no_answer")})
 	}
 	return a, res.Log, nil
+}
+
+// routeNames are the API routes the flow resolved, by the item of their
+// handler: a route's path is joined from its router's prefix, so the
+// handler's code does not hold it ("POST /v2/receipts" for post(”)).
+func routeNames(pack Pack) map[string][]string {
+	if pack.Flow == nil {
+		return nil
+	}
+	out := map[string][]string{}
+	add := func(ref, label string) {
+		if ref != "" && label != "" {
+			out[ref] = append(out[ref], label)
+		}
+	}
+	for _, st := range pack.Flow.Steps {
+		if st.Kind == "route" {
+			add(st.Ref, st.Label)
+		}
+	}
+	for _, sib := range pack.Flow.Siblings {
+		add(sib.Ref, sib.Label)
+	}
+	return out
 }
 
 // keptIndexes: the model sentence index of each kept sentence (Check appends

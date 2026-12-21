@@ -153,6 +153,8 @@ func TestMatchCallServices(t *testing.T) {
 		{"folder names the service", wsCall{source: "I", client: "base:", method: "POST", url: "/messages/send", path: "src/lib/crm/client.ts"}, []int64{3}, false},
 		{"outside API from a back end stays unmatched", wsCall{source: "I", client: "base:SMS_URL", method: "POST", url: "/messages/send", path: "src/lib/message/sms.ts"}, nil, false},
 		{"a back end does not call itself over its env address", wsCall{source: "I", client: "base:INSURANCE_URL", method: "POST", url: "/customers", path: "src/x.ts"}, nil, false},
+		{"an address no name tells reaches the repository's own route", wsCall{source: "I", client: "base:", method: "POST", url: "/customers", path: "src/tracker/index.ts"}, []int64{4}, false},
+		{"an address no name tells, no own route", wsCall{source: "I", client: "base:", method: "GET", url: "/users/:param", path: "src/tracker/index.ts"}, nil, false},
 		{"masked or parameter-only URL matches nothing", wsCall{source: "F", method: "POST", url: ":param«SECRET:x»", path: "src/x.ts"}, nil, false},
 		{"front end through a neutral env name", wsCall{source: "F", client: "base:VITE_API", method: "POST", url: "/customers", path: "src/api/p.ts"}, []int64{4}, false},
 		{"a relative call from a repository with routes stays in it", wsCall{source: "I", method: "GET", url: "/users/:param", path: "src/x.ts"}, nil, false},
@@ -163,5 +165,61 @@ func TestMatchCallServices(t *testing.T) {
 		if !slices.Equal(ids(m), tc.want) || gw != tc.gateway {
 			t.Errorf("%s: %v %v, want %v %v", tc.name, ids(m), gw, tc.want, tc.gateway)
 		}
+	}
+}
+
+const constURLTS = `import { api } from '@/apis'
+const QUOTATIONS = '/dojang/quotations'
+export const list = () => api.get(QUOTATIONS)
+export const create = (body) => api.post(QUOTATIONS, body)
+export const one = (id: string) => api.get(` + "`${QUOTATIONS}/${id}`" + `)
+export const other = (key: string) => api.get(key)
+export const local = () => api.get(` + "`/x/${QUOTATIONS}`" + `)
+export const joined = (id: string) => api.get('/y/' + id)
+`
+
+// TestImportedClientConstURL: a call on an imported client whose URL is a
+// same-file string const, alone or leading a template, is a request like a
+// literal one; a parameter is not a URL, a concatenation that starts with a path is.
+func TestImportedClientConstURL(t *testing.T) {
+	f := analyzeSnippet(t, "src/apis/dojang.ts", constURLTS)
+	got := httpOf(f)
+	want := []string{
+		"GET /dojang/quotations api @list",
+		"POST /dojang/quotations api @create",
+		"GET /dojang/quotations/:param api @one",
+		"GET /x//dojang/quotations api @local", "GET /y/:param api @joined",
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("http\n%q\nwant\n%q", got, want)
+	}
+}
+
+const literalUnionTS = `import { makeRestApiRequest } from '@n8n/rest-api-client'
+type TagsApiEndpoint = '/tags' | '/annotation-tags'
+export function createTagsApi(endpoint: TagsApiEndpoint) {
+	return {
+		getTags: async (context) => await makeRestApiRequest(context, 'GET', endpoint),
+		updateTag: async (context, id: string) => await makeRestApiRequest(context, 'PATCH', ` + "`${endpoint}/${id}`" + `),
+	}
+}
+export function one(path: '/x' | 'y') { return makeRestApiRequest(ctx, 'GET', path) }
+export function other(path: string) { return makeRestApiRequest(ctx, 'GET', path) }
+`
+
+// TestURLParamLiteralUnion: a URL parameter whose type is a union of URL
+// string literals makes a request to each of them; any other parameter
+// type says nothing.
+func TestURLParamLiteralUnion(t *testing.T) {
+	f := analyzeSnippet(t, "src/tags.api.ts", literalUnionTS)
+	got := httpOf(f)
+	want := []string{
+		"GET /tags  @createTagsApi",
+		"GET /annotation-tags  @createTagsApi",
+		"PATCH /tags/:param  @createTagsApi",
+		"PATCH /annotation-tags/:param  @createTagsApi",
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("http\n%q\nwant\n%q", got, want)
 	}
 }

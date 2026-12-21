@@ -29,7 +29,8 @@ var Roles = []string{Code, Test, Generated, Config, Doc}
 
 // testDirs are folders holding tests, mocks, fixtures and stories.
 var testDirs = set("__tests__", "__mocks__", "__fixtures__", "__snapshots__", "test", "tests", "e2e", "fixture", "fixtures",
-	"mock", "mocks", "testdata", "test-data", "storybook", ".storybook", "stories", "cypress", "playwright")
+	"mock", "mocks", "testdata", "test-data", "storybook", ".storybook", "stories", "cypress", "playwright",
+	"test-utils", "test_utils", "testutils", "testutil", "test-helpers", "test_helpers")
 
 // testInfixes mark a test file by name: foo.spec.ts, foo.test.ts, Foo.stories.tsx, foo.mock.ts …
 var testInfixes = []string{".test.", ".spec.", ".stories.", ".story.", ".mock.", ".mocks.", ".fixture.", ".fixtures.", ".e2e.", ".cy."}
@@ -95,6 +96,22 @@ func Of(p string) string {
 	return Code
 }
 
+// dictDirs hold UI text dictionaries (문구 사전): translations, locale files.
+var dictDirs = set("i18n", "l10n", "locale", "locales", "lang", "langs", "translations", "translation", "dict", "dicts", "dictionary", "dictionaries")
+
+// IsDictionary reports whether p is a UI text dictionary (문구 사전) by its
+// folder: one big object of screen strings, code by role but hardly ever what
+// a question about behaviour is about.
+func IsDictionary(p string) bool {
+	parts := strings.Split(strings.Trim(p, "/"), "/")
+	for _, d := range parts[:len(parts)-1] {
+		if dictDirs[strings.ToLower(d)] {
+			return true
+		}
+	}
+	return false
+}
+
 // Noise reports whether a file role is left out of code views by default.
 func Noise(role string) bool { return role == Test || role == Generated }
 
@@ -153,7 +170,7 @@ func isTestName(base string) bool {
 func testSuffixDir(dirs []string) bool {
 	for _, d := range dirs {
 		d = strings.ToLower(d)
-		for _, s := range []string{"-tests", "_tests", "-test", "_test"} {
+		for _, s := range []string{"-tests", "_tests", "-test", "_test", "-test-utils", "_test_utils"} {
 			if strings.HasSuffix(d, s) {
 				return true
 			}

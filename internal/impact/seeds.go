@@ -54,6 +54,9 @@ func (w *walker) seedTarget(t string) (bool, error) {
 	if t == "" {
 		return false, nil
 	}
+	if spec, ok := strings.CutPrefix(t, ColumnPrefix); ok {
+		return w.seedColumn(spec)
+	}
 	source := ""
 	if i := strings.IndexByte(t, ':'); i > 0 && !strings.ContainsAny(t[:i], "/#") {
 		source, t = t[:i], t[i+1:]

@@ -127,16 +127,19 @@ Files in other languages (Go, Python, Java, …) are kept in the snapshot but no
 
 ## Screens
 
-The UI has one tab, **Features**, plus settings. Start at the feature list, open a feature, change something and see what it touches, and ask in plain words from the bar at the top.
+The UI has two tabs, **Features** and **Change impact**, plus settings. Start at the feature list, open a feature, change something and see what it touches, and ask in plain words from the bar at the top. To ask what a change would break — with or without a branch or PR attached — use Change impact.
 
 | Screen | Address | What it does |
 |---|---|---|
 | Features | `/` | the list of features — what a user can do, such as saving an order or signing in — with changes in the last 90 days, who to tell and how many things to watch out for. Find a feature by name, group them by work (optionally with AI), and ask anything from the bar above. On a new install: a first-run guide |
 | Feature page | `/features/<name>` | **How it works** (in business words, and the call flow in code: screen → API → service → database), **If you change it** (the data it writes and reads, the screens and features it affects, people to tell, and *What if I change this?* for an API or a screen), **Rules to watch** (the rules in this feature's code, where each is checked, whether a test covers it) and **Where the code is** (APIs, files, tables) |
 | Answer | `/answers/<id>` | the answer to a question: evidence pack → verified answer, "my guess" first if you want one, save an answer as a card |
+| Change impact | `/impact` | ask in plain words in one box: "What do you change, and how? What do you want to know?". Optionally [Attach a PR] (search the collected PRs) or [Attach a branch] (repository → changed side and base; an empty base means the repository's default branch, origin/HEAD → main → master), and "my prediction" first if you want one. With nothing attached, atlas finds the related features and code from the question. An attached target stays in this tab after you ask and come back, until you detach it. Recent questions below (a branch that changed only docs or settings shows "No code change") |
+| Question thread | `/impact/threads/<id>` | progress (find targets → analyze impact → answer; in a Witems copy an attached branch or PR goes through the Mac: received → analyze → upload), the targets found (feature name first, ✕ on each to leave it out and analyze again), **Features this change touches**, the answer (where it reaches · problem points · tests to check · whom to ask, evidence numbers on every sentence), a link to the full result, and **Ask a follow-up** ("leave out payments") that answers again on the same analysis. A follow-up that says "leave out …" or "only …" drops or keeps those targets and analyzes again (a turn re-analyzed this way or with ✕ is titled "Left out … and analyzed again"). Answers are in the question's language. Without AI: the targets, the impact analysis and its gist (how many places and the top few, untested places, whom to ask, rules involved), plus the actual reason (no provider · off by an environment variable · 'Impact explanation' off · no consent · daily limit) and a link to that setting. A branch that changed only docs or settings ends as "No code change", not a failure |
+| Impact result | `/impact/runs/<id>` | **Features this change touches** (per feature: a link to its page, the places affected, rules to watch → that feature's `#watch`, tests, where the code is → `#code`), then the full result (graph, lists, people to ask, what was not seen). Analyze again · Copy result. Opened from a thread, Back returns to that question |
 | Settings | `/settings` | hub. Collect `/settings/collect` (connections and collection status, delete workspace) · Noise `/settings/noise` · AI and outbound `/settings/ai` (LLM provider, caps, outbound rules and log) |
 
-`⌘K` opens the command palette: features, rules and settings by name. The older addresses (`/ask`, `/map…`, `/knowledge`, `/today`, `/code…`) still work: they redirect to the feature page that holds that code or card, or to `/`.
+`⌘K` opens the command palette: features, change impact, rules and settings by name. The older addresses (`/ask`, `/map…`, `/knowledge`, `/today`, `/code…`) still work: they redirect to the feature page that holds that code or card, or to `/`. The old `/impact?run=<id>` goes to `/impact/runs/<id>`.
 
 ## Where the data lives
 
@@ -144,7 +147,7 @@ The UI has one tab, **Features**, plus settings. Start at the feature list, open
 - `atlas.db` = the workspace list, `workspaces/<id>.db` = one workspace (delete it and that company's material is gone), tokens in the keychain or a sealed file ([SECURITY.md](SECURITY.md)).
 - Environment: `ATLAS_PORT`, `ATLAS_DATA_DIR`, `ATLAS_OPEN_BROWSER`, `ATLAS_MODE`, `ATLAS_LISTEN`.
 - CLI language: `--lang`, then `ATLAS_LANG`, then your locale (`LC_ALL` › `LC_MESSAGES` › `LANG`), then English. A Korean locale prints Korean; `ATLAS_LANG=en` keeps English everywhere (scripts, CI). API error codes: [docs/API-ERRORS.md](docs/API-ERRORS.md).
-- LLM environment: `ATLAS_LLM_PROVIDER` (`claudecli`, `anthropic`, `none`) **takes precedence over the workspace setting**. With `none` nothing is sent from any point whatever the workspace saved (ask, narration, automatic journeys — not even queued —, eval, MCP, the host-app copy); an unknown value counts as `none`. Another provider is used instead of the saved one and still needs its own consent. `ATLAS_LLM_PROVIDER_<point>=none` (e.g. `ATLAS_LLM_PROVIDER_L9=none`) turns one point off. Q&A (`L6`) and impact explanation (`L7`) use the Opus model, which costs the most and runs once a provider is on: with the environment variable they are on unless you turn them off (`ATLAS_LLM_PROVIDER_L6=none`, `ATLAS_LLM_PROVIDER_L7=none`), and the consent preview (`atlas llm consent`, Settings › AI & outbound data) names every Opus task that is on. Choosing a provider in Settings (or over the API without a point list) for the first time starts them off. The saved settings stay and apply again once the variable is gone (the settings screen and `atlas llm status` say it is off by the environment). `ATLAS_LLM_CLAUDE_BIN` and `ANTHROPIC_API_KEY` are machine-level knobs.
+- LLM environment: `ATLAS_LLM_PROVIDER` (`claudecli`, `anthropic`, `none`) **takes precedence over the workspace setting**. With `none` nothing is sent from any point whatever the workspace saved (ask, narration, automatic journeys — not even queued —, eval, MCP, the host-app copy); an unknown value counts as `none`. Another provider is used instead of the saved one and still needs its own consent. `ATLAS_LLM_PROVIDER_<point>=none` (e.g. `ATLAS_LLM_PROVIDER_L9=none`) turns one point off. Q&A (`L6`) and impact explanation (`L7`) use the Opus model, which costs the most and runs once a provider is on: with the environment variable they are on unless you turn them off (`ATLAS_LLM_PROVIDER_L6=none`, `ATLAS_LLM_PROVIDER_L7=none`), and the consent preview (`atlas llm consent`, Settings › AI & outbound data) names every Opus task that is on. Choosing a provider in Settings (or over the API without a point list) for the first time starts Q&A (`L6`) off and keeps impact explanation (`L7`) on, since it answers the questions on the Change impact screen; switches already saved are not changed. The saved settings stay and apply again once the variable is gone (the settings screen and `atlas llm status` say it is off by the environment). `ATLAS_LLM_CLAUDE_BIN` and `ANTHROPIC_API_KEY` are machine-level knobs.
 - AI output language: Settings › AI & outbound data, "AI output language" (`en`, `ko`; workspace setting `output.language`). A new workspace gets the CLI language (English unless `--lang`, `ATLAS_LANG` or the locale says Korean); a workspace made before the setting (no value) stays `ko` as before and keeps its cached narrations. `ATLAS_OUTPUT_LANG` (`en`, `ko`) takes precedence when set (unknown values are ignored). The language is part of the narration and journey cache keys, so changing it re-generates in that language on the next run.
 
 ## LLM and consent
@@ -153,9 +156,18 @@ The UI has one tab, **Features**, plus settings. Start at the feature list, open
 - When you turn one on (personal Claude CLI subscription `claudecli` or Anthropic API) you see a preview of what would be sent and must **consent** before the first call (`atlas llm consent`). Only masked evidence packs are sent, and every call is recorded in `egress_log` (`atlas egress`).
 - Model answers show only sentences whose citations pass the local check; grades are computed from the evidence, never by the model.
 
-## Use from Claude Code (MCP)
+## Use from Claude Code
 
-`atlas mcp` is a local MCP server (stdio, read-only) over this Mac's atlas data, so Claude Code can ask atlas about the scope and impact of a change before making it.
+**The plugin** reviews a change where you write it: which line breaks, what behaved how before and after, what to do — also in repositories you do not have open.
+
+```sh
+claude plugin marketplace add forgen-team/atlas
+claude plugin install atlas@atlas
+```
+
+Then in a repository atlas has indexed: `/atlas:change-impact` (the uncommitted change), `/atlas:change-impact main` (the branch) or `/atlas:change-impact 123` (a pull request). `atlas` has to be on your PATH. The code of other repositories comes from the commit atlas indexed, so sync now and then.
+
+**The MCP server alone**: `atlas mcp` is a local MCP server (stdio, read-only) over this Mac's atlas data, so Claude Code can ask atlas about the scope and impact of a change before making it.
 
 ```sh
 claude mcp add atlas -- atlas mcp                                   # one workspace
@@ -164,7 +176,7 @@ claude mcp add atlas -- atlas --data-dir /path/to/data mcp          # non-defaul
 claude mcp add --scope project atlas -- atlas mcp                   # into the repository's .mcp.json, shared with the team
 ```
 
-- Tools: `find_code`, `impact` (a file list or a "what I want to do" sentence), `business_rules` (policy cards and evidence grades), `ask` (answers citing evidence), `journeys` (user journeys). Inputs and outputs: [docs/MCP.md](docs/MCP.md).
+- Tools: `find_code`, `impact` (a file list or a "what I want to do" sentence), `other_repos` (code of other repositories tied to changed lines), `search_code` and `read_code` (the code of every indexed repository), `business_rules` (policy cards and evidence grades), `ask` (answers citing evidence), `journeys` (user journeys). Inputs and outputs: [docs/MCP.md](docs/MCP.md).
 - Each answer is one summary line + JSON; long lists keep the top N and the total (default 10, at most 50, 24 KB cap).
 - It only reads: workspace databases are opened query_only, without migrations or the job queue, so it can run next to the atlas app. A database older than the binary is refused with a hint to start the app once.
 - `ask` uses AI only as the workspace's LLM settings and egress consent allow; otherwise it returns the evidence pack. AI calls are recorded in `egress_log` like the app's (the only write the server makes). Threads are not saved.
@@ -183,7 +195,7 @@ atlas review-pr acme --pr 1501 --format json --lang en                          
 - The missing-test count in the headline is the number of files the section lists (name rule; the static graph only adds its basis).
 - The comment language follows the CLI language (`--lang`, then `ATLAS_LANG`, then the locale, then English).
 - Only `--summary` calls the workspace's AI provider for a citation-checked summary (off by default).
-- GitHub Action: copy [`docs/examples/atlas-review.yml`](docs/examples/atlas-review.yml) into `.github/workflows/` and pin the action to a full release tag (the example is pinned to `v0.5.6`; there is no moving tag such as `v0`) or to a commit SHA. At a release tag the runner downloads that release's Linux binary (`atlas-<tag>-linux-<arch>.tar.gz`, checked against `checksums.txt`); at a commit SHA or a branch it builds atlas from source. It then runs `atlas init` → `review-pr` and keeps **one** comment (marked `<!-- atlas-review-pr -->`) up to date on every push. The only write permission is `pull-requests: write` (`contents: read` is for checkout). Fork PRs get a read-only token; the result then stays in the job summary.
+- GitHub Action: copy [`docs/examples/atlas-review.yml`](docs/examples/atlas-review.yml) into `.github/workflows/` and pin the action to a full release tag (the example is pinned to `v0.6.0`; there is no moving tag such as `v0`) or to a commit SHA. At a release tag the runner downloads that release's Linux binary (`atlas-<tag>-linux-<arch>.tar.gz`, checked against `checksums.txt`); at a commit SHA or a branch it builds atlas from source. It then runs `atlas init` → `review-pr` and keeps **one** comment (marked `<!-- atlas-review-pr -->`) up to date on every push. The only write permission is `pull-requests: write` (`contents: read` is for checkout). Fork PRs get a read-only token; the result then stays in the job summary.
 
 ## Evaluation
 

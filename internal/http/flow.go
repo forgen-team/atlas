@@ -23,9 +23,34 @@ import (
 func flowRoutes(r chi.Router, m *workspace.Manager) {
 	journeyRoutes(r, m)
 	featureRoutes(r, m)
+	changeRoutes(r, m)
 	r.Get("/flow/system", withWorkspace(m, func(w http.ResponseWriter, req *http.Request, ws *workspace.Workspace) {
 		v, err := flow.SystemFlow(req.Context(), ws.DB())
 		respond(w, http.StatusOK, v, err)
+	}))
+	// 구조 지도: the system flow with outside services, event/queue lines and user types.
+	r.Get("/flow/structure", withWorkspace(m, func(w http.ResponseWriter, req *http.Request, ws *workspace.Workspace) {
+		v, err := flow.StructureMap(req.Context(), ws.DB())
+		respond(w, http.StatusOK, v, err)
+	}))
+	// PUT {users: [UserEdit]} replaces people's user type edits; answers the new list.
+	r.Put("/flow/structure/users", withWorkspace(m, func(w http.ResponseWriter, req *http.Request, ws *workspace.Workspace) {
+		var body struct {
+			Users []flow.UserEdit `json:"users"`
+		}
+		if !decode(w, req, &body) {
+			return
+		}
+		if err := flow.SaveUserEdits(req.Context(), ws.DB(), body.Users); err != nil {
+			if errors.Is(err, flow.ErrBadUsers) {
+				writeError(w, http.StatusBadRequest, err)
+				return
+			}
+			respond(w, 0, nil, err)
+			return
+		}
+		v, err := flow.StructureMap(req.Context(), ws.DB())
+		respond(w, http.StatusOK, map[string]any{"users": v.Users}, err)
 	}))
 	r.Get("/flow/areas/{id}", withWorkspace(m, func(w http.ResponseWriter, req *http.Request, ws *workspace.Workspace) {
 		v, err := flow.Area(req.Context(), ws.DB(), chi.URLParam(req, "id"))

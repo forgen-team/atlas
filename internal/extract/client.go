@@ -33,6 +33,12 @@ func (a *analyzer) noteClientImport(spec string, b binding) {
 			return
 		}
 	}
+	for _, m := range a.rules.TestClientModules {
+		if m.Module == spec && slices.Contains(m.Imports, b.imported) {
+			a.testClientNames[b.local] = true
+			return
+		}
+	}
 	for _, prefix := range a.rules.TableModulePrefixes {
 		if strings.HasPrefix(spec, prefix) {
 			if ta, ok := a.rules.TableFunctions[b.imported]; ok {
@@ -196,6 +202,132 @@ func (a *analyzer) httpCall(i, fn int) {
 	a.finishHTTP(i, h, urlArg, cfg)
 }
 
+// httpVerbs are the methods a verbPathCall argument names.
+var httpVerbs = map[string]bool{"GET": true, "POST": true, "PUT": true, "PATCH": true, "DELETE": true}
+
+// verbPathCall records a call handing an HTTP verb and a path as its
+// arguments — makeRestApiRequest(ctx, 'GET', '/tags'), api.call('/x',
+// 'POST') — as a request through the project's own request function,
+// whatever its name or however it builds the request inside (in another
+// file, through config objects). A call handing a function too registers a
+// handler (a server route), not a request.
+func (a *analyzer) verbPathCall(i int) {
+	method, urlArg := "", -1
+	for _, x := range a.args(i) {
+		switch a.kind(x) {
+		case "arrow_function", "function_expression", "function":
+			return
+		case "string":
+			if s, ok := a.stringValue(x); ok && httpVerbs[strings.ToUpper(s)] {
+				if method != "" {
+					return
+				}
+				method = strings.ToUpper(s)
+				continue
+			}
+		}
+		if urlArg < 0 && a.looksLikeURL(x) {
+			urlArg = x
+		}
+	}
+	if method == "" || urlArg < 0 {
+		return
+	}
+	n := len(a.f.http)
+	a.finishHTTP(i, httpFact{line: a.line(i), sym: a.owner[i], method: method}, urlArg, -1)
+	if len(a.f.http) > n {
+		if a.verbCalls == nil {
+			a.verbCalls = map[int]bool{}
+		}
+		for k := n; k < len(a.f.http); k++ {
+			a.verbCalls[k] = true
+		}
+	}
+}
+
+// dropWrappedVerbCalls drops a verbPathCall fact when the same call was read
+// through a wrapper of this file too (send('POST', '/x') where send is a local
+// wrapper): the wrapper's fact, which knows the client and its base, stays.
+func (a *analyzer) dropWrappedVerbCalls() {
+	if len(a.verbCalls) == 0 {
+		return
+	}
+	drop := map[int]bool{}
+	for j, h := range a.f.http {
+		if a.verbCalls[j] && a.readElsewhere(j, h) {
+			drop[j] = true
+		}
+	}
+	kept := a.f.http[:0]
+	for j, h := range a.f.http {
+		if !drop[j] {
+			kept = append(kept, h)
+		}
+	}
+	a.f.http = kept
+	a.verbCalls = nil
+}
+
+func (a *analyzer) readElsewhere(j int, h httpFact) bool {
+	for k, o := range a.f.http {
+		if k != j && !a.verbCalls[k] && o.line == h.line && o.sym == h.sym && o.method == h.method {
+			return true
+		}
+	}
+	return false
+}
+
+// testHTTPCall records, in a test a runner runs, a request the test sends
+// to the app it tests (testClients rules) as a test HTTP call:
+// app.inject({ method, url }) and app.inject('/x') (a testClients method),
+// app.inject().post('/x') (a verb on that method called with no argument),
+// request(app).post('/x') (a verb on a call of a testClients module binding).
+// The verbs and the method / url keys are those of httpClients. A method call
+// whose argument is neither a URL nor a config with the url key
+// (TestBed.inject(Service)) is not a request.
+func (a *analyzer) testHTTPCall(i, fn int) {
+	if a.kind(fn) != "member_expression" {
+		return
+	}
+	o, prop, ok := a.memberParts(fn)
+	as := a.args(i)
+	if !ok || len(as) == 0 {
+		return
+	}
+	h := httpFact{line: a.line(i), sym: a.owner[i], test: true}
+	if a.rules.TestClientMethods[prop] {
+		switch {
+		case a.kind(as[0]) == "object":
+			if _, ok := a.objectProps(as[0])[a.rules.URLKey]; !ok {
+				return
+			}
+		case !a.looksLikeURL(as[0]):
+			return
+		}
+		h.method = "GET"
+		a.finishHTTP(i, h, as[0], -1)
+		return
+	}
+	m, ok := a.rules.Verbs[prop]
+	if !ok || a.kind(o) != "call_expression" {
+		return
+	}
+	switch inner := a.callee(o); a.kind(inner) {
+	case "member_expression": // app.inject().post('/x')
+		if _, ip, ok := a.memberParts(inner); !ok || !a.rules.TestClientMethods[ip] || len(a.args(o)) > 0 {
+			return
+		}
+	case "identifier": // request(app).post('/x')
+		if !a.testClientNames[a.text(inner)] {
+			return
+		}
+	default:
+		return
+	}
+	h.method = m
+	a.finishHTTP(i, h, as[0], -1)
+}
+
 // declaredWrapperCall reads a call of a declared wrapper (httpWrappers):
 // the URL at urlArg (or a config object there), the method from methodArg,
 // the config object or the declared method.
@@ -239,10 +371,26 @@ func (a *analyzer) finishHTTP(i int, h httpFact, urlArg, cfg int) {
 		return
 	}
 	parts := a.urlParts(urlArg, 0)
-	if a.noteWrapper(h, parts, methodNode) {
+	if lits := a.urlLiterals(firstPart(parts)); len(lits) > 0 {
+		// a URL parameter typed '/tags' | '/annotation-tags': a request to each
+		for _, l := range lits {
+			a.addHTTP(h, urlArg, append([]urlPart{{text: l}}, parts[1:]...))
+		}
 		return
 	}
+	if a.noteWrapper(i, h, parts, methodNode) {
+		return
+	}
+	a.addHTTP(h, urlArg, parts)
+}
+
+// addHTTP records the request of URL parts, or the URL as unseen when it is
+// built at run time.
+func (a *analyzer) addHTTP(h httpFact, urlArg int, parts []urlPart) {
 	u, ok := joinURLParts(parts)
+	if !ok && h.test {
+		return // a test's request built at run time: nothing the app depends on goes unseen
+	}
 	if !ok {
 		a.f.unseen = append(a.f.unseen, unseenFact{line: h.line, kind: UnseenHTTPDynamic, note: clip(a.text(urlArg), 80)})
 		return
@@ -263,17 +411,119 @@ func withPrefix(prefix, u string) string {
 	return strings.TrimSuffix(prefix, "/") + u
 }
 
-// looksLikeURL: a literal/template argument starting with "/" or http(s)://.
+// looksLikeURL: an argument whose value starts with "/" or http(s)://: a
+// literal or template, or a same-file string const alone or leading a
+// template (QUOTATIONS, `${QUOTATIONS}/${id}` with const
+// QUOTATIONS = '/dojang/quotations') — urlParts resolves the
+// consts — or a concatenation that starts with such a literal ('/x/' + id).
 func (a *analyzer) looksLikeURL(i int) bool {
 	if i < 0 {
 		return false
 	}
 	switch a.kind(i) {
-	case "string", "template_string":
-		s := strings.Trim(a.text(i), "'\"`")
-		return strings.HasPrefix(s, "/") || strings.HasPrefix(s, "http://") || strings.HasPrefix(s, "https://")
+	case "string", "template_string", "identifier", "binary_expression":
+		parts := a.urlParts(i, 0)
+		if len(parts) == 0 {
+			return false
+		}
+		if parts[0].dynamic {
+			return len(a.urlLiterals(parts[0])) > 0
+		}
+		return urlLike(parts[0].text)
 	}
 	return false
+}
+
+func firstPart(parts []urlPart) urlPart {
+	if len(parts) == 0 {
+		return urlPart{}
+	}
+	return parts[0]
+}
+
+func urlLike(s string) bool {
+	return strings.HasPrefix(s, "/") || strings.HasPrefix(s, "http://") || strings.HasPrefix(s, "https://")
+}
+
+// urlLiterals are the URLs a dynamic leading URL part can be when it is a
+// function parameter whose declared type is a union of string literals that
+// look like URLs (endpoint: '/tags' | '/annotation-tags', or a same-file
+// type alias of it); nil otherwise.
+func (a *analyzer) urlLiterals(p urlPart) []string {
+	if !p.dynamic || p.node <= 0 || a.kind(p.node) != "identifier" {
+		return nil
+	}
+	lits := a.paramLiterals(p.node)
+	for _, l := range lits {
+		if !urlLike(l) {
+			return nil
+		}
+	}
+	return lits
+}
+
+// paramLiterals: the string literals the declared type of the parameter an
+// identifier names allows, from the innermost function declaring it.
+func (a *analyzer) paramLiterals(id int) []string {
+	name := a.text(id)
+	for n := a.parent(id); n > 0; n = a.parent(n) {
+		ps := a.field(n, "parameters")
+		if ps < 0 {
+			continue
+		}
+		for _, c := range a.named(ps) {
+			if k := a.kind(c); k != "required_parameter" && k != "optional_parameter" {
+				continue
+			}
+			if pat := a.field(c, "pattern"); pat < 0 || a.text(pat) != name {
+				continue
+			}
+			if ty := a.field(c, "type"); ty >= 0 {
+				return a.typeLiterals(ty, 0)
+			}
+			return nil
+		}
+	}
+	return nil
+}
+
+// typeLiterals: the strings a type allows when it is a string literal or a
+// union of them, through same-file type aliases; nil for any other type.
+func (a *analyzer) typeLiterals(t, depth int) []string {
+	if depth > 3 {
+		return nil
+	}
+	switch a.kind(t) {
+	case "type_annotation", "parenthesized_type", "literal_type":
+		if c := a.named(t); len(c) == 1 {
+			if s, ok := a.stringValue(c[0]); ok {
+				return []string{s}
+			}
+			return a.typeLiterals(c[0], depth)
+		}
+	case "union_type":
+		var out []string
+		for _, c := range a.named(t) {
+			ls := a.typeLiterals(c, depth)
+			if ls == nil {
+				return nil
+			}
+			out = append(out, ls...)
+		}
+		return out
+	case "type_identifier":
+		for i := range a.t.Nodes {
+			if a.kind(i) != "type_alias_declaration" {
+				continue
+			}
+			if nm := a.field(i, "name"); nm >= 0 && a.text(nm) == a.text(t) {
+				if v := a.field(i, "value"); v >= 0 {
+					return a.typeLiterals(v, depth+1)
+				}
+			}
+		}
+	}
+	return nil
 }
 
 // urlValue turns a URL expression into a pattern: literals kept, ${…} and
@@ -350,11 +600,39 @@ func (a *analyzer) urlParts(i, depth int) []urlPart {
 		if c := a.named(i); len(c) > 0 {
 			return a.urlParts(c[0], depth)
 		}
+	case "call_expression":
+		if ps := a.builtURL(i, depth); len(ps) > 0 {
+			return ps
+		}
 	}
 	return []urlPart{{dynamic: true, node: i}}
 }
 
-// substitution: ${CONST} resolves to its value, anything else is dynamic.
+// builtURL: a call of a path builder of the file — a const arrow function
+// whose body is the path (`const logPath = (id) => "/logs/" + id`) — is
+// the path its body builds, its parameters dynamic. Nil for anything else.
+func (a *analyzer) builtURL(call, depth int) []urlPart {
+	fn := a.callee(call)
+	if fn < 0 || a.kind(fn) != "identifier" || depth >= 3 {
+		return nil
+	}
+	v, ok := a.local(fn, a.text(fn))
+	if !ok || a.kind(v) != "arrow_function" {
+		return nil
+	}
+	body := a.field(v, "body")
+	if body < 0 || a.kind(body) == "statement_block" {
+		return nil
+	}
+	ps := a.urlParts(body, depth+1)
+	if len(ps) == 0 || len(ps) == 1 && ps[0].dynamic {
+		return nil
+	}
+	return ps
+}
+
+// substitution: ${CONST} resolves to its value, ${pathOf(x)} to the path a
+// path builder of the file makes (builtURL), anything else is dynamic.
 func (a *analyzer) substitution(c, depth int) []urlPart {
 	inner := a.named(c)
 	if len(inner) == 1 && a.kind(inner[0]) == "identifier" {
@@ -363,6 +641,11 @@ func (a *analyzer) substitution(c, depth int) []urlPart {
 			if len(ps) > 0 && !(len(ps) == 1 && ps[0].dynamic) {
 				return ps
 			}
+		}
+	}
+	if len(inner) == 1 && a.kind(inner[0]) == "call_expression" {
+		if ps := a.builtURL(inner[0], depth); len(ps) > 0 {
+			return ps
 		}
 	}
 	if len(inner) == 1 {

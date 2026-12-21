@@ -21,6 +21,9 @@ type submodule struct {
 	Path           string `json:"path"`
 	Commit         string `json:"commit"`
 	LinkedSourceID string `json:"linkedSourceId,omitempty"`
+	// Embedded: its files are in this snapshot under Path (snapshot embeds a
+	// submodule no source holds), so imports resolve here like any folder.
+	Embedded bool `json:"embedded,omitempty"`
 }
 
 // fileRef is one files row.
@@ -124,6 +127,9 @@ func (fs *fileSet) loadConfigs(ctx context.Context, db *sql.DB, configs []fileRe
 // source, and its root package.json name as a package mounted at the submodule path.
 func (fs *fileSet) linkSubmodules(ctx context.Context, db *sql.DB, subs []submodule) error {
 	for _, s := range subs {
+		if s.Embedded && s.LinkedSourceID == "" {
+			continue // its files are ours: locate finds them without crossing
+		}
 		sl := subLink{path: s.Path, commit: s.Commit}
 		if s.LinkedSourceID != "" {
 			linked, commit, err := latestFileSet(ctx, db, s.LinkedSourceID)

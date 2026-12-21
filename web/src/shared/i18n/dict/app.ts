@@ -5,6 +5,9 @@ export const app = defineDict({
   en: {
     "app.section.today": "Today",
     "app.section.features": "Features",
+    "app.section.impact": "Change impact",
+    "app.section.changes": "Changes",
+    "app.back.impact_thread": "Question",
     "app.section.map": "Map",
     "app.section.knowledge": "Knowledge",
 
@@ -12,6 +15,7 @@ export const app = defineDict({
     "app.title.map_tour": "First tour",
     "app.title.collect": "Collect",
     "app.title.noise": "Filter noise",
+    "app.title.users": "User types",
     "app.title.ai": "AI · outbound sending",
     "app.title.export": "Send to review",
     "app.title.settings": "atlas settings",
@@ -30,6 +34,9 @@ export const app = defineDict({
   ko: {
     "app.section.today": "오늘",
     "app.section.features": "기능",
+    "app.section.impact": "변경 영향",
+    "app.section.changes": "변경 기록",
+    "app.back.impact_thread": "질문",
     "app.section.map": "지도",
     "app.section.knowledge": "지식",
 
@@ -37,6 +44,7 @@ export const app = defineDict({
     "app.title.map_tour": "처음 둘러보기",
     "app.title.collect": "수집",
     "app.title.noise": "노이즈 빼기",
+    "app.title.users": "사용자 유형",
     "app.title.ai": "AI·외부 전송",
     "app.title.export": "복습으로 보내기",
     "app.title.settings": "atlas 설정",

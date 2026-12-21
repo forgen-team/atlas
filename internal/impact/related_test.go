@@ -92,11 +92,26 @@ func TestTestsStoryDoesNotCover(t *testing.T) {
 		{ID: "bm", Path: "src/mocks/b.ts", Test: true, Via: &Via{From: "b"}},
 		{ID: "bs", Path: "src/b.spec.ts", Test: true, Via: &Via{From: "b"}},
 	}
-	got := tests([]Node{seedA, seedB}, nodes)
+	got := tests([]Node{seedA, seedB}, nodes, nil)
 	if len(got.Files) != 3 {
 		t.Errorf("files = %d, want 3", len(got.Files))
 	}
 	if len(got.Untested) != 1 || got.Untested[0] != "a" {
 		t.Errorf("untested = %v, want [a]", got.Untested)
+	}
+}
+
+// TestTestsDocsAreNotUntested: a changed document or config is not code that
+// wants a test, so it is never listed as untested.
+func TestTestsDocsAreNotUntested(t *testing.T) {
+	seeds := []Node{
+		{ID: "doc", Path: "docs/VISION.md"},
+		{ID: "cfg", Path: "package.json"},
+		{ID: "dict", Path: "web/src/shared/i18n/dict/today.ts"},
+		{ID: "code", Path: "internal/store/seed.go"},
+	}
+	got := tests(seeds, nil, nil)
+	if len(got.Untested) != 1 || got.Untested[0] != "code" {
+		t.Errorf("untested = %v, want [code]", got.Untested)
 	}
 }

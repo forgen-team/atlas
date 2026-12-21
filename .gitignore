@@ -17,3 +17,6 @@ web/node_modules
 
 # output of `go build ./cmd/atlas` (repository root)
 /atlas
+
+# 하네스 작업 기록(화면 감사 사진 등) — 커밋하지 않음
+.harness/

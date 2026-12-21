@@ -18,6 +18,10 @@ type WorkspaceLinks struct {
 	Calls     int `json:"calls"`
 	Matched   int `json:"matched"`
 	Edges     int `json:"edges"`
+	// TestCalls are the tests' requests to the app under test; TestLinks
+	// their route matches (test_http_links, never http edges).
+	TestCalls int `json:"testCalls"`
+	TestLinks int `json:"testLinks"`
 }
 
 // latestExtracted selects the newest done snapshot of each source that has
@@ -37,6 +41,7 @@ type wsRoute struct {
 	method        string
 	path          string
 	segs          []string
+	filePath      string // the file that declares it
 }
 
 type wsCall struct {
@@ -50,6 +55,7 @@ type wsCall struct {
 	source   string // source id of the calling file
 	path     string // calling file
 	symPath  string // calling symbol ("" at file level)
+	test     bool   // a test's request to the app under test (http_calls.test)
 }
 
 // LinkWorkspace rebuilds the workspace-wide links over the latest extracted
@@ -78,17 +84,28 @@ func LinkWorkspace(ctx context.Context, db *sql.DB) (WorkspaceLinks, error) {
 	if err := markUnknownPrefixes(ctx, tx, routes); err != nil {
 		return out, err
 	}
-	calls, err := loadCalls(ctx, tx)
+	all, err := loadCalls(ctx, tx)
 	if err != nil {
 		return out, err
 	}
-	out.Routes, out.Calls = len(routes), len(calls)
-	for _, q := range []string{`DELETE FROM edges WHERE kind = 'http'`, `DELETE FROM unseen WHERE kind = '` + UnseenHTTPUnmatched + `'`} {
+	var calls, testCalls []wsCall
+	for _, c := range all {
+		if c.test {
+			testCalls = append(testCalls, c)
+		} else {
+			calls = append(calls, c)
+		}
+	}
+	out.Routes, out.Calls, out.TestCalls = len(routes), len(calls), len(testCalls)
+	for _, q := range []string{`DELETE FROM edges WHERE kind = 'http'`, `DELETE FROM unseen WHERE kind = '` + UnseenHTTPUnmatched + `'`, `DELETE FROM test_http_links`} {
 		if _, err := tx.ExecContext(ctx, q); err != nil {
 			return out, fmt.Errorf("clear http links: %w", err)
 		}
 	}
 	if err := insertHTTPLinks(ctx, tx, routes, calls, &out); err != nil {
+		return out, err
+	}
+	if err := insertTestLinks(ctx, tx, routes, testCalls, &out); err != nil {
 		return out, err
 	}
 	if err := fixCallTargets(ctx, tx); err != nil {
@@ -98,7 +115,7 @@ func LinkWorkspace(ctx context.Context, db *sql.DB) (WorkspaceLinks, error) {
 }
 
 func loadRoutes(ctx context.Context, tx *sql.Tx) ([]wsRoute, error) {
-	rows, err := tx.QueryContext(ctx, `SELECT r.id, r.file_id, sn.source_id, src.name, r.handler_symbol, COALESCE(r.method,''), r.path_pattern
+	rows, err := tx.QueryContext(ctx, `SELECT r.id, r.file_id, sn.source_id, src.name, r.handler_symbol, COALESCE(r.method,''), r.path_pattern, f.path
 		FROM routes r JOIN files f ON f.id = r.file_id JOIN snapshots sn ON sn.id = f.snapshot_id JOIN sources src ON src.id = sn.source_id
 		WHERE f.snapshot_id IN (`+latestExtracted+`) AND COALESCE(r.framework,'') NOT IN `+rulepack.ScreenFrameworksSQL())
 	if err != nil {
@@ -108,8 +125,11 @@ func loadRoutes(ctx context.Context, tx *sql.Tx) ([]wsRoute, error) {
 	var out []wsRoute
 	for rows.Next() {
 		var r wsRoute
-		if err := rows.Scan(&r.id, &r.file, &r.source, &r.sourceName, &r.handler, &r.method, &r.path); err != nil {
+		if err := rows.Scan(&r.id, &r.file, &r.source, &r.sourceName, &r.handler, &r.method, &r.path, &r.filePath); err != nil {
 			return nil, err
+		}
+		if isDynamicPath(r.path) {
+			continue // its real path is configured at run time
 		}
 		r.segs = urlSegments(r.path)
 		out = append(out, r)
@@ -119,7 +139,7 @@ func loadRoutes(ctx context.Context, tx *sql.Tx) ([]wsRoute, error) {
 
 func loadCalls(ctx context.Context, tx *sql.Tx) ([]wsCall, error) {
 	rows, err := tx.QueryContext(ctx, `SELECT h.id, h.file_id, h.symbol, h.line, f.snapshot_id, COALESCE(h.method,''), h.url_pattern, COALESCE(h.client,''),
-		sn.source_id, f.path, COALESCE(y.symbol_path, '')
+		sn.source_id, f.path, COALESCE(y.symbol_path, ''), h.test
 		FROM http_calls h JOIN files f ON f.id = h.file_id JOIN snapshots sn ON sn.id = f.snapshot_id LEFT JOIN symbols y ON y.id = h.symbol
 		WHERE f.snapshot_id IN (`+latestExtracted+`) ORDER BY h.id`)
 	if err != nil {
@@ -129,7 +149,7 @@ func loadCalls(ctx context.Context, tx *sql.Tx) ([]wsCall, error) {
 	var out []wsCall
 	for rows.Next() {
 		var c wsCall
-		if err := rows.Scan(&c.id, &c.file, &c.sym, &c.line, &c.snapshot, &c.method, &c.url, &c.client, &c.source, &c.path, &c.symPath); err != nil {
+		if err := rows.Scan(&c.id, &c.file, &c.sym, &c.line, &c.snapshot, &c.method, &c.url, &c.client, &c.source, &c.path, &c.symPath, &c.test); err != nil {
 			return nil, err
 		}
 		out = append(out, c)
@@ -187,6 +207,7 @@ func planHTTPLinks(routes []wsRoute, calls []wsCall, names map[string][]string) 
 			gateway[i] = len(matches[i]) > 0
 		}
 	}
+	matchLearnedMounts(calls, routes, bySegs, matches, gateway, names)
 	preferClientSource(calls, routes, matches)
 	kept, emptied := dropMinorTargets(calls, routes, matches, names)
 	for _, i := range emptied {
@@ -196,6 +217,53 @@ func planHTTPLinks(routes []wsRoute, calls []wsCall, names map[string][]string) 
 		matches[i], gateway[i], apiPrefix[i] = m, len(m) > 0, false
 	}
 	return matches, gateway, apiPrefix
+}
+
+// matchLearnedMounts: a router file is mounted once, so its routes share
+// the prefix callers put before them. The prefixes the file's routes were
+// reached behind (a gateway or unknown-prefix match to that file alone) are
+// its mounts; a call still unmatched — typically to an all-parameter route
+// like DELETE /:rid, which shares no literal with /record/:param — is tried
+// behind them against that file's routes only. A call from a repository
+// that serves routes or to an outside host is not tried (see matchCall).
+func matchLearnedMounts(calls []wsCall, routes []wsRoute, bySegs map[int][]int, matches [][]int, gateway []bool, tokens map[string][]string) {
+	files := map[string]map[int64]bool{} // mount → route files mounted there
+	for i, c := range calls {
+		if !gateway[i] || len(matches[i]) != 1 {
+			continue
+		}
+		r := routes[matches[i][0]]
+		segs := urlSegments(c.url)
+		k := len(segs) - len(r.segs)
+		if k < 1 || slices.Contains(segs[:k], ":") {
+			continue
+		}
+		m := strings.Join(segs[:k], "/")
+		if files[m] == nil {
+			files[m] = map[int64]bool{}
+		}
+		files[m][r.file] = true
+	}
+	for i, c := range calls {
+		if _, served := tokens[c.source]; served || len(matches[i]) > 0 || externalHost(c.url) {
+			continue
+		}
+		segs := urlSegments(c.url)
+		for k := 1; k <= 2 && k < len(segs); k++ {
+			if slices.Contains(segs[:k], ":") {
+				break
+			}
+			in := files[strings.Join(segs[:k], "/")]
+			if len(in) == 0 {
+				continue
+			}
+			m := matchRoutes(segs[k:], c.method, routes, bySegs, func(r wsRoute) bool { return in[r.file] && r.source != c.source })
+			if len(m) > 0 {
+				matches[i], gateway[i] = m, true
+				break
+			}
+		}
+	}
 }
 
 // namesService: the call itself points at the service — its env/config

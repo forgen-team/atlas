@@ -6,20 +6,23 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+
+	"github.com/forgen-team/atlas/internal/connector/git"
 )
 
 // Branches lists the local and origin branches of a git source (newest
-// commit first, at most limit) for the branch-compare picker.
-func Branches(ctx context.Context, db *sql.DB, source string, limit int) ([]string, error) {
+// commit first, at most limit) for the branch-compare picker, with the
+// repository's default branch (git.DefaultBranch: the base when none is given).
+func Branches(ctx context.Context, db *sql.DB, source string, limit int) (list []string, def string, err error) {
 	src, err := findSource(ctx, db, source)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	out, err := gitRun(ctx, src.Path, "for-each-ref", "--sort=-committerdate", "--format=%(refname:short)", "refs/heads", "refs/remotes/origin")
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
-	list := []string{}
+	list = []string{}
 	for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
 		if line == "" || line == "origin/HEAD" || line == "origin" {
 			continue
@@ -29,7 +32,7 @@ func Branches(ctx context.Context, db *sql.DB, source string, limit int) ([]stri
 			break
 		}
 	}
-	return list, nil
+	return list, git.DefaultBranch(ctx, src.Path), nil
 }
 
 // PRItem is a collected pull request for the PR picker.

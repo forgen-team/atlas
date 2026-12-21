@@ -15,6 +15,7 @@ import (
 	"fmt"
 	"log"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/forgen-team/atlas/internal/connector/git"
@@ -22,13 +23,15 @@ import (
 	"github.com/forgen-team/atlas/internal/graph/graphjob"
 	"github.com/forgen-team/atlas/internal/history"
 	"github.com/forgen-team/atlas/internal/i18n"
+	"github.com/forgen-team/atlas/internal/id"
 	"github.com/forgen-team/atlas/internal/jobs"
 	"github.com/forgen-team/atlas/internal/redact"
 )
 
 // AnalyzerVersion is stored on each snapshot; changing it (or redact.Version)
-// makes the next sync take new snapshots.
-const AnalyzerVersion = "1.r" + redact.Version
+// makes the next sync take new snapshots. 2: unlinked submodules are
+// embedded (build.go embeddable), so the same commit stores more files.
+const AnalyzerVersion = "2.r" + redact.Version
 
 // JobKind is the jobs.kind of a snapshot job.
 const JobKind = "snapshot"
@@ -66,14 +69,15 @@ type Result struct {
 	DurationMS           int64           `json:"durationMs"`
 }
 
-// Take snapshots the source at HEAD.
+// Take snapshots the source at its tip (git.Tip: HEAD, or origin's commit
+// when the local branch was never pulled past it).
 func Take(ctx context.Context, db *sql.DB, sourceID string) (Result, error) {
 	started := time.Now()
 	src, err := git.Get(ctx, db, sourceID)
 	if err != nil {
 		return Result{}, err
 	}
-	commit, committedAt, err := git.Head(ctx, src.Path)
+	commit, committedAt, err := git.Tip(ctx, src.Path, src.Base)
 	if err != nil {
 		return Result{}, err
 	}
@@ -185,9 +189,9 @@ func (e *SkippedError) Error() string {
 	return i18n.T("srv.snapshot.skipped", strings.Join(e.Sources, ", "))
 }
 
-// Sync queues a snapshot job for each enabled git source. The input hash is
-// (source, HEAD commit, analyzer version), so a repository whose HEAD has
-// not moved reuses its earlier job. When the runner runs history jobs, each
+// Sync fetches origin for each enabled git source, then queues a snapshot
+// job for each. The input hash is (source, tip commit, analyzer version), so
+// a repository whose tip has not moved reuses its earlier job. When the runner runs history jobs, each
 // snapshot job is followed by one (only the snapshot jobs are returned).
 // A source whose HEAD cannot be read is skipped with last_error set and the
 // jobs of the others come back with a *SkippedError.
@@ -198,11 +202,12 @@ func Sync(ctx context.Context, db *sql.DB, runner *jobs.Runner, workspaceID stri
 	}
 	out := []jobs.Job{}
 	var skipped []string
+	fetchAll(ctx, db, sources)
 	for _, s := range sources {
 		if !s.Enabled {
 			continue
 		}
-		commit, _, err := git.Head(ctx, s.Path)
+		commit, _, err := git.Tip(ctx, s.Path, s.Base)
 		if err != nil {
 			log.Printf("sync: skipping source %s (%s): %v", s.Name, s.Path, err)
 			msg := i18n.T("srv.snapshot.not_git")
@@ -215,7 +220,7 @@ func Sync(ctx context.Context, db *sql.DB, runner *jobs.Runner, workspaceID stri
 		if _, err := db.ExecContext(ctx, `UPDATE sources SET last_error = NULL WHERE id = ? AND last_error IS NOT NULL`, s.ID); err != nil {
 			return nil, err
 		}
-		sum := sha256.Sum256([]byte(s.ID + "\x00" + commit + "\x00" + AnalyzerVersion))
+		sum := sha256.Sum256([]byte(syncHashInput(s.ID, commit)))
 		j, _, err := runner.Enqueue(ctx, JobKind, workspaceID, JobInput{SourceID: s.ID}, hex.EncodeToString(sum[:]))
 		if err != nil {
 			return nil, err
@@ -232,6 +237,52 @@ func Sync(ctx context.Context, db *sql.DB, runner *jobs.Runner, workspaceID stri
 		return out, &SkippedError{Sources: skipped}
 	}
 	return out, nil
+}
+
+// syncHashInput is what a snapshot job's input hash covers: the source, its
+// tip, the analyzer version and the extractor version. The extractor version
+// belongs here because the snapshot job is what queues the extraction: when
+// only extract.Version moves, a source whose tip has not moved must still get
+// a new snapshot job (it reuses the snapshot, see Take) so its snapshot is
+// extracted again. Without it the code index of every unchanged source stays
+// at the old version, and the queries reading only current-version indexes
+// (workspace HTTP links, mcp find) leave those sources out.
+func syncHashInput(sourceID, commit string) string {
+	return sourceID + "\x00" + commit + "\x00" + AnalyzerVersion + "\x00x" + extractVersion
+}
+
+// extractVersion is extract.Version (a test sets an older one).
+var extractVersion = extract.Version
+
+// fetchParallel bounds concurrent fetches during Sync.
+const fetchParallel = 4
+
+// fetchAll fetches origin for the enabled sources, a few at a time. A fetch
+// that fails (offline, no access, timeout) is logged and the source is
+// snapshotted from what is already local. A fetch that succeeds sets the
+// source's last_ok_at: its tip was checked against origin then
+// (internal/coverage marks an answer old by it).
+func fetchAll(ctx context.Context, db *sql.DB, sources []git.Source) {
+	sem := make(chan struct{}, fetchParallel)
+	var wg sync.WaitGroup
+	for _, s := range sources {
+		if !s.Enabled {
+			continue
+		}
+		wg.Add(1)
+		sem <- struct{}{}
+		go func(s git.Source) {
+			defer func() { <-sem; wg.Done() }()
+			if err := git.Fetch(ctx, s.Path); err != nil {
+				log.Printf("sync: fetch %s: %v", s.Name, err)
+				return
+			}
+			if _, err := db.ExecContext(ctx, `UPDATE sources SET last_ok_at = ? WHERE id = ?`, id.Now(), s.ID); err != nil {
+				log.Printf("sync: mark %s fetched: %v", s.Name, err)
+			}
+		}(s)
+	}
+	wg.Wait()
 }
 
 // Info is one snapshots row with its file counts.

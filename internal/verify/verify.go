@@ -29,6 +29,15 @@ type Options struct {
 	// Allowed limits which references a sentence may cite (e.g. the items of
 	// one target in a pack shared by several). nil = every item of the pack.
 	Allowed []string
+	// Asked is what the person wrote. A literal of it ("포인트" in "수금에
+	// 포인트가 들어간다면") is theirs, not made up: a sentence naming the
+	// planned value keeps it though no code holds it yet.
+	Asked string
+	// Names are names atlas itself resolved for a reference, beyond its
+	// quote and place: an API route's full path joined from the prefix its
+	// router registers ("POST /v2/receipts" for a handler declared as '').
+	// A literal found in them is found in that evidence.
+	Names map[string][]string
 }
 
 // Removal is one cited reference that was taken off a sentence.
@@ -89,7 +98,7 @@ func Check(ctx context.Context, db evidence.DB, p *Pack, sentences []Sentence, o
 	loc := &locator{db: db, seen: map[string]string{}}
 	allowed := allowSet(opt.Allowed)
 	for i, s := range sentences {
-		e, kept, err := checkOne(ctx, loc, p, allowed, s)
+		e, kept, err := checkOne(ctx, loc, p, allowed, opt, s)
 		if err != nil {
 			return res, err
 		}
@@ -116,7 +125,7 @@ func allowSet(refs []string) map[string]bool {
 	return out
 }
 
-func checkOne(ctx context.Context, loc *locator, p *Pack, allowed map[string]bool, s Sentence) (Entry, Kept, error) {
+func checkOne(ctx context.Context, loc *locator, p *Pack, allowed map[string]bool, opt Options, s Sentence) (Entry, Kept, error) {
 	e := Entry{Text: CleanText(s.Text)}
 	if e.Text == "" {
 		e.Status, e.Reason = StatusDropped, ReasonEmpty
@@ -136,7 +145,12 @@ func checkOne(ctx context.Context, loc *locator, p *Pack, allowed map[string]boo
 	}
 	checks := make([]evidence.Verification, len(items))
 	for i, it := range read {
-		checks[i] = Literals(e.Text, it.Evidence)
+		inside, err := enclosingNames(ctx, loc.db, it.Evidence)
+		if err != nil {
+			return e, Kept{}, err
+		}
+		names := strings.Join(append([]string{inside}, opt.Names[it.Ref]...), "\n")
+		checks[i] = askedLiterals(askedLiterals(Literals(e.Text, it.Evidence), names), opt.Asked)
 	}
 	if missing := missingLiterals(checks); len(missing) > 0 {
 		e.Status, e.Reason, e.Missing = StatusDropped, ReasonLiteralMissing, missing
@@ -184,6 +198,26 @@ func citedItems(ctx context.Context, loc *locator, p *Pack, allowed map[string]b
 
 // missingLiterals: literals of the sentence found in none of the quotes.
 // Every check comes from the same sentence, so literal i is the same in each.
+// askedLiterals counts a literal the person wrote as found.
+func askedLiterals(v evidence.Verification, asked string) evidence.Verification {
+	if asked == "" || v.OK {
+		return v
+	}
+	v.Matched, v.Missing = []string{}, []string{}
+	for i, l := range v.Literals {
+		if !l.Found && foundOne(l.Literal, asked) {
+			v.Literals[i].Found = true
+		}
+		if v.Literals[i].Found {
+			v.Matched = append(v.Matched, l.Text)
+		} else {
+			v.Missing = append(v.Missing, l.Text)
+		}
+	}
+	v.OK = len(v.Missing) == 0
+	return v
+}
+
 func missingLiterals(checks []evidence.Verification) []string {
 	var missing []string
 	for i, l := range checks[0].Literals {

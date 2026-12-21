@@ -98,7 +98,7 @@ func runHistory(ctx context.Context, ws *workspace.Workspace, months int, out io
 		if !s.Enabled {
 			continue
 		}
-		head, _, err := git.Head(ctx, s.Path)
+		head, _, err := git.Tip(ctx, s.Path, s.Base)
 		if err != nil {
 			return fmt.Errorf("%s: %w", s.Name, err)
 		}

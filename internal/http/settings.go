@@ -336,7 +336,13 @@ func testLLM(w http.ResponseWriter, req *http.Request, ws *workspace.Workspace) 
 	c := egress.New(ws.DB(), store)
 	res, err := c.Complete(req.Context(), egress.Request{Request: llm.Request{Point: llm.L8, System: "You are terse.", User: "say ok", Timeout: 120 * time.Second}})
 	if err != nil {
-		writeLLMError(w, req, err)
+		// The connection test is where a person checks the provider: it keeps the raw text.
+		code, status := llmErrorCode(err)
+		msg := err.Error()
+		if code == CodeLLMDisabled {
+			msg = llmErrorMessage(code, err)
+		}
+		writeLLMErrorBody(w, req, code, status, msg)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"text": res.Text, "callId": res.Call.ID, "model": res.Call.Model,
@@ -346,26 +352,44 @@ func testLLM(w http.ResponseWriter, req *http.Request, ws *workspace.Workspace) 
 // writeLLMError maps egress/llm errors onto status codes (DESIGN §9.5).
 func writeLLMError(w http.ResponseWriter, req *http.Request, err error) {
 	code, status := llmErrorCode(err)
+	writeLLMErrorBody(w, req, code, status, llmErrorMessage(code, err))
+}
+
+func writeLLMErrorBody(w http.ResponseWriter, req *http.Request, code string, status int, msg string) {
 	var extra map[string]any
 	if code == "CONSENT_REQUIRED" {
 		extra = map[string]any{"preview": "/v1/workspaces/" + chi.URLParam(req, "ws") + "/egress/preview"}
 	}
-	writeErrorBody(w, status, code, llmErrorMessage(code, err), extra)
+	writeErrorBody(w, status, code, msg, extra)
 }
 
-// llmErrorMessage is the message of an LLM failure: English words for the
-// ones a person meets by pressing an AI button with AI off (the screen words
-// the code); the library's own text ("llm: disabled (provider none)") is not
-// shown as it is.
+// llmErrorMessage is the message of an LLM failure a person meets on a
+// screen: English words for AI off (the screen words the code), and for a
+// failed call (busy, unavailable, budget, any other) a line in the server
+// language — the raw text (provider words, HTTP codes) is only logged
+// (llmErrorCode). The library's own text is not shown as it is.
 func llmErrorMessage(code string, err error) string {
-	if code == CodeLLMDisabled {
+	switch code {
+	case CodeLLMDisabled:
 		return "AI is off: choose a provider in Settings > AI first"
+	case CodeGenBusy, CodeGenLimit, CodeGenUnavailable, CodeGenFailed, CodeBudget:
+		return llm.FailMessage(err)
 	}
 	return err.Error()
 }
 
+// Codes of a failed model call.
+const (
+	CodeGenBusy        = "GEN_BUSY"  // the provider stayed busy (429) after the retries
+	CodeGenLimit       = "GEN_LIMIT" // the provider account hit its usage limit (not retried)
+	CodeGenUnavailable = "GEN_UNAVAILABLE"
+	CodeGenFailed      = "GEN_FAILED"
+	CodeBudget         = "BUDGET_EXCEEDED"
+)
+
 // llmErrorCode names an LLM failure and its status (DESIGN §9.5). Shared by
-// JSON responses (writeLLMError) and the ask stream's error event.
+// JSON responses (writeLLMError) and the ask stream's error event. A failed
+// call is logged here with its raw text.
 func llmErrorCode(err error) (string, int) {
 	switch {
 	case errors.Is(err, egress.ErrConsentRequired):
@@ -373,14 +397,20 @@ func llmErrorCode(err error) (string, int) {
 	case errors.Is(err, llm.ErrDisabled):
 		return CodeLLMDisabled, http.StatusConflict
 	case errors.Is(err, llm.ErrBudget):
-		return "BUDGET_EXCEEDED", http.StatusTooManyRequests
+		return CodeBudget, http.StatusTooManyRequests
 	case errors.Is(err, redact.ErrDenied), errors.Is(err, redact.ErrTooLarge):
 		return "EGRESS_REFUSED", http.StatusUnprocessableEntity
-	case errors.Is(err, llm.ErrUnavailable):
-		return "GEN_UNAVAILABLE", http.StatusServiceUnavailable
 	}
 	log.Printf("api: llm call: %v", err)
-	return "GEN_FAILED", http.StatusBadGateway
+	switch {
+	case errors.Is(err, llm.ErrLimit):
+		return CodeGenLimit, http.StatusServiceUnavailable
+	case errors.Is(err, llm.ErrBusy):
+		return CodeGenBusy, http.StatusServiceUnavailable
+	case errors.Is(err, llm.ErrUnavailable):
+		return CodeGenUnavailable, http.StatusServiceUnavailable
+	}
+	return CodeGenFailed, http.StatusBadGateway
 }
 
 func listEgress(w http.ResponseWriter, req *http.Request, ws *workspace.Workspace) {

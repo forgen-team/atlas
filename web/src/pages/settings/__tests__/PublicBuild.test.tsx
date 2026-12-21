@@ -19,7 +19,7 @@ describe("공개 빌드", () => {
     mockApi({ "GET /v1/mode": { mode: "standalone" }, "GET /v1/workspaces": { workspaces: [] } });
     renderApp("/settings");
     const list = await screen.findByRole("list", { name: "설정 항목" });
-    expect(within(list).getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual(["/settings/collect", "/settings/noise", "/settings/ai"]);
+    expect(within(list).getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual(["/settings/collect", "/settings/noise", "/settings/users", "/settings/ai"]);
     expect(within(list).queryByText(/맥 연결/)).toBeNull();
   });
 

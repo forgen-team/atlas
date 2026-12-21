@@ -29,9 +29,11 @@ type Request struct {
 	RequestedAt string `json:"requestedAt"`
 }
 
-// Requests is GET /v1/collect/requests.
+// Requests is GET /v1/collect/requests. Impact are the 영향 분석 요청
+// (impact.go) — only a Mac that asks with ?impact=1 gets them.
 type Requests struct {
-	Requests []Request `json:"requests"`
+	Requests []Request       `json:"requests"`
+	Impact   []ImpactRequest `json:"impact,omitempty"`
 }
 
 // StageReport is one stage of one request (Report.Stage).
@@ -45,7 +47,7 @@ type StageReport struct {
 // FetchRequests gets the pending requests.
 func (c *Client) FetchRequests(ctx context.Context) (Requests, error) {
 	var r Requests
-	err := c.do(ctx, http.MethodGet, "/v1/collect/requests", nil, &r)
+	err := c.do(ctx, http.MethodGet, "/v1/collect/requests?impact=1", nil, &r)
 	return r, err
 }
 

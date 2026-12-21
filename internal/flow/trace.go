@@ -90,6 +90,13 @@ func TraceFeature(ctx context.Context, db *sql.DB, fileKey, routeKey string, dep
 	if err != nil {
 		return Trace{}, err
 	}
+	return ix.trace(ctx, db, pol, fileKey, routeKey, depth)
+}
+
+// trace is TraceFeature over an index and policies already read (the
+// feature list traces every feature with the same ones).
+func (ix *index) trace(ctx context.Context, db *sql.DB, pol policies, fileKey, routeKey string, depth int) (Trace, error) {
+	var err error
 	t := &tracer{ctx: ctx, db: db, ix: ix, pol: pol, depth: depth, expanded: map[string]bool{}, useful: map[string]bool{}}
 	out := Trace{Depth: depth, Steps: []Step{}, Callers: []Step{}}
 	var root *tnode
@@ -157,14 +164,22 @@ func (ix *index) findRoute(key string) *route {
 	if method == "ANY" {
 		method = ""
 	}
+	// two routes of one label (an internal API and its public twin): the
+	// one the apps call is the feature's; called alike, the shallower file
+	// (a public copy sits in its own deeper folder)
+	var best *route
+	depth := func(r *route) int { return strings.Count(ix.files[r.fileID].path, "/") }
 	for _, rid := range sortedIDs(ix.routes) {
 		r := ix.routes[rid]
 		f := ix.files[r.fileID]
-		if r.method == method && r.path == p && (ix.sourceName(f.sourceID) == src || f.sourceID == src) {
-			return r
+		if r.method != method || r.path != p || (ix.sourceName(f.sourceID) != src && f.sourceID != src) {
+			continue
+		}
+		if best == nil || r.callers > best.callers || r.callers == best.callers && depth(r) < depth(best) {
+			best = r
 		}
 	}
-	return nil
+	return best
 }
 
 func (t *tracer) node(s Step) *tnode {

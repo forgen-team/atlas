@@ -80,6 +80,13 @@ type Fake struct {
 	// Delay holds each response (to exercise pings).
 	Delay time.Duration
 	Reply func(user string) string
+	// Busy answers this many requests with 429 queue_full first (the
+	// gateway's full queue), counting down.
+	Busy atomic.Int32
+	// Limit answers every request with the account's usage cap, "You've hit
+	// your weekly limit · resets 12pm (UTC)": 502 claude_error from the
+	// gateway, 429 rate_limit_error from the Messages API.
+	Limit atomic.Bool
 
 	mu     sync.Mutex
 	system string // the latest request's system prompt
@@ -103,6 +110,22 @@ func NewFake(t testing.TB, reply func(user string) string) *Fake {
 
 func (f *Fake) serve(w http.ResponseWriter, r *http.Request) {
 	f.Hits.Add(1)
+	if f.Limit.Load() {
+		if r.URL.Path == "/v1/complete" {
+			w.WriteHeader(http.StatusBadGateway)
+			_, _ = w.Write([]byte(`{"error":{"code":"claude_error","message":"claude_error: You've hit your weekly limit · resets 12pm (UTC)"}}`))
+			return
+		}
+		w.WriteHeader(http.StatusTooManyRequests)
+		_, _ = w.Write([]byte(`{"type":"error","error":{"type":"rate_limit_error","message":"You've hit your weekly limit · resets 12pm (UTC)"}}`))
+		return
+	}
+	if f.Busy.Add(-1) >= 0 {
+		w.WriteHeader(http.StatusTooManyRequests)
+		_, _ = w.Write([]byte(`{"error":{"code":"queue_full","message":"gateway interactive queue is full"}}`))
+		return
+	}
+	f.Busy.Store(0)
 	var body struct {
 		Prompt   string                     `json:"prompt"`
 		Messages []struct{ Content string } `json:"messages"`
@@ -152,11 +175,12 @@ func systemText(raw json.RawMessage) string {
 }
 
 // Use switches the workspace to the anthropic provider (with consent when
-// consent is true) and returns the base config that reaches the fake.
+// consent is true) and returns the base config that reaches the fake. A
+// busy answer (429) is tried 3 times in all (waits 1 and 2 ms).
 func (f *Fake) Use(t testing.TB, db *sql.DB, consent bool) llm.Config {
 	t.Helper()
 	f.save(t, db, egress.Settings{Provider: llm.ProviderAnthropic}, consent)
-	return llm.Config{AnthropicAPIKey: "sk-test-0000", AnthropicBaseURL: f.Server.URL, RetryDelay: time.Millisecond}
+	return llm.Config{AnthropicAPIKey: "sk-test-0000", AnthropicBaseURL: f.Server.URL, RetryDelay: time.Millisecond, RetryMaxWait: 3 * time.Millisecond}
 }
 
 func (f *Fake) save(t testing.TB, db *sql.DB, with egress.Settings, consent bool) {

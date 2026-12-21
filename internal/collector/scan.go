@@ -24,6 +24,31 @@ type Repo struct {
 	Origin       string `json:"origin,omitempty"`
 	Branch       string `json:"branch,omitempty"`
 	LastCommitAt string `json:"lastCommitAt,omitempty"`
+	// Branches are the newest local and origin branches (at most
+	// InventoryBranches) — the Witems branch picker reads them: the server
+	// copy has no repository to list them from. Only the collector fills them.
+	Branches []string `json:"branches,omitempty"`
+	// DefaultBranch is the folder's default branch (git.DefaultBranch: the
+	// base of a branch comparison when none is given). Collector only, too.
+	DefaultBranch string `json:"defaultBranch,omitempty"`
+}
+
+// InventoryBranches is how many branches of a folder go up with the list.
+const InventoryBranches = 50
+
+// Branches lists the newest local and origin branches of a git folder (names only).
+func Branches(ctx context.Context, path string, limit int) []string {
+	out := []string{}
+	for _, line := range strings.Split(gitOut(ctx, path, "for-each-ref", "--sort=-committerdate", "--format=%(refname:short)", "refs/heads", "refs/remotes/origin"), "\n") {
+		if line == "" || line == "origin/HEAD" || line == "origin" {
+			continue
+		}
+		out = append(out, line)
+		if len(out) >= limit {
+			break
+		}
+	}
+	return out
 }
 
 // ScanDepth is how deep under a root a git folder is looked for

@@ -39,12 +39,13 @@ run `atlas extract <workspace> --force` (packs are not part of the job hash).
 }
 ```
 
-- `schema` — pack format version. This build reads `1`, `2` and `3`; a newer
+- `schema` — pack format version. This build reads `1` to `4`; a newer
   schema is refused with "update atlas". Schema 2 adds `tableRefs` and
   `relationalQueries`; a schema 1 pack is read as before (it cannot hold
   those sections, and one that replaces a built-in pack keeps the built-in
   pack's — drizzle query ops were part of the extractor in schema 1).
-  Schema 3 adds `httpWrappers` and `httpClients.clientHooks`.
+  Schema 3 adds `httpWrappers` and `httpClients.clientHooks`; schema 4
+  adds `testClients`.
 - `name` — lower case letters, digits, `.`, `_`, `-`. Replaces a pack of the
   same name read before.
 - `version` — the pack's own version; recorded on every extract run
@@ -181,6 +182,36 @@ full-stack app's client helper puts `/api` first: the edge has `apiPrefix`),
 and, for a back end whose global prefix is a config value
 (`app.setGlobalPrefix(globalPrefix)`, unseen `route_prefix_unknown`), the
 path without its first one or two segments (the edge has `gatewayPrefix`).
+
+### `testClients` — a server test's requests to its app (schema 4)
+
+```json
+"testClients": {
+  "methods": ["inject"],
+  "modules": [{ "module": "supertest", "imports": ["default"] }]
+}
+```
+
+Read in test files a runner runs only (not mocks, fixtures or stories), and
+stored as test HTTP calls (`http_calls.test = 1`), apart from the app's calls:
+they are never http edges, so the call graph, feature chains and a route's
+caller count do not see them. A `methods` entry takes the URL or a
+`{ method, url }` config (`app.inject({ method: 'POST', url: '/x' })`,
+`app.inject('/x')`), or starts a chain whose `httpClients` verb takes the URL
+(`app.inject().post('/x')`); a call whose argument is neither
+(`TestBed.inject(Service)`) is not a request. A binding imported from a
+`modules` entry, called with the app, starts a chain the same way
+(`request(app).post('/x')`). A test helper in the same file that passes a
+parameter as the URL is followed like a wrapper.
+
+The workspace link matches a test request to the routes of its own
+repository only — exactly, or without one or two leading segments for a
+routes plugin mounted under a prefix the extractor cannot read
+(`register(routes, { prefix })`); of several such routes the ones in a
+directory named like a dropped segment are kept. The matches are stored in
+`test_http_links`; change impact lists a test that calls a route of a
+changed or reached node as reaching it over `http`. Built-in: `test-clients`
+(Fastify / light-my-request `inject`, supertest).
 
 ### `tables` — table definitions
 

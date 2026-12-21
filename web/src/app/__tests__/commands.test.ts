@@ -21,17 +21,19 @@ describe("distinctFeatures (같은 이름 기능)", () => {
   });
 });
 
-describe("buildCommands (결정 17: 기능·묻기 한 화면)", () => {
+describe("buildCommands (결정 17: 기능·묻기 한 화면, 2026-12-09 오너: 변경 영향 섹션 추가)", () => {
   it("공개판(__WITEMS__ 꺼짐) ⌘K 에는 평가(운영 도구)가 없다 — 주소 /ops/eval 은 그대로(oss-r6 N11)", () => {
     vi.stubGlobal("__WITEMS__", false);
     const list = buildCommands(undefined);
-    expect(list.map((c) => c.id)).toEqual(["features", "collect", "settings"]);
+    expect(list.map((c) => c.id)).toEqual(["features", "impact", "changes", "collect", "settings"]);
     expect(list.some((c) => c.href === "/ops/eval")).toBe(false);
   });
 
-  it("기능 목록·수집·설정·평가만 있고 묻기·옛 지도·지식 명령은 없다(묻기는 기능 화면 위 창)", () => {
+  it("기능 목록·변경 영향·변경 기록·수집·설정·평가만 있고 묻기·옛 지도·지식 명령은 없다(묻기는 기능 화면 위 창)", () => {
     const list = buildCommands(undefined);
-    expect(list.map((c) => c.id)).toEqual(["features", "collect", "settings", "eval"]);
+    expect(list.map((c) => c.id)).toEqual(["features", "impact", "changes", "collect", "settings", "eval"]);
+    expect(list.find((c) => c.id === "impact")).toMatchObject({ label: "변경 영향", href: "/impact" });
+    expect(list.find((c) => c.id === "changes")).toMatchObject({ label: "변경 기록", href: "/changes" });
     expect(list.find((c) => c.id === "features")).toMatchObject({ label: "기능 목록", href: "/" });
     expect(list.some((c) => c.href?.startsWith("/ask") || c.href?.startsWith("/answers"))).toBe(false);
     expect(list.find((c) => c.id === "eval")?.href).toBe("/ops/eval");
@@ -39,7 +41,7 @@ describe("buildCommands (결정 17: 기능·묻기 한 화면)", () => {
 
   it("지금 모으기는 쓸 수 있을 때만 들어가고 기능 명령은 그 뒤에 기능 페이지로 붙는다", () => {
     const list = buildCommands(() => undefined, [{ id: "orders", label: "주문", area: "판매", words: ["order"] }]);
-    expect(list.map((c) => c.id)).toEqual(["features", "collect", "settings", "eval", "sync", "feature:orders"]);
+    expect(list.map((c) => c.id)).toEqual(["features", "impact", "changes", "collect", "settings", "eval", "sync", "feature:orders"]);
     const f = list.at(-1);
     expect(f).toMatchObject({ label: "주문", group: "기능", href: "/features/orders" });
     expect(f?.keywords).toEqual(expect.arrayContaining(["판매", "order"]));

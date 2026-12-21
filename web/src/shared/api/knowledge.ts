@@ -29,6 +29,8 @@ export interface Evidence {
   locator: Locator;
   quote: string;
   state: "live" | "moved" | "changed" | "orphaned";
+  /** 어디서 나온 근거인가 — "search" 는 서버가 코드 색인을 검색한 결과 */
+  derivedFrom?: string;
 }
 
 export interface LiteralCheck {

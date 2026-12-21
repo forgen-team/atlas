@@ -157,6 +157,8 @@ function KeyFields({ form, settings, set }: { form: FormState; settings: LlmSett
 }
 
 /** 가장 비싼 모델 계열(Opus)이 붙은 지점 — 묻기·영향 설명. 공급자를 처음 켤 때 꺼 둔 채로 시작한다(감사 r7 N17). */
+const STARTS_ON = new Set(["L7"]);
+
 function isCostly(model: string | undefined): boolean {
   return /opus/i.test(model ?? "");
 }
@@ -167,10 +169,11 @@ function LlmForm({ settings, ws }: { settings: LlmSettings; ws: string }) {
   const save = useSaveLlmSettings(ws);
   const set = (patch: Partial<FormState>) => setForm((f) => ({ ...f, ...patch }));
   // 꺼짐 → 공급자를 고르는 순간: 비용이 낮은 지점만 켜고, 비싼 모델(Opus)이 붙은 지점은 사용자가 직접 켜게 한다.
+  // 단 영향 설명(L7)은 켠 채로 — 변경 영향 화면의 주 입력(자연어 묻기)이 그것으로 답한다(2026-12-09 오너, 서버 egress.StartsOn 과 같다).
   // 저장한 공급자가 이미 켜져 있던 경우(다른 공급자로 바꿈)나 이미 고른 스위치는 건드리지 않는다.
   const pickProvider = (provider: ProviderName) => setForm((f) => {
     if (f.provider !== "none" || provider === "none") { return { ...f, provider }; }
-    const points = f.points.map((r) => (isCostly(r.model || settings.points.find((l) => l.point === r.point)?.defaultModel) ? { ...r, enabled: false } : r));
+    const points = f.points.map((r) => (!STARTS_ON.has(r.point) && isCostly(r.model || settings.points.find((l) => l.point === r.point)?.defaultModel) ? { ...r, enabled: false } : r));
     return { ...f, provider, points };
   });
   const costlyOff = form.provider !== "none" && form.points.some((r) => !r.enabled && isCostly(r.model || settings.points.find((l) => l.point === r.point)?.defaultModel));
@@ -186,9 +189,11 @@ function LlmForm({ settings, ws }: { settings: LlmSettings; ws: string }) {
       <ProviderPicker value={form.provider} onChange={pickProvider} />
       <EnvProviderNote env={settings.envProvider} />
       <KeyFields form={form} settings={settings} set={set} />
-      <PointsTable rows={form.points} labels={settings.points} off={form.provider === "none" || settings.envProvider === "none"} onChange={(points) => set({ points })} />
+      <div id="ai-points" className="scroll-mt-4">
+        <PointsTable rows={form.points} labels={settings.points} off={form.provider === "none" || settings.envProvider === "none"} onChange={(points) => set({ points })} />
+      </div>
       {costlyOff ? <p className="text-xs text-fg-muted">{t("settings.ai.costly_off")}</p> : null}
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div id="ai-limits" className="grid scroll-mt-4 gap-3 sm:grid-cols-2">
         <TextField label={t("settings.ai.max_calls")} value={String(form.maxCallsPerDay)} onValueChange={({ value }) => set({ maxCallsPerDay: Number(value) || 0 })}
           description={t("settings.ai.max_calls_hint", { count: settings.today.calls })} inputProps={{ type: "number", min: 0, inputMode: "numeric" }} />
         <TextField label={t("settings.ai.max_usd")} value={String(form.maxUsdPerDay)} onValueChange={({ value }) => set({ maxUsdPerDay: Number(value) || 0 })}

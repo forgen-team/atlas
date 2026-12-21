@@ -304,10 +304,16 @@ var cliAuthMarkers = []string{"not logged in", "please run /login", "/login", "i
 	"authentication_error", "authentication failed", "authentication required", "unauthorized", "credentials",
 	"token has expired", "token expired", "invalid bearer"}
 
-// classifyCLI: login problems are ErrUnavailable, everything else a plain error.
+// classifyCLI: a usage limit is a LimitError, login problems are
+// ErrUnavailable, everything else a plain error.
 func classifyCLI(text string) error {
-	text = truncateRunes(text, 300)
+	// classify on the whole text (a limit line may come after a long preamble),
+	// cut only what goes into the error
+	if le := limitError(text, time.Now()); le != nil {
+		return fmt.Errorf("%w (claudecli)", le)
+	}
 	lower := strings.ToLower(text)
+	text = truncateRunes(text, 300)
 	for _, m := range cliAuthMarkers {
 		if strings.Contains(lower, m) {
 			return fmt.Errorf("%w: claudecli: not logged in or credentials expired (run `claude` once to log in): %s", ErrUnavailable, text)

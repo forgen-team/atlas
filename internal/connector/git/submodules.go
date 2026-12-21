@@ -3,7 +3,9 @@ package git
 import (
 	"bytes"
 	"context"
+	"os"
 	"path"
+	"path/filepath"
 	"strings"
 )
 
@@ -14,6 +16,10 @@ type Submodule struct {
 	URL    string `json:"url,omitempty"`
 	// LinkedSourceID is the registered git source holding the submodule's repository, if any.
 	LinkedSourceID string `json:"linkedSourceId,omitempty"`
+	// Embedded: no source holds it, so its files at Commit were read from the
+	// parent clone's own copy of the submodule and stored in the parent's
+	// snapshot under Path (the code the parent builds with).
+	Embedded bool `json:"embedded,omitempty"`
 }
 
 // Submodules returns the gitlink entries of a tree with their URL from the
@@ -125,4 +131,94 @@ func NormalizeURL(u string) string {
 	}
 	u = strings.TrimSuffix(strings.TrimSuffix(u, "/"), ".git")
 	return u
+}
+
+// LocalDir returns a directory git can read the submodule's objects from
+// inside the parent clone: the checked-out submodule folder, else the
+// parent's .git/modules/<path>; "" when the submodule was never cloned.
+// An empty, uninitialised submodule folder resolves to the parent
+// repository, so the folder only counts when it is its own top level.
+func LocalDir(ctx context.Context, parent string, sub Submodule) string {
+	work := filepath.Join(parent, filepath.FromSlash(sub.Path))
+	if out, err := run(ctx, work, "rev-parse", "--show-toplevel"); err == nil && samePath(strings.TrimSpace(string(out)), work) {
+		return work
+	}
+	out, err := run(ctx, parent, "rev-parse", "--path-format=absolute", "--git-common-dir")
+	if err != nil {
+		return ""
+	}
+	modules := filepath.Join(strings.TrimSpace(string(out)), "modules")
+	mod := filepath.Join(modules, filepath.FromSlash(sub.Path))
+	if st, err := os.Stat(mod); err == nil && st.IsDir() {
+		if _, err := run(ctx, mod, "rev-parse", "--git-dir"); err == nil {
+			return mod
+		}
+	}
+	// The snapshot's commit may keep the submodule at another path than the
+	// local checkout did (2026-12-10: origin moved src/submodules/x to
+	// apps/erp/src/submodules/x; .git/modules still had the old path).
+	// Find it by its remote instead.
+	return moduleByURL(ctx, modules, sub.URL)
+}
+
+// moduleByURL finds the submodule git dir under modules whose origin is
+// url (compared by repoKey); "" when none or url is empty.
+func moduleByURL(ctx context.Context, modules, url string) string {
+	want := repoKey(url)
+	if want == "" {
+		return ""
+	}
+	found := ""
+	_ = filepath.WalkDir(modules, func(p string, d os.DirEntry, err error) error {
+		if err != nil || found != "" {
+			return filepath.SkipDir
+		}
+		if !d.IsDir() {
+			return nil
+		}
+		if _, err := os.Stat(filepath.Join(p, "HEAD")); err != nil {
+			return nil
+		}
+		if o, err := run(ctx, p, "config", "--get", "remote.origin.url"); err == nil && repoKey(strings.TrimSpace(string(o))) == want {
+			found = p
+			return filepath.SkipAll
+		}
+		// A git dir: its own modules/ may hold nested submodules.
+		if st, err := os.Stat(filepath.Join(p, "modules")); err == nil && st.IsDir() && p != modules {
+			return nil
+		}
+		return filepath.SkipDir
+	})
+	return found
+}
+
+// repoKey is "<owner>/<name>" of a git remote, lower case, without
+// scheme, host or .git: ssh, scp-like and https remotes of one repository
+// compare equal.
+func repoKey(url string) string {
+	u := strings.ToLower(strings.TrimSuffix(strings.TrimRight(strings.TrimSpace(url), "/"), ".git"))
+	if u == "" {
+		return ""
+	}
+	u = strings.ReplaceAll(u, ":", "/")
+	parts := strings.Split(u, "/")
+	var keep []string
+	for _, p := range parts {
+		if p != "" {
+			keep = append(keep, p)
+		}
+	}
+	if len(keep) < 2 {
+		return ""
+	}
+	return keep[len(keep)-2] + "/" + keep[len(keep)-1]
+}
+
+func samePath(a, b string) bool {
+	ra, err1 := filepath.EvalSymlinks(a)
+	rb, err2 := filepath.EvalSymlinks(b)
+	if err1 != nil || err2 != nil {
+		return filepath.Clean(a) == filepath.Clean(b)
+	}
+	return ra == rb
 }

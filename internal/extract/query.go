@@ -183,13 +183,14 @@ type HTTPCallInfo struct {
 	Routes []int64 `json:"routes"`
 }
 
-// HTTPCalls lists HTTP calls; unmatched limits it to calls no route matched.
+// HTTPCalls lists the app's HTTP calls (not the tests' requests to the app
+// under test); unmatched limits it to calls no route matched.
 func HTTPCalls(ctx context.Context, db *sql.DB, unmatched bool) ([]HTTPCallInfo, error) {
 	rows, err := db.QueryContext(ctx, `SELECT h.id, COALESCE(h.method,''), h.url_pattern, COALESCE(h.line,0), COALESCE(s.symbol_path,''),
 		f.id, f.path, src.name, COALESCE((SELECT json_group_array(json_extract(e.detail_json, '$.route')) FROM edges e
 			WHERE e.kind = 'http' AND e.from_file = h.file_id AND json_extract(e.detail_json, '$.httpCall') = h.id), '[]')
 		FROM http_calls h`+fmt.Sprintf(fileJoin, "h.file_id")+` LEFT JOIN symbols s ON s.id = h.symbol
-		WHERE f.snapshot_id IN (`+latestExtracted+`) ORDER BY src.name, f.path, h.line`)
+		WHERE f.snapshot_id IN (`+latestExtracted+`) AND h.test = 0 ORDER BY src.name, f.path, h.line`)
 	if err != nil {
 		return nil, fmt.Errorf("list http calls: %w", err)
 	}

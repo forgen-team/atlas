@@ -90,27 +90,35 @@ type analyzer struct {
 	src     string // whole file, for evidence.SpanHash
 	deps    deps
 	rules   *rulepack.Set
-	test    bool    // filerole.IsTest: no routes / HTTP calls
-	owner   []int32 // innermost symbol of each node
-	symNode []int32 // symbol starting at node, else -1
+	test    bool // filerole.IsTest: no routes / HTTP calls
+	// testCode: filerole.IsTestCode — a test a runner runs, whose requests
+	// to the app under test (testClients) are kept as test HTTP calls
+	testCode bool
+	owner    []int32 // innermost symbol of each node
+	symNode  []int32 // symbol starting at node, else -1
 	// names bound at the top level: imports and declarations.
 	imported map[string]bool
 	topLevel map[string]bool
 	// HTTP clients and drizzle schema objects seen so far (by local name).
 	axiosNames, kyNames, fetchNames map[string]bool
 	clientNames, schemaNames        map[string]bool
+	testClientNames                 map[string]bool // testClients.modules bindings (supertest request)
 	// declared HTTP wrappers (httpWrappers) and verbs taken from a client
 	// hook (const { get } = useApi()), by local name
 	wrapperFns map[string]rulepack.HTTPWrapper
+	verbCalls  map[int]bool // a.f.http indices verbPathCall made
 	hookVerbs  map[string]hookVerb
 	tableFns   map[string]rulepack.TableArgs // table function bindings
 	consts     map[string]int                // top-level const name → value node
 	// read by collectBindings before the main walk
 	locals     map[ownedName]int    // const/let value nodes per declaring symbol
 	varTypes   map[ownedName]string // declared / constructed type of locals and parameters
+	hookVars   map[ownedName]string // locals holding what a hook call handed back → the hook's name
 	fieldTypes map[string]string    // "Class.field" → type
 	symDecl    map[int32]int        // symbol → its declaration node
 	wrappers   []wrapperDef         // functions that pass a parameter as the URL of an HTTP call
+	// functions that pass a parameter as the outside target of a transport
+	targetWrappers []targetWrapper
 	// repositories (repositories rules): local / "Class.field" → entity
 	repoLocals map[ownedName]string
 	repoFields map[string]string
@@ -120,10 +128,11 @@ func newAnalyzer(rs *rulepack.Set, f *facts, t *parse.Tree, lineOff int, src str
 	a := &analyzer{f: f, t: t, lineOff: lineOff, src: src, deps: d, rules: rs,
 		imported: map[string]bool{}, topLevel: map[string]bool{},
 		axiosNames: map[string]bool{}, kyNames: map[string]bool{}, fetchNames: map[string]bool{},
-		clientNames: map[string]bool{}, schemaNames: map[string]bool{},
+		clientNames: map[string]bool{}, schemaNames: map[string]bool{}, testClientNames: map[string]bool{},
 		wrapperFns: map[string]rulepack.HTTPWrapper{}, hookVerbs: map[string]hookVerb{},
 		tableFns: map[string]rulepack.TableArgs{}, consts: map[string]int{}, test: filerole.IsTest(f.path), // tests, mocks and stories declare routes and calls that are not the application's
-		locals: map[ownedName]int{}, varTypes: map[ownedName]string{}, fieldTypes: map[string]string{}, symDecl: map[int32]int{}}
+		testCode: filerole.IsTestCode(f.path),
+		locals:   map[ownedName]int{}, varTypes: map[ownedName]string{}, hookVars: map[ownedName]string{}, fieldTypes: map[string]string{}, symDecl: map[int32]int{}}
 	for n, role := range rs.ClientGlobals {
 		a.roleNames(role)[n] = true
 	}
@@ -155,8 +164,14 @@ func (a *analyzer) run() {
 	for i := range a.t.Nodes {
 		a.visit(i)
 	}
+	if !a.test || a.testCode {
+		a.expandWrappers() // in a test: its helpers around a test client (only test calls are read there)
+	}
 	if !a.test {
-		a.expandWrappers()
+		a.expandTargetWrappers()
+		a.dropWrappedVerbCalls()
+		a.keepWrappers()
+		a.collectWrapCalls()
 	}
 }
 
@@ -179,10 +194,19 @@ func (a *analyzer) visit(i int) {
 	switch n.Kind {
 	case "call_expression":
 		a.onCall(i)
+		if !a.test {
+			a.noteTargets(i)
+		}
 	case "new_expression":
 		a.onNew(i)
+		if !a.test {
+			a.noteTargets(i)
+		}
 	case "identifier", "shorthand_property_identifier":
 		a.onIdent(i)
+		if a.kind(i) == "shorthand_property_identifier" {
+			a.onPropFunction(i, i)
+		}
 	case "class_declaration", "abstract_class_declaration":
 		if !a.test {
 			a.onClassRoutes(i)
@@ -192,6 +216,7 @@ func (a *analyzer) visit(i int) {
 		if !a.test {
 			a.onRouteObject(i)
 			a.onMenuObject(i)
+			a.onRequestObject(i)
 		}
 	case "jsx_attribute":
 		if !a.test && a.deps.ui() {
@@ -208,7 +233,10 @@ func (a *analyzer) visit(i int) {
 	case "variable_declarator":
 		a.onDeclarator(i)
 	case "pair":
+		a.onBuildConst(i)
 		a.onComponentsOption(i)
+		a.onCallbackOption(i)
+		a.onPropFunction(a.field(i, "key"), a.field(i, "value"))
 	}
 }
 

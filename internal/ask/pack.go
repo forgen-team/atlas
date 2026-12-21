@@ -31,7 +31,7 @@ const (
 	SourceItem   = "item"   // documents, tickets, PRs, Slack
 )
 
-var sourceOrder = []string{SourceCard, SourceSymbol, SourceCode, SourceItem}
+var sourceOrder = []string{SourceCard, SourceSymbol, SourceMeaning, SourceCode, SourceItem}
 
 // MaxItems caps a pack (design §6.2: an L6 pack holds up to 40).
 const MaxItems = 30
@@ -89,6 +89,20 @@ func (it Item) key() string {
 // to MaxItems candidates, alternating sources so one kind cannot crowd out
 // the rest. Ordering is fully determined by scores and keys.
 func BuildPack(ctx context.Context, db *sql.DB, workspaceID, question string) (Pack, error) {
+	return BuildPackWith(ctx, db, workspaceID, question, nil)
+}
+
+// BuildPackWith is BuildPack with a model that picks the flow's start point
+// among the traced ones (nil: the scored order).
+func BuildPackWith(ctx context.Context, db *sql.DB, workspaceID, question string, client *egress.Client) (Pack, error) {
+	return buildPack(ctx, db, workspaceID, question, impactQuestion(question), impactValueItems, client)
+}
+
+// buildPack is BuildPack; impact reads the question as a change to the code
+// (the 변경 영향 screen asks only those, its words or not).
+// valueN is how many value places the pack takes: the answer of the 기능
+// screen keeps its budget for the flow; Reach hands them all to the graph.
+func buildPack(ctx context.Context, db *sql.DB, workspaceID, question string, impact bool, valueN int, client *egress.Client) (Pack, error) {
 	group, err := cards.CurrentSnapshotGroup(ctx, db)
 	if err != nil {
 		return Pack{}, err
@@ -98,7 +112,6 @@ func BuildPack(ctx context.Context, db *sql.DB, workspaceID, question string) (P
 		return Pack{}, err
 	}
 	p := Pack{Question: question, SnapshotGroup: group, Concepts: concepts, Items: []Item{}}
-	impact := impactQuestion(question)
 	if impact {
 		p.Intent, p.Concepts = IntentImpact, subjectConcepts(concepts)
 	}
@@ -110,7 +123,7 @@ func BuildPack(ctx context.Context, db *sql.DB, workspaceID, question string) (P
 	if err != nil {
 		return Pack{}, err
 	}
-	s := searcher{db: db, ws: workspaceID, concepts: p.Concepts, snapshots: splitGroup(group), question: question, impact: impact}
+	s := searcher{db: db, ws: workspaceID, concepts: p.Concepts, snapshots: splitGroup(group), question: question, impact: impact, llm: client}
 	bySource := map[string][]Item{}
 	for _, src := range sourceOrder {
 		list, err := s.search(ctx, src)
@@ -120,12 +133,20 @@ func BuildPack(ctx context.Context, db *sql.DB, workspaceID, question string) (P
 		var hidden int
 		list, hidden = dropNoise(list, nf)
 		p.Hidden += hidden
+		if src == SourceMeaning {
+			// near by meaning, not by the question's words: no word count
+			bySource[src] = list
+			continue
+		}
 		bySource[src] = adjust(list, (meaningful(p.Concepts)+1)/2)
 	}
 	dropAside(bySource, p.Concepts)
 	flowItems, pf, chain, err := s.flowItems(ctx, bySource)
 	if err != nil {
 		return Pack{}, fmt.Errorf("ask: flow: %w", err)
+	}
+	if !impact && pf != nil {
+		keepInScope(bySource, pf.scope)
 	}
 	taken := append([]Item{}, flowItems...)
 	var pi *PackImpact
@@ -134,12 +155,33 @@ func BuildPack(ctx context.Context, db *sql.DB, workspaceID, question string) (P
 		if err != nil {
 			return Pack{}, fmt.Errorf("ask: impact: %w", err)
 		}
-		impactItems, m, hidden, err := s.impactItems(ctx, targets, flowItems, nf)
+		var vals *ImpactTable
+		if pf != nil {
+			if vals, err = s.valuePlaces(ctx, pf.values, targets, flowItems, nf); err != nil {
+				return Pack{}, fmt.Errorf("ask: impact values: %w", err)
+			}
+		}
+		budget := impactMaxItems
+		if vals != nil {
+			budget -= min(len(vals.Places), valueN)
+		}
+		impactItems, m, hidden, err := s.impactItems(ctx, targets, flowItems, nf, budget)
 		if err != nil {
 			return Pack{}, fmt.Errorf("ask: impact: %w", err)
 		}
 		pi, p.Hidden = m, p.Hidden+hidden
 		taken = append(taken, impactItems...)
+		if vals != nil {
+			valueItems, err := s.valueItems(ctx, vals, taken, valueN)
+			if err != nil {
+				return Pack{}, fmt.Errorf("ask: impact values: %w", err)
+			}
+			taken = append(taken, valueItems...)
+			if pi == nil {
+				pi = &PackImpact{}
+			}
+			pi.Tables = append(pi.Tables, *vals)
+		}
 	}
 	p.Items = append(taken, pick(bySource, MaxItems-len(taken), taken)...)
 	sortItems(p.Items)
@@ -299,6 +341,9 @@ func pick(bySource map[string][]Item, limit int, taken []Item) []Item {
 	seen := map[string]bool{}
 	for _, it := range taken {
 		seen[it.key()] = true
+		if k := copyKey(it); k != "" {
+			seen[k] = true
+		}
 	}
 	next := map[string]int{}
 	for len(out) < limit {
@@ -308,10 +353,14 @@ func pick(bySource map[string][]Item, limit int, taken []Item) []Item {
 			for next[src] < len(list) {
 				it := list[next[src]]
 				next[src]++
-				if seen[it.key()] || overlapsAny(it, out) || overlapsAny(it, taken) {
+				ck := copyKey(it)
+				if seen[it.key()] || (ck != "" && seen[ck]) || overlapsAny(it, out) || overlapsAny(it, taken) {
 					continue
 				}
 				seen[it.key()] = true
+				if ck != "" {
+					seen[ck] = true
+				}
 				out = append(out, it)
 				progressed = true
 				break
@@ -326,6 +375,50 @@ func pick(bySource map[string][]Item, limit int, taken []Item) []Item {
 	}
 	sortItems(out)
 	return out
+}
+
+// keepInScope drops the code of repositories outside scope: "수금" names the
+// clinic's desk, not the CRM's subscription billing that shares its words
+// (payment, billing), nor a design system's payment input. A list left with
+// nothing in scope keeps what it had. Items without a repository stay.
+func keepInScope(bySource map[string][]Item, scope map[string]bool) {
+	if len(scope) == 0 {
+		return
+	}
+	for src, list := range bySource {
+		if src == SourceMeaning {
+			// the screen showing a server's flow is often another repository's
+			continue
+		}
+		in := []Item{}
+		for _, it := range list {
+			if repo := it.Evidence.Locator.Repo; repo == "" || it.Evidence.Kind != evidence.KindCodeSpan || scope[repo] {
+				in = append(in, it)
+			}
+		}
+		if len(in) > 0 {
+			bySource[src] = in
+		}
+	}
+}
+
+// copyKey names a span of a shared submodule the same in every repository
+// that pins it: a design system copied into three frontends, utilities pinned
+// at two commits, is one place (its symbol, else its lines).
+func copyKey(it Item) string {
+	ev := it.Evidence
+	if ev.Kind != evidence.KindCodeSpan {
+		return ""
+	}
+	i := strings.LastIndex(ev.Locator.Path, "submodules/")
+	if i < 0 {
+		return ""
+	}
+	if ev.Locator.Symbol != "" {
+		_, sym, _ := strings.Cut(ev.Locator.Symbol, "#")
+		return "copy:" + ev.Locator.Path[i:] + "#" + sym
+	}
+	return fmt.Sprintf("copy:%s:%d-%d", ev.Locator.Path[i:], ev.Locator.StartLine, ev.Locator.EndLine)
 }
 
 // overlapsAny: the span adds nothing to one already taken (it lies inside it).

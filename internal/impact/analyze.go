@@ -3,9 +3,12 @@ package impact
 import (
 	"context"
 	"database/sql"
+	"path"
 	"sort"
+	"strings"
 
 	"github.com/forgen-team/atlas/internal/connector/git"
+	"github.com/forgen-team/atlas/internal/filerole"
 )
 
 // unseenItemLimit bounds the unseen items kept in a result (counts are complete).
@@ -23,11 +26,23 @@ func Analyze(ctx context.Context, db *sql.DB, in Input) (Graph, error) {
 		return g, err
 	}
 	if len(w.order) == 0 {
+		if g.NoCodeChange = noCodeChange(g.Diff); g.NoCodeChange == nil {
+			g.NoCodeChange = unreadChange(g.Diff) // code changed, but none of it is in the map
+		}
+		if g.NoCodeChange != nil {
+			return emptyResult(g), nil
+		}
 		return g, badInput("srv.impact.bad.not_found")
 	}
 	depth := in.Depth
 	if depth <= 0 {
 		depth = DefaultDepth
+	}
+	if err := w.altPaths(); err != nil {
+		return g, err
+	}
+	if err := w.columnUsers(); err != nil {
+		return g, err
 	}
 	if err := w.sharedTables(); err != nil {
 		return g, err
@@ -35,10 +50,26 @@ func Analyze(ctx context.Context, db *sql.DB, in Input) (Graph, error) {
 	if err := w.walk(min(depth, MaxDepth)); err != nil {
 		return g, err
 	}
+	if err := w.serviceCallers(min(depth, MaxDepth)); err != nil {
+		return g, err
+	}
 	if err := w.fold(min(depth, MaxDepth)); err != nil {
 		return g, err
 	}
+	if err := w.hints(in.HintSymbolIDs, min(depth, MaxDepth)); err != nil {
+		return g, err
+	}
 	g.Seeds, g.Nodes, g.More = w.result()
+	g.Nodes, g.More = stemKin(g.Seeds, g.Nodes, g.More)
+	pages, err := w.clientPages(g.Nodes)
+	if err != nil {
+		return g, err
+	}
+	for _, n := range pages {
+		w.nodes[n.ID] = &n
+		w.order = append(w.order, n.ID)
+	}
+	g.Nodes = append(g.Nodes, pages...)
 	g.Truncated = w.trunc
 	if g.Uses, err = w.uses(); err != nil {
 		return g, err
@@ -47,13 +78,26 @@ func Analyze(ctx context.Context, db *sql.DB, in Input) (Graph, error) {
 		return g, err
 	}
 	g.Truncated = w.trunc
+	if g.Parts, err = w.screenParts(g.Nodes); err != nil {
+		return g, err
+	}
+	if g.SharedUses, err = w.sharedUses(g.Nodes, g.Uses); err != nil {
+		return g, err
+	}
+	if g.Forks, err = w.forks(g.Uses); err != nil {
+		return g, err
+	}
 	if g.Coupled, err = w.coupled(); err != nil {
 		return g, err
 	}
 	if g.Policies, err = w.policies(); err != nil {
 		return g, err
 	}
-	g.Tests = tests(g.Seeds, g.Nodes)
+	viaHTTP, err := w.httpTests(g.Seeds, g.Nodes)
+	if err != nil {
+		return g, err
+	}
+	g.Tests = tests(g.Seeds, g.Nodes, viaHTTP)
 	g.NoiseIncluded = in.IncludeNoise
 	if !in.IncludeNoise {
 		if err := hideNoise(ctx, db, &g); err != nil {
@@ -86,6 +130,83 @@ func Analyze(ctx context.Context, db *sql.DB, in Input) (Graph, error) {
 	return g, nil
 }
 
+// assetExts are files that are not code even though no other role claims
+// them (images, fonts, media, documents).
+var assetExts = map[string]bool{".png": true, ".jpg": true, ".jpeg": true, ".gif": true, ".svg": true, ".webp": true, ".avif": true,
+	".ico": true, ".bmp": true, ".woff": true, ".woff2": true, ".ttf": true, ".otf": true, ".eot": true, ".mp4": true, ".webm": true,
+	".mov": true, ".mp3": true, ".wav": true, ".pdf": true}
+
+// dataExts are data files a change carries (tables, exports, payloads):
+// read by code, never code that atlas could follow.
+var dataExts = map[string]bool{".json": true, ".jsonl": true, ".ndjson": true, ".csv": true, ".tsv": true,
+	".xml": true, ".xlsx": true, ".xls": true, ".parquet": true}
+
+// diffRole is the role of a changed file on the impact screens: the file
+// role, with media files as "asset", data files as "data" and submodule
+// pointers as "submodule" in place of code.
+func diffRole(f DiffFile) string {
+	if f.Submodule {
+		return "submodule"
+	}
+	role := filerole.Of(f.Path)
+	if role != filerole.Code {
+		return role
+	}
+	switch ext := strings.ToLower(path.Ext(f.Path)); {
+	case assetExts[ext]:
+		return "asset"
+	case dataExts[ext]:
+		return "data"
+	}
+	return role
+}
+
+// noCodeChange is the file count of a diff none of whose files is code (nil
+// when one is, or for an input that is not a diff).
+func noCodeChange(d *DiffInfo) *NoCodeChange {
+	if d == nil {
+		return nil
+	}
+	nc := &NoCodeChange{Files: len(d.Files), Roles: map[string]int{}}
+	for _, f := range d.Files {
+		role := diffRole(f)
+		if role == filerole.Code {
+			return nil
+		}
+		nc.Roles[role]++
+	}
+	return nc
+}
+
+// unreadChange is the file count of a diff whose code files are all outside
+// the code that was read (nil for an input that is not a diff).
+func unreadChange(d *DiffInfo) *NoCodeChange {
+	if d == nil || len(d.Files) == 0 {
+		return nil
+	}
+	nc := &NoCodeChange{Files: len(d.Files), Roles: map[string]int{}}
+	for _, f := range d.Files {
+		role := diffRole(f)
+		if role == filerole.Code {
+			nc.Unread++
+		}
+		nc.Roles[role]++
+	}
+	return nc
+}
+
+// emptyResult is a finished graph with nothing reached (every list empty,
+// never null, as the screen reads them).
+func emptyResult(g Graph) Graph {
+	g.Seeds, g.Nodes, g.More, g.Uses, g.Related = []Node{}, []Node{}, []Node{}, []Node{}, []Node{}
+	g.Coupled, g.Ranked, g.Policies = []Coupled{}, []Ranked{}, []Policy{}
+	g.Tests = Tests{Files: []Node{}, Untested: []string{}}
+	g.AskPeople, g.ChangePeople, g.AreaPeople = []AskPerson{}, []AskPerson{}, []AreaPeople{}
+	g.Unseen = Unseen{Counts: map[string]int{}, Items: []UnseenItem{}, Always: unseenAlwaysText()}
+	g.Stats = stats(g)
+	return g
+}
+
 func seed(ctx context.Context, db *sql.DB, w *walker, in Input, g *Graph) error {
 	switch in.Kind {
 	case KindSymbols:
@@ -104,6 +225,11 @@ func seedFromGit(ctx context.Context, db *sql.DB, w *walker, in Input, g *Graph)
 	src, err := findSourceOrPR(ctx, db, in, &pr, &base, &head)
 	if err != nil {
 		return err
+	}
+	if base == "" {
+		if base = git.DefaultBranch(ctx, src.Path); base == "" {
+			return badInput("srv.impact.bad.no_default_base", src.Name)
+		}
 	}
 	d, err := gitDiff(ctx, src, base, head)
 	if err != nil {

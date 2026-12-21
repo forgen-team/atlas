@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"github.com/forgen-team/atlas/internal/terms"
 	"hash/fnv"
 	"math"
 	"regexp"
@@ -27,20 +28,23 @@ type Feature struct {
 	Named    bool             `json:"named"`  // Name comes from people's words
 	NameBy   string           `json:"nameBy"` // table | screen | ai | path (its path word in plain words) | "" (the code word)
 	Line     string           `json:"line,omitempty"`
-	Words    []string         `json:"words"`   // other strong words of its screens
-	Aliases  []string         `json:"aliases"` // other words of its API paths people search for ("Register", "Sign up")
+	Words    []string         `json:"words"`           // other strong words of its screens
+	Aliases  []string         `json:"aliases"`         // other words of its API paths people search for ("Register", "Sign up")
 	Terms    []string         `json:"terms,omitempty"` // other words people look it up by: its files' and the dictionary's (SearchTerms, list API only)
 	AreaID   string           `json:"areaId,omitempty"`
 	AreaName string           `json:"areaName,omitempty"`
 	Main     string           `json:"main"` // main route key
 	Routes   []FeatureRoute   `json:"routes"`
 	Journeys []FeatureJourney `json:"journeys"`
-	Sources  []string         `json:"sources"`
-	Files    []string         `json:"files"`  // file keys: server files, then screens
-	Tables   []FeatureTable   `json:"tables"` // tables its APIs read or write
-	Cards    []string         `json:"cards"`  // policy card ids on its code
-	Owners   []string         `json:"owners"` // people of its components, heaviest first
-	Changes  int              `json:"changes"` // commits to its files within Window
+	// Logic are the screen-logic journeys (a button's own logic, no API) of
+	// the screens using the feature, for its explanation (L12)
+	Logic   []FeatureJourney `json:"logic,omitempty"`
+	Sources []string         `json:"sources"`
+	Files   []string         `json:"files"`   // file keys: server files, then screens
+	Tables  []FeatureTable   `json:"tables"`  // tables its APIs read or write
+	Cards   []string         `json:"cards"`   // policy card ids on its code
+	Owners  []string         `json:"owners"`  // people of its components, heaviest first
+	Changes int              `json:"changes"` // commits to its files within Window
 	// Window is the period Changes and People's commits count ("90d").
 	Window string `json:"window"`
 	// People to tell when it changes: who committed to its files within
@@ -49,9 +53,12 @@ type Feature struct {
 	// MainTables are the tables its main API reaches (what "how it works" writes and reads).
 	MainTables []FeatureTable `json:"mainTables"`
 
-	tableKeys []string
-	tableHits []int  // per table: APIs of the feature that reach it
-	repo      string // the repository, when its resource word is a feature of another repository too
+	tableKeys  []string
+	tableHits  []int           // per table: APIs of the feature that reach it
+	tableUses  []int           // per table: its uses in what the APIs' handlers call themselves
+	routeFiles []string        // the files its APIs are declared in
+	repo       string          // the repository, when its resource word is a feature of another repository too
+	logicOnly  map[string]bool // files only its screen-logic journeys brought (not for its area)
 }
 
 // FeatureRoute is one API of a feature.
@@ -92,6 +99,8 @@ type FeatureTable struct {
 	Name   string `json:"name"`
 	Source string `json:"source"`
 	Write  bool   `json:"write"`
+
+	log bool // an append-only record (logTables): it names no feature that has another table
 }
 
 const (
@@ -139,7 +148,7 @@ func Features(ctx context.Context, db *sql.DB, names map[string]string) ([]Featu
 	}
 	// 카드의 한 줄 흐름('씀·읽음')도 기능 페이지 흐름도와 같은 사슬에서
 	for i := range list {
-		tr, err := TraceFeature(ctx, db, "", list[i].Main, chartDepth)
+		tr, err := ix.trace(ctx, db, pol, "", list[i].Main, min(chartDepth, MaxDepth))
 		if err != nil && !errors.Is(err, ErrNotFound) {
 			return nil, err
 		}
@@ -189,7 +198,13 @@ func (ix *index) features(names map[string]string, pol policies) []Feature {
 	}
 	// screens: journeys calling the feature's APIs
 	journeys := ix.journeys()
+	onFile := map[int64]map[string]int{} // screen file → feature → its API journeys there
+	apiJourneys := 0
 	for _, j := range journeys {
+		if j.host != 0 {
+			continue
+		}
+		apiJourneys++
 		hit := map[string][]string{}
 		for _, rk := range j.Routes {
 			if res, ok := routeOf[rk]; ok {
@@ -213,12 +228,48 @@ func (ix *index) features(names map[string]string, pol policies) []Feature {
 				}
 			}
 			ft.Journeys = append(ft.Journeys, fj)
+			if onFile[j.fileID] == nil {
+				onFile[j.fileID] = map[string]int{}
+			}
+			onFile[j.fileID][res]++
 			for i := range ft.Routes {
 				if slices.Contains(rks, ft.Routes[i].Key) {
 					ft.Routes[i].Callers++
 				}
 			}
 			ft.addFile(j.FileKey)
+		}
+	}
+	// screen-logic journeys: with the features having the most API journeys
+	// on their host screen (all of a tie), apart from Journeys so the names,
+	// groups and order made from the journeys stay as they were
+	for _, j := range journeys {
+		most := 0
+		for _, n := range onFile[j.host] {
+			most = max(most, n)
+		}
+		if j.host == 0 || most == 0 {
+			continue
+		}
+		name := cmp.Or(names[j.ID], j.HumanName)
+		fj := FeatureJourney{ID: j.ID, Name: cmp.Or(name, j.Function), Screen: j.ScreenName, Named: name != "", Group: j.MenuGroup, File: j.FileKey, Routes: []string{}}
+		for _, a := range j.Actions {
+			if a.Label != "" && !slices.Contains(fj.Actions, a.Label) {
+				fj.Actions = append(fj.Actions, a.Label)
+			}
+		}
+		for res, n := range onFile[j.host] {
+			if n == most {
+				ft := byKey[res]
+				ft.Logic = append(ft.Logic, fj)
+				if !slices.Contains(ft.Files, j.FileKey) {
+					if ft.logicOnly == nil {
+						ft.logicOnly = map[string]bool{}
+					}
+					ft.logicOnly[j.FileKey] = true
+					ft.addFile(j.FileKey)
+				}
+			}
 		}
 	}
 	var out []Feature
@@ -229,7 +280,7 @@ func (ix *index) features(names map[string]string, pol policies) []Feature {
 		ix.finishFeature(ft)
 		out = append(out, *ft)
 	}
-	nameFeatures(out, len(journeys))
+	nameFeatures(out, apiJourneys) // screen-logic journeys left out, as from the names
 	slices.SortStableFunc(out, func(a, b Feature) int {
 		return cmp.Or(cmp.Compare(len(b.Journeys), len(a.Journeys)), cmp.Compare(len(b.Routes), len(a.Routes)), cmp.Compare(a.ID, b.ID))
 	})
@@ -240,6 +291,9 @@ func (ix *index) features(names map[string]string, pol policies) []Feature {
 func (ix *index) featureServer(ft *Feature, r *route, pol policies) {
 	f := ix.files[r.fileID]
 	ft.addFile(ix.fileKey(f))
+	if k := ix.fileKey(f); !slices.Contains(ft.routeFiles, k) {
+		ft.routeFiles = append(ft.routeFiles, k)
+	}
 	ft.addSource(ix.sourceName(f.sourceID))
 	set := cardSet{}
 	for _, c := range ft.Cards {
@@ -247,30 +301,43 @@ func (ix *index) featureServer(ft *Feature, r *route, pol policies) {
 	}
 	if h := ix.symbols[r.handler]; h != nil {
 		ix.symCards(pol, set, h.id)
-		near := map[string]bool{} // tables the handler itself or what it calls uses: these name the feature
-		for _, d := range ix.dbReach(h.id, 1) {
+		near := map[string]int{} // uses by the handler itself or what it calls: these name the feature
+		for _, d := range ix.dbReachAll(h.id, 1) {
 			if tf := ix.files[d.tableFile]; tf != nil {
-				near[tableKey(tf.sourceID, d.table)] = true
+				near[tableKey(tf.sourceID, d.table)]++
 			}
 		}
-		for _, d := range ix.dbReach(h.id, featureTableHops) {
+		// a table is written when any use within reach writes it, not
+		// only its first (POST /:rid/save reads 수리 before updating it)
+		var reach []dbEdge
+		wrote := map[string]bool{}
+		for _, d := range ix.dbReachAll(h.id, featureTableHops) {
 			tf := ix.files[d.tableFile]
 			if tf == nil {
 				continue
 			}
 			k := tableKey(tf.sourceID, d.table)
-			write := d.op != "" && d.op != "select"
+			if _, ok := wrote[k]; !ok {
+				reach = append(reach, d)
+			}
+			wrote[k] = wrote[k] || d.op != "" && d.op != "select"
+		}
+		for _, d := range reach {
+			tf := ix.files[d.tableFile]
+			k := tableKey(tf.sourceID, d.table)
+			write := wrote[k]
 			hit := 0
-			if near[k] {
+			if near[k] > 0 {
 				hit = 1
 			}
 			if i := slices.Index(ft.tableKeys, k); i >= 0 {
 				ft.Tables[i].Write = ft.Tables[i].Write || write
 				ft.tableHits[i] += hit
+				ft.tableUses[i] += near[k]
 				continue
 			}
-			ft.tableKeys, ft.tableHits = append(ft.tableKeys, k), append(ft.tableHits, hit)
-			ft.Tables = append(ft.Tables, FeatureTable{Name: d.table, Source: ix.sourceName(tf.sourceID), Write: write})
+			ft.tableKeys, ft.tableHits, ft.tableUses = append(ft.tableKeys, k), append(ft.tableHits, hit), append(ft.tableUses, near[k])
+			ft.Tables = append(ft.Tables, FeatureTable{Name: d.table, Source: ix.sourceName(tf.sourceID), Write: write, log: ix.logTables()[k]})
 		}
 		for _, to := range ix.calls[h.id] {
 			if s := ix.symbols[to]; s != nil && ix.files[s.fileID].sourceID == f.sourceID {
@@ -301,13 +368,14 @@ func (ix *index) finishFeature(ft *Feature) {
 	})
 	ft.Main = ft.Routes[0].Key
 	// "어떻게 동작해"는 만드는 API 로 — POST 가 있으면 그것
-	// 여럿이면 경로가 가장 짧은 것(만들기 그 자체: /shop/v2/orders, …/:id/refund 가 아니라)
+	// 여럿이면 경로가 가장 짧은 것(만들기 그 자체: /shop/v2/orders, …/:id/refund 가 아니라).
+	// 버전 칸(v2)은 깊이로 세지 않는다: /v2/receipts 는 수금 그 자체, /after/receipts 는 뒤에 붙는 다른 일.
 	bestLen := 0
 	for _, r := range ft.Routes {
 		if !strings.HasPrefix(r.Label, "POST ") {
 			continue
 		}
-		n := strings.Count(r.Label, "/")
+		n := pathDepth(r.Label)
 		if bestLen == 0 || n < bestLen {
 			ft.Main, bestLen = r.Key, n
 		}
@@ -327,7 +395,7 @@ func (ix *index) finishFeature(ft *Feature) {
 		}
 		ft.addSource(src)
 		ix.addOwners(weights, f.comp, 1)
-		if c := ix.comps[f.comp]; c != nil && c.areaID != "" {
+		if c := ix.comps[f.comp]; c != nil && c.areaID != "" && !ft.logicOnly[k] {
 			areas[c.areaID]++
 		}
 	}
@@ -344,6 +412,31 @@ func (ix *index) finishFeature(ft *Feature) {
 	slices.SortStableFunc(ft.Journeys, func(a, b FeatureJourney) int {
 		return cmp.Or(cmp.Compare(len(b.Actions), len(a.Actions)), cmp.Compare(a.Name, b.Name))
 	})
+}
+
+// pathDepth counts a route's path segments, its version segments (v1, v2) aside.
+func pathDepth(label string) int {
+	_, path, _ := strings.Cut(label, " ")
+	n := 0
+	for _, seg := range strings.Split(path, "/") {
+		if seg == "" || isVersionSegment(seg) {
+			continue
+		}
+		n++
+	}
+	return n
+}
+
+func isVersionSegment(seg string) bool {
+	if len(seg) < 2 || (seg[0] != 'v' && seg[0] != 'V') {
+		return false
+	}
+	for _, c := range seg[1:] {
+		if c < '0' || c > '9' {
+			return false
+		}
+	}
+	return true
 }
 
 func methodRank(label string) int {
@@ -517,15 +610,29 @@ func nameByTables(list []Feature) {
 				near++
 			}
 		}
+		records := 0 // append-only records among its tables
+		for _, t := range ft.Tables {
+			if t.log {
+				records++
+			}
+		}
 		for j, t := range ft.Tables {
 			if !hasHangulRune(t.Name) || !ownTable(t, ft.tableHits[j], near) {
+				continue
+			}
+			if t.log && records < len(ft.Tables) {
+				// what every API appends to on the side (an access log) is
+				// not what the feature is about
 				continue
 			}
 			w := 1.0
 			if t.Write {
 				w = 2
 			}
-			scores[j] = float64(ft.tableHits[j]) * w * math.Log(1+total/float64(df[ft.tableKeys[j]]))
+			// how much its code uses the table, not only how many APIs do: an
+			// API saving a chart record updates and reads 수리 ten times beside
+			// the one insert into a rare log table (단체보험조회기록)
+			scores[j] = float64(ft.tableUses[j]) * w * math.Log(1+total/float64(df[ft.tableKeys[j]]))
 			if best < 0 || scores[j] > scores[best] {
 				best = j
 			}
@@ -587,6 +694,19 @@ func nameByScreens(list []Feature, journeys int) {
 		slices.SortStableFunc(ws, func(a, b scored) int { return cmp.Or(cmp.Compare(b.s, a.s), cmp.Compare(a.w, b.w)) })
 		start := 0
 		if !list[i].Named && len(ws) > 0 {
+			// the word the dictionary gives for the code resource (문자 for
+			// message), when nearly as frequent, over what is done to it (발송)
+			res, _, _ := strings.Cut(list[i].ID, "~")
+			res = strings.ReplaceAll(res, "-", " ")
+			for k, w := range ws {
+				if w.s*2 < ws[0].s {
+					break
+				}
+				if k > 0 && terms.Means(w.w, res) {
+					ws[0], ws[k] = ws[k], ws[0]
+					break
+				}
+			}
 			list[i].Name, list[i].Named, list[i].NameBy = ws[0].w, true, "screen"
 			start = 1
 		}

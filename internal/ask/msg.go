@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/forgen-team/atlas/internal/i18n"
+	"github.com/forgen-team/atlas/internal/llm"
 	"github.com/forgen-team/atlas/internal/outlang"
 )
 
@@ -22,6 +23,7 @@ func init() {
 		"srv.ask.removed.unknown_name":   {En: "name not in the evidence pack or the code index", Ko: "근거 묶음·색인에 없는 이름"},
 		"srv.ask.removed.unknown_person": {En: "person not in the change history", Ko: "변경 이력에 없는 사람"},
 		"srv.ask.why.no_answer":          {En: "no answer found in the evidence pack", Ko: "근거 묶음에서 답을 찾지 못함"},
+		"srv.ask.retrying":               {En: "This question is already being asked again in another window. Open it again in a moment to see the answer.", Ko: "이 질문은 다른 창에서 이미 다시 묻고 있어요. 잠시 뒤 다시 열면 답이 보여요."},
 		"srv.ask.why.no_evidence":        {En: "no evidence matches the question — it may be outside what was collected", Ko: "질문에 맞는 근거를 찾지 못함 — 수집 범위 밖일 수 있음"},
 		"srv.ask.why.unsupported":        {En: "sentence without evidence", Ko: "근거가 없는 문장"},
 		"srv.ask.why.failed":             {En: "verification failed: %s", Ko: "검증 실패: %s"},
@@ -117,6 +119,9 @@ func failedWhy(reasons []string) string {
 func (a *Answer) localize() {
 	if a == nil {
 		return
+	}
+	if a.Mode == ModeError { // answers saved before screen lines kept the raw error
+		a.Reason = llm.StoredFailLine(a.Reason, false)
 	}
 	for i := range a.Removed {
 		a.Removed[i].Reason = fixedText(a.Removed[i].Reason)

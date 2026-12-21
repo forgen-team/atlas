@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"path/filepath"
 	"strings"
+	"unicode"
 
 	"github.com/forgen-team/atlas/internal/cards"
 	"github.com/forgen-team/atlas/internal/evidence"
@@ -120,6 +122,12 @@ func (s searcher) spanItems(ctx context.Context, rows []spanRow) ([]Item, error)
 		if nw == 0 {
 			continue
 		}
+		// a file named by the question's words only (patient-merge.ts for
+		// "patient merge") is about the subject: its name counts like the
+		// symbol's own, not as a folder it happens to sit in
+		if pw > nw && fileNamedBy(s.concepts, r.path) {
+			nw, pw = pw, 0
+		}
 		loc := evidence.Locator{SnapshotID: r.snapshot, Path: r.path, StartLine: r.start, EndLine: min(r.end, r.start+maxSpanLines-1), Symbol: r.symbolPath}
 		scored = append(scored, Item{Source: SourceSymbol, Score: nw*wName + pw*wPath + r.bonus, Matched: union(keys, pkeys),
 			Evidence: evidence.Evidence{Kind: evidence.KindCodeSpan, Locator: loc}})
@@ -195,12 +203,38 @@ func densestWindowExcept(concepts []Concept, content string, from, to, size, ski
 	return best
 }
 
+// conceptRank is the SQL of the score spanItems gives a row by its name and
+// path (matchConcepts weights): a search reading at most likeRows rows reads
+// the best named ones, not the first inserted.
+func (s searcher) conceptRank(nameCol, pathCol string) (string, []any) {
+	var parts []string
+	var args []any
+	for _, c := range s.concepts {
+		if len(c.Terms) == 0 {
+			continue
+		}
+		for _, col := range []struct {
+			name   string
+			weight int
+		}{{nameCol, wName}, {pathCol, wPath}} {
+			like, largs := likeAny([]string{col.name}, c.Terms)
+			parts = append(parts, fmt.Sprintf("(CASE WHEN %s THEN %d ELSE 0 END)", like, col.weight*conceptWeight(c)))
+			args = append(args, largs...)
+		}
+	}
+	if len(parts) == 0 {
+		return "(SELECT 0)", nil // a bare 0 would name the first column
+	}
+	return "(" + strings.Join(parts, " + ") + ")", args
+}
+
 func (s searcher) symbols(ctx context.Context) ([]Item, error) {
 	snap, sargs := s.inSnapshots()
 	like, largs := likeAny([]string{"y.name"}, s.allTerms())
+	rank, rargs := s.conceptRank("y.name", "f.path")
 	rows, err := s.db.QueryContext(ctx, `SELECT y.name, y.symbol_path, f.path, f.snapshot_id, COALESCE(y.start_line,0), COALESCE(y.end_line,0), y.exported
-		FROM symbols y JOIN files f ON f.id = y.file_id WHERE `+snap+` AND f.excluded_reason IS NULL AND `+like+` ORDER BY y.id LIMIT ?`,
-		append(append(sargs, largs...), likeRows)...)
+		FROM symbols y JOIN files f ON f.id = y.file_id WHERE `+snap+` AND f.excluded_reason IS NULL AND `+like+` ORDER BY `+rank+` DESC, y.id LIMIT ?`,
+		append(append(append(sargs, largs...), rargs...), likeRows)...)
 	if err != nil {
 		return nil, err
 	}
@@ -390,4 +424,55 @@ func (s searcher) items(ctx context.Context) ([]Item, error) {
 		out = append(out, it)
 	}
 	return out, nil
+}
+
+// fileNamedBy: every word of the file's base name (two or more, split at
+// - _ . and case changes; a plural s dropped) is one of the concepts' terms.
+func fileNamedBy(concepts []Concept, path string) bool {
+	base := filepath.Base(path)
+	if i := strings.IndexByte(base, '.'); i > 0 {
+		base = base[:i]
+	}
+	var words []string
+	var cur []rune
+	flush := func() {
+		if len(cur) > 0 {
+			words = append(words, strings.ToLower(string(cur)))
+			cur = cur[:0]
+		}
+	}
+	prevLower := false
+	for _, r := range base {
+		switch {
+		case r == '-' || r == '_' || r == ' ':
+			flush()
+			prevLower = false
+			continue
+		case unicode.IsUpper(r) && prevLower:
+			flush()
+		}
+		cur = append(cur, r)
+		prevLower = unicode.IsLower(r) || unicode.IsDigit(r)
+	}
+	flush()
+	if len(words) < 2 {
+		return false
+	}
+	for _, w := range words {
+		if !termOf(concepts, w) && !(len(w) > 3 && strings.HasSuffix(w, "s") && termOf(concepts, w[:len(w)-1])) {
+			return false
+		}
+	}
+	return true
+}
+
+func termOf(concepts []Concept, word string) bool {
+	for _, c := range concepts {
+		for _, t := range c.Terms {
+			if strings.EqualFold(t, word) {
+				return true
+			}
+		}
+	}
+	return false
 }

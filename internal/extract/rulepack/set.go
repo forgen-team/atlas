@@ -67,6 +67,11 @@ type Set struct {
 	HeuristicReceiver *regexp.Regexp
 	ClientHooks       *regexp.Regexp // functions that return a client (useApi)
 	HTTPWrappers      []HTTPWrapper
+	TestClientMethods map[string]bool // testClients.methods (app.inject)
+	TestClientModules []TestClientModule
+
+	// EventMethodKeys / EventPathKeys: httpClients.requestEvent
+	EventMethodKeys, EventPathKeys []string
 
 	TableModulePrefixes []string
 	TableFunctions      map[string]TableArgs // by function
@@ -130,7 +135,7 @@ func flags(dst map[string]bool, xs []string) {
 func Merge(packs []*Pack) *Set {
 	s := &Set{Packs: packs, MethodCalls: map[string]MethodCall{}, Receivers: map[string]bool{}, Mounts: map[string]Mount{},
 		GlobalPrefix: map[string]bool{}, ClientGlobals: map[string]string{}, ClientFunctions: map[string]bool{},
-		Verbs: map[string]string{}, InstanceFactories: map[string]string{},
+		Verbs: map[string]string{}, InstanceFactories: map[string]string{}, TestClientMethods: map[string]bool{},
 		TableFunctions:  map[string]TableArgs{},
 		SchemaFunctions: map[string]bool{}, SchemaMethods: map[string]TableArgs{}, TableStringOps: map[string]TableStringOp{},
 		TableRefOps: map[string]TableStringOp{}, RelationalProp: map[string]bool{}, RelationalOps: Ops{},
@@ -138,6 +143,10 @@ func Merge(packs []*Pack) *Set {
 	var heuristics, hooks []string
 	for _, p := range packs {
 		s.HTTPWrappers = append(s.HTTPWrappers, p.HTTPWrappers...)
+		if t := p.TestClients; t != nil {
+			flags(s.TestClientMethods, t.Methods)
+			s.TestClientModules = append(s.TestClientModules, t.Modules...)
+		}
 		if r := p.ServerRoutes; r != nil {
 			s.ServerFrameworks = append(s.ServerFrameworks, r.Frameworks...)
 			s.ServerExtraDeps = appendNew(s.ServerExtraDeps, r.ExtraDeps...)
@@ -173,6 +182,10 @@ func Merge(packs []*Pack) *Set {
 			}
 			if h.URLKey != "" {
 				s.URLKey = h.URLKey
+			}
+			if e := h.RequestEvent; e != nil {
+				s.EventMethodKeys = appendNew(s.EventMethodKeys, e.MethodKeys...)
+				s.EventPathKeys = appendNew(s.EventPathKeys, e.PathKeys...)
 			}
 			if h.HeuristicReceiver != "" {
 				heuristics = append(heuristics, "(?:"+h.HeuristicReceiver+")")
@@ -303,6 +316,17 @@ func (s *Set) DecoratorMethod(cls, name string) (framework, method string, ok bo
 		if !slices.Contains(d.ClassDecorators, cls) {
 			continue
 		}
+		if m, found := d.Methods[name]; found {
+			return d.Framework, m, true
+		}
+	}
+	return "", "", false
+}
+
+// VerbDecorator finds the HTTP method of a method decorator of any decorator
+// rule (a controller read by its shape, under a class decorator of another name).
+func (s *Set) VerbDecorator(name string) (framework, method string, ok bool) {
+	for _, d := range s.Decorators {
 		if m, found := d.Methods[name]; found {
 			return d.Framework, m, true
 		}

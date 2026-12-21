@@ -59,6 +59,7 @@ type linker struct {
 	topSyms  []map[string]int32
 	quals    []map[string]int32
 	exported map[string][]symRef // top-level exported name → symbols (name-only lookup)
+	props    map[string][]symRef // object property name → functions object literals bind to it (propcalls.go)
 	resCache map[[2]string]resolution
 	other    map[int64]map[string]int64 // other snapshot file id → exported name → symbol id
 	paths    map[int64]string           // other snapshot symbol id → symbol_path
@@ -118,6 +119,9 @@ func (l *linker) run() (*linkOutput, error) {
 	if err := l.bindImports(); err != nil {
 		return nil, err
 	}
+	if err := l.collectProps(); err != nil {
+		return nil, err
+	}
 	for i := range l.facts {
 		if err := l.linkCalls(i); err != nil {
 			return nil, err
@@ -131,6 +135,11 @@ func (l *linker) run() (*linkOutput, error) {
 		return nil, err
 	}
 	l.linkHTTP(out)
+	if err := l.linkWrapCalls(out); err != nil {
+		return nil, err
+	}
+	l.resolveBuildConsts(out)
+	l.linkTargets(out)
 	l.linkTables(out)
 	for i, f := range l.facts {
 		for _, u := range f.unseen {
@@ -402,11 +411,12 @@ func (l *linker) otherSym(fileID int64, name string) (int64, error) {
 }
 
 type linkOutput struct {
-	edges  []edgeRow
-	unseen []unseenRow
-	routes []routeRow
-	http   []httpRow
-	tables []tableRow
+	edges   []edgeRow
+	unseen  []unseenRow
+	routes  []routeRow
+	http    []httpRow
+	tables  []tableRow
+	targets []targetRow
 }
 
 func dedupeEdges(in []edgeRow) []edgeRow {

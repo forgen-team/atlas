@@ -116,3 +116,34 @@ func TestDedupeEdgesKeepsEachDBOp(t *testing.T) {
 		t.Errorf("db edges kept %v, want [select insert]", ops)
 	}
 }
+
+// Columns several tables share are often a const object spread into each
+// table ({ ...common, own: … }); its columns belong to every such table.
+const drizzleSpreadTS = `import { pgTable, bigint, varchar, integer } from 'drizzle-orm/pg-core'
+const base = {
+  pk: bigint('pk', { mode: 'number' }).primaryKey(),
+} as const
+const lineCommon = {
+  ...base,
+  code: varchar('code').notNull(),
+  qty: integer('qty'),
+} as const
+export const lines = pgTable('lines', {
+  ...lineCommon,
+  note: varchar('note'),
+  ...unknownImported,
+})
+export const savedLines = pgTable('saved_lines', { ...lineCommon })
+`
+
+func TestDrizzleSpreadColumns(t *testing.T) {
+	f := analyzeSnippet(t, "schema.ts", drizzleSpreadTS)
+	for table, want := range map[string][]string{
+		"lines":       {"pk pk=true nn=false ref=.", "code pk=false nn=true ref=.", "qty pk=false nn=false ref=.", "note pk=false nn=false ref=."},
+		"saved_lines": {"pk pk=true nn=false ref=.", "code pk=false nn=true ref=.", "qty pk=false nn=false ref=."},
+	} {
+		if got := columnsOf(f, table); !slices.Equal(got, want) {
+			t.Errorf("%s columns\n got %q\nwant %q", table, got, want)
+		}
+	}
+}

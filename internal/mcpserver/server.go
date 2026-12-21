@@ -46,6 +46,7 @@ Before you change code:
 3. business_rules shows business rules (policy cards) and their evidence grade (code=confirmed by code, doc=matches documents, inferred=inferred).
 4. ask returns an answer that cites evidence. Whether AI is used follows atlas's outbound-sending settings and consent; when it is off you get only the evidence pack.
 5. journeys finds user journeys that start at a screen, by business name.
+6. After you change code, other_repos takes the changed files with their changed lines and returns the code of other repositories tied to them (who calls the API, which API is called, who uses the table). search_code and read_code look into every indexed repository, also those not open here.
 A result is "one summary line + JSON"; long lists return only the top N and the total. Raise limit to see more (at most 50).
 With several workspaces, choose one with the workspace argument (name or id).`
 
@@ -59,6 +60,8 @@ func New(opts Options) *Server {
 	s.mcp = mcp.NewServer(&mcp.Implementation{Name: "atlas", Title: "atlas", Version: version}, &mcp.ServerOptions{Instructions: instructions})
 	s.addFindCode()
 	s.addImpact()
+	s.addOtherRepos()
+	s.addCode()
 	s.addBusinessRules()
 	s.addAsk()
 	s.addJourneys()

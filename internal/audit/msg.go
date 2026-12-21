@@ -13,6 +13,11 @@ import "github.com/forgen-team/atlas/internal/i18n"
 func init() {
 	i18n.Register(map[string]i18n.Msg{
 		// shared
+		"srv.audit.ask.label":       {En: "Question impact recall (real PR titles)", Ko: "질문 영향 재현율(실제 PR 제목)"},
+		"srv.audit.ask.definition":  {En: "Ask a merged PR's title as the impact question (no file given) and measure the share of the PR's changed code files (indexed ones) the answer lists — the targets found from the words and what the analysis reaches from them. Measures the whole question path on questions nobody wrote for it", Ko: "병합된 PR 의 제목을 영향 질문으로 넣었을 때(파일은 주지 않음), PR 이 바꾼 코드 파일(색인된 것) 중 답이 보여 주는 비율 — 낱말로 찾은 대상과 거기서 분석이 닿은 곳. 누가 맞춰 쓴 질문이 아니라서 질문 경로 전체의 실제 성능을 잰다"},
+		"srv.audit.ask.condition":   {En: "Latest %d merged PRs with a descriptive title, rotating across repositories (up to %d changed files; merges, back-merges and reverts left out; ticket keys and tags cut from the title) · impact defaults (depth %d) · co-change before the PR's merge · no external LLM", Ko: "설명이 있는 제목의 최근 병합 PR %d개, 저장소별로 돌아가며(바뀐 파일 %d개 이하, 병합·백머지·되돌리기 제외, 제목의 티켓 키·태그는 뺌) · 영향 기본값(깊이 %d) · 함께 바뀜은 PR 병합 전으로 · 외부 LLM 없음"},
+		"srv.audit.ask.display":     {En: " · %d/%d PRs with a file found · %d with no target", Ko: " · 파일을 하나라도 찾은 PR %d/%d · 대상 못 찾음 %d"},
+		"srv.audit.ask.no_match":    {En: "No merged PR with a descriptive title matches the conditions", Ko: "조건에 맞는 설명 있는 제목의 병합 PR 이 없음"},
 		"srv.audit.no_data":         {En: "No data", Ko: "자료 없음"},
 		"srv.audit.error":           {En: "Error", Ko: "오류"},
 		"srv.audit.no_linked_pr":    {En: "No PRs linked to merge commits (needs a PR connector and a local repository)", Ko: "병합 커밋과 연결된 PR 이 없음(PR 커넥터·로컬 저장소 필요)"},

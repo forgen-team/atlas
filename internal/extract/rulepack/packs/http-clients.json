@@ -1,7 +1,7 @@
 {
-  "schema": 3,
+  "schema": 5,
   "name": "http-clients",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "language": "javascript",
   "description": "axios, ky, ofetch / $fetch, fetch and Nuxt useFetch calls, client instances with their base URL, clients from hooks (const { get } = useApi()) and SWR keys (useSWR('/api/user', fetcher))",
   "httpClients": {
@@ -16,6 +16,7 @@
     "requestProperty": "request",
     "methodKey": "method",
     "urlKey": "url",
+    "requestEvent": { "methodKeys": ["httpMethod", "method"], "pathKeys": ["path", "url"] },
     "instanceFactories": { "create": "prefixUrl", "extend": "prefixUrl" },
     "heuristicReceiver": "(?i)(api|http|client|request|axios|fetcher)$",
     "clientHooks": "(?i)^use\\w*(api|http|client)$"

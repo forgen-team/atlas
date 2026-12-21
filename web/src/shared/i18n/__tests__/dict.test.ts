@@ -26,6 +26,31 @@ describe("화면 문구 사전", () => {
     }
   });
 
+  // 영어는 개수가 1이면 단수 — {count} 뒤(세 낱말 안)에 복수 명사가 오는 문구는 글자 하나가 아니라 { one, other } 로 쓴다(pick 이 count 로 고른다).
+  // "1 problems" 같은 문구를 화면마다 따로 고치지 않고 사전 규칙 하나로 막는다
+  const NOT_PLURAL = new Set(["is", "this", "was", "has", "does", "its", "us", "yes", "across", "status", "analysis", "as"]);
+  /** 낱말들 중 복수 명사(끝이 s, ss·위 낱말 제외)가 있나 */
+  const plural = (words: string) => words.trim().split(" ").some((w) => w.endsWith("s") && !w.endsWith("ss") && !NOT_PLURAL.has(w));
+  it.each(Object.entries(areas))("%s: 영어 {count} 뒤 복수 명사는 단수형(one)을 함께 둔다", (_area, dict) => {
+    const bad: string[] = [];
+    for (const [key, entry] of Object.entries(dict.en as Record<string, Entry>)) {
+      // 이미 { one, other } 면 두 글이 달라야 한다(복수형을 그대로 베낀 one 금지)
+      if (typeof entry !== "string") { if (entry.one === entry.other) { bad.push(`${key}: one = other`); } continue; }
+      const text = entry;
+      const m = text.match(/\{count\}((?: [a-z-]+){1,3})/);
+      if (!m) { continue; }
+      if (plural(m[1]!)) { bad.push(`${key}: ${text}`); }
+    }
+    expect(bad).toEqual([]);
+  });
+
+  it("영어 복수형 고르기: 1이면 one, 0·2 는 other", () => {
+    expect(tIn("en", "impact.problems.count", { count: 1 })).toBe("1 problem");
+    expect(tIn("en", "impact.problems.count", { count: 2 })).toBe("2 problems");
+    expect(tIn("en", "impact.problems.count", { count: 0 })).toBe("0 problems");
+    expect(tIn("ko", "impact.problems.count", { count: 1 })).toBe("문제 1건");
+  });
+
   it("영역끼리 키가 겹치지 않는다", () => {
     const seen = new Map<string, string>();
     for (const [area, dict] of Object.entries(areas)) {

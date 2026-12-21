@@ -70,8 +70,7 @@ func (s searcher) latestCommit(ctx context.Context, f flow.Feature, p flow.Featu
 		Quote: fmt.Sprintf("Person to tell about %s: %s (%d commits to its files in the last 30 days). Latest commit: %s",
 			f.Name, p.Name, p.Commits, subject),
 		Anchor: evidence.Anchor{ContentVersion: sha}, DerivedFrom: "history", State: evidence.StateLive, CapturedAt: at}
-	if err := evidence.Save(ctx, s.db, &ev); err != nil {
-		return evidence.Evidence{}, false, err
-	}
+	// Not saved here: a pack only reads (atlas mcp opens the workspace
+	// read-only), and a card saves what it cites (saveEvidence).
 	return ev, true, nil
 }

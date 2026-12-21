@@ -7,9 +7,12 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 	"unicode/utf8"
 
+	"github.com/forgen-team/atlas/internal/coverage"
 	"github.com/forgen-team/atlas/internal/evidence"
+	"github.com/forgen-team/atlas/internal/i18n"
 	"github.com/forgen-team/atlas/internal/id"
 )
 
@@ -40,6 +43,9 @@ type Turn struct {
 	// of them after 카드로 저장 (cardId).
 	AskedUnknowns []int  `json:"askedUnknowns"`
 	CreatedAt     string `json:"createdAt"`
+	// Coverage is what code the pack's snapshots read and did not, worked
+	// out when the turn is served (not stored).
+	Coverage *coverage.Coverage `json:"coverage,omitempty"`
 }
 
 const titleRunes = 80
@@ -172,13 +178,99 @@ func turns(ctx context.Context, db evidence.DB, where string, args ...any) ([]Tu
 		return nil, err
 	}
 	rows.Close()
+	byGroup := map[string]*coverage.Coverage{}
 	for i := range out {
 		var err error
 		if out[i].AskedUnknowns, err = askedUnknowns(ctx, db, out[i].ID); err != nil {
 			return nil, err
 		}
+		g := out[i].Pack.SnapshotGroup
+		c, ok := byGroup[g]
+		if !ok {
+			if c, err = coverage.ForSnapshots(ctx, db, splitGroup(g), time.Now()); err != nil {
+				return nil, err
+			}
+			byGroup[g] = c
+		}
+		out[i].Coverage = c
 	}
 	return out, nil
+}
+
+// ErrRetrying: the failed turn is already being asked again (another
+// window pressed [다시 시도] first). HTTP 409.
+var ErrRetrying = errors.New("this question is already being asked again")
+
+// retrying is ErrRetrying with the screen line in the server language.
+type retrying struct{}
+
+func (retrying) Error() string        { return i18n.T("srv.ask.retrying") }
+func (retrying) Is(target error) bool { return target == ErrRetrying }
+
+// retryHold is how long a claim on a failed turn holds: a request that
+// stopped without storing (the server went down) frees it after this.
+const retryHold = 10 * time.Minute
+
+// claimFailedTurn marks a failed turn (mode error) of the thread as being
+// asked again, so a second retry at once is refused. It returns the claim
+// ("" when the turn is not a failed one of this thread: nothing to replace)
+// or ErrRetrying when another request holds it.
+func claimFailedTurn(ctx context.Context, db *sql.DB, threadID, turnID string) (string, error) {
+	claim := id.Now()
+	res, err := db.ExecContext(ctx, `UPDATE ask_turns SET answer_json = json_set(answer_json, '$.retrying', ?)
+		WHERE id = ? AND thread_id = ? AND json_extract(answer_json, '$.mode') = '`+ModeError+`'
+		AND (json_extract(answer_json, '$.retrying') IS NULL OR json_extract(answer_json, '$.retrying') < ?)`,
+		claim, turnID, threadID, id.Time(time.Now().Add(-retryHold)))
+	if err != nil {
+		return "", fmt.Errorf("ask: claim failed turn: %w", err)
+	}
+	if n, err := res.RowsAffected(); err != nil || n == 1 {
+		return claim, err
+	}
+	var held int
+	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM ask_turns WHERE id = ? AND thread_id = ? AND json_extract(answer_json, '$.mode') = '`+ModeError+`'`,
+		turnID, threadID).Scan(&held); err != nil {
+		return "", fmt.Errorf("ask: claim failed turn: %w", err)
+	}
+	if held > 0 {
+		return "", retrying{}
+	}
+	return "", nil
+}
+
+// releaseFailedTurn gives a claim back when the retry stopped before its
+// new turn was stored.
+func releaseFailedTurn(ctx context.Context, db *sql.DB, turnID, claim string) error {
+	_, err := db.ExecContext(ctx, `UPDATE ask_turns SET answer_json = json_remove(answer_json, '$.retrying')
+		WHERE id = ? AND json_extract(answer_json, '$.retrying') = ?`, turnID, claim)
+	return err
+}
+
+// dropFailedTurn removes the failed turn this retry claimed, and its
+// prediction record, and returns the turn's created_at: the new turn takes
+// it so it stays where the failed one was in the conversation. When the
+// claim is no longer this one's (it lapsed and another retry took the turn)
+// it is ErrRetrying and nothing changes.
+func dropFailedTurn(ctx context.Context, db evidence.DB, threadID, turnID, claim string) (string, error) {
+	const failed = `SELECT id FROM ask_turns WHERE id = ? AND thread_id = ? AND json_extract(answer_json, '$.mode') = '` + ModeError + `' AND json_extract(answer_json, '$.retrying') = ?`
+	var at string
+	switch err := db.QueryRowContext(ctx, `SELECT created_at FROM ask_turns WHERE id IN (`+failed+`)`, turnID, threadID, claim).Scan(&at); {
+	case errors.Is(err, sql.ErrNoRows):
+		return "", retrying{}
+	case err != nil:
+		return "", fmt.Errorf("ask: drop failed turn: %w", err)
+	}
+	if _, err := db.ExecContext(ctx, `DELETE FROM learning_events WHERE kind = 'prediction_diff' AND ref_id IN (`+failed+`)`, turnID, threadID, claim); err != nil {
+		return "", fmt.Errorf("ask: drop failed turn: %w", err)
+	}
+	res, err := db.ExecContext(ctx, `DELETE FROM ask_turns WHERE id IN (`+failed+`)`, turnID, threadID, claim)
+	if err != nil {
+		return "", fmt.Errorf("ask: drop failed turn: %w", err)
+	}
+	if n, err := res.RowsAffected(); err != nil || n != 1 {
+		return "", errors.Join(err, retrying{})
+	}
+	return at, nil
 }
 
 // DeleteThread removes a conversation, its turns and their prediction

@@ -164,6 +164,38 @@ describe("설정 › 수집 › 작업 공간 (S)", () => {
     await waitFor(() => expect(screen.getByRole("switch", { name: "맥이 이 작업 공간을 모음" })).not.toBeChecked());
   });
 
+  it("저장소 줄 [기준 브랜치]: 그 폴더의 브랜치(기본 먼저)에서 골라 저장하고, 줄에 기준이 보인다", async () => {
+    let base = "";
+    const calls = local({
+      "GET /v1/workspaces/ws1/sources": () => ({ body: { sources: [{ ...GIT, base: base || undefined }, JIRA] } }),
+      "GET /v1/workspaces/ws1/sources/src1/branches": { branches: ["develop", "main", "feature/x"], default: "main", base: "" },
+      "PUT /v1/workspaces/ws1/sources/src1/base": (c: Call) => { base = (c.body as { base: string }).base; return { body: { base } }; },
+    });
+    renderApp("/settings/collect/ws1");
+    const repos = within(await screen.findByRole("list", { name: "저장소" }));
+    fireEvent.click(repos.getByRole("button", { name: "acme-auth-backend 기준 브랜치 정하기" }));
+    const trigger = await screen.findByRole("combobox", { name: "기준 브랜치" });
+    expect(trigger).toHaveTextContent("지정 안 함(기록 안 함)");
+    fireEvent.click(trigger);
+    const menu = within(document.getElementById(trigger.getAttribute("aria-controls") ?? "")!);
+    expect(menu.getAllByRole("option").map((o) => o.textContent)).toEqual(["지정 안 함(기록 안 함)", "main", "develop", "feature/x"]);
+    fireEvent.click(menu.getByRole("option", { name: "main" }));
+    fireEvent.click(screen.getByRole("button", { name: "저장" }));
+    expect(await screen.findByText("acme-auth-backend 기준 브랜치를 저장했어요")).toBeInTheDocument();
+    expect(calls.find((c) => c.method === "PUT")?.body).toEqual({ base: "main" });
+    expect(await screen.findByText(/기준 브랜치 main/)).toBeInTheDocument();
+    expect(repos.getByRole("button", { name: "acme-auth-backend 기준 브랜치 바꾸기" })).toBeInTheDocument();
+  });
+
+  it("Witems 구성을 따르면 기준 브랜치도 Witems 가 정한다(줄 끝 버튼 없음)", async () => {
+    local({ "GET /v1/workspaces/ws1/sources": { sources: [{ ...GIT, base: "develop" }, JIRA] } }, { ...LINKED, planAppliedAt: "2026-11-26T05:00:00Z" });
+    renderApp("/settings/collect/ws1");
+    const repos = within(await screen.findByRole("list", { name: "저장소" }));
+    expect(repos.getByText(/기준 브랜치 develop/)).toBeInTheDocument();
+    await screen.findByText(/Witems 에서 고른 구성을 따라요/);
+    expect(repos.queryByRole("button", { name: /acme-auth-backend 기준 브랜치/ })).toBeNull();
+  });
+
   it("Witems 구성을 따르면 스위치를 잠근다(일시 중지는 Witems 에서)", async () => {
     local({}, { ...LINKED, planAppliedAt: "2026-11-26T05:00:00Z" });
     renderApp("/settings/collect/ws1");

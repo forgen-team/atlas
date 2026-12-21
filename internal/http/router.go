@@ -16,6 +16,7 @@ import (
 
 	"github.com/forgen-team/atlas/internal/collectnow"
 	"github.com/forgen-team/atlas/internal/i18n"
+	"github.com/forgen-team/atlas/internal/impactask"
 	"github.com/forgen-team/atlas/internal/jsonx"
 	"github.com/forgen-team/atlas/internal/workspace"
 )
@@ -54,6 +55,9 @@ type RouterDependencies struct {
 	// Setup tells GET /v1/today-cards first-use steps ① ② in the Witems app;
 	// nil takes it from Import when Import implements CollectionSetup.
 	Setup CollectionSetup
+	// ImpactMac sends the branch and PR analyses of 변경 영향 묻기 to the Mac
+	// (the Witems app: a full copy has no repository); nil otherwise.
+	ImpactMac impactask.Mac
 }
 
 // Link is a build-tagged feature that mounts its own routes, so a build
@@ -122,7 +126,7 @@ func NewRouter(deps RouterDependencies) http.Handler {
 				today.hint = deps.Link.TodayHint
 			}
 			r.Get("/today-cards", today.serve)
-			workspaceRoutes(r, deps.Workspaces, deps.Link, deps.CollectNow)
+			workspaceRoutes(r, deps.Workspaces, deps.Link, deps.CollectNow, deps.ImpactMac)
 		}
 	})
 

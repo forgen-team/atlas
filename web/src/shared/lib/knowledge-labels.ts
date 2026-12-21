@@ -119,3 +119,14 @@ export function policyCountLabel(total: number, confirmed: number | undefined): 
   const done = confirmed ?? 0;
   return t("common.policy_count", { count: total, done, todo: total - done });
 }
+
+/**
+ * 규칙 제목에서 앞머리 코드 이름을 뺀다: "receipt.detail 수정: 「…」 안내" → "수정: 「…」 안내".
+ * 사람이 읽는 문구(「…」 또는 " — " 뒤)가 있을 때만 — 없으면 코드 이름이 유일한 단서라 그대로 둔다.
+ */
+export function plainRuleTitle(title: string): string {
+  const m = /^[A-Za-z0-9_.\-/]+(?: [A-Za-z0-9_.\-/]+)* (?=[가-힣])(.*)$/.exec(title);
+  if (!m) { return title; }
+  const rest = m[1];
+  return /「.*[가-힣].*」| — .*[가-힣]/.test(rest) ? rest : title;
+}

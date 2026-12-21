@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/forgen-team/atlas/internal/connector/git"
+	"github.com/forgen-team/atlas/internal/extract"
 	"github.com/forgen-team/atlas/internal/jobs"
 	"github.com/forgen-team/atlas/internal/store"
 	wsmigrations "github.com/forgen-team/atlas/migrations/workspace"
@@ -300,6 +301,72 @@ func TestSyncJobsAreIdempotent(t *testing.T) {
 	list, err := List(ctx, db)
 	if err != nil || len(list) != 2 {
 		t.Fatalf("list: %d err=%v", len(list), err)
+	}
+}
+
+// After the extractor version moves, a sync of sources whose tips have not
+// moved still runs their snapshot jobs again: they reuse the snapshots and
+// queue extract jobs at the current version, so no source keeps an index
+// of the old version (the HTTP links read only current-version indexes).
+func TestSyncReextractsAfterExtractorUpgrade(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	app, lib := fixture(t)
+	db := openDB(t)
+	for _, p := range []string{app, lib} {
+		if _, _, err := git.Register(ctx, db, "ws", p); err != nil {
+			t.Fatal(err)
+		}
+	}
+	runner := jobs.NewRunner(db, map[string]jobs.Handler{JobKind: JobHandler}, 2)
+	if err := runner.Start(ctx); err != nil {
+		t.Fatal(err)
+	}
+	defer runner.Stop()
+	syncAll := func() []string {
+		t.Helper()
+		js, err := Sync(ctx, db, runner, "ws")
+		if err != nil || len(js) != 2 {
+			t.Fatalf("sync: %d jobs err=%v", len(js), err)
+		}
+		ids := []string{js[0].ID, js[1].ID}
+		if _, err := runner.Wait(ctx, ids); err != nil {
+			t.Fatal(err)
+		}
+		return ids
+	}
+	// the first sync and its extractions ran under an older extractor
+	extractVersion = "older"
+	first := syncAll()
+	extractVersion = extract.Version
+	if _, err := db.Exec(`UPDATE jobs SET input_hash = input_hash || '-older', state = ? WHERE kind = ?`,
+		jobs.Done, extract.JobKind); err != nil {
+		t.Fatal(err)
+	}
+	second := syncAll()
+	if second[0] == first[0] || second[1] == first[1] {
+		t.Fatalf("sync after the upgrade reused the old jobs %v", second)
+	}
+	if n := count(t, db, `SELECT COUNT(*) FROM snapshots WHERE status = 'done'`); n != 2 {
+		t.Errorf("snapshots = %d, want 2 (reused)", n)
+	}
+	rows, err := db.Query(`SELECT id FROM snapshots`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var snaps []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			t.Fatal(err)
+		}
+		snaps = append(snaps, id)
+	}
+	rows.Close()
+	for _, id := range snaps {
+		if n := count(t, db, `SELECT COUNT(*) FROM jobs WHERE kind = '`+extract.JobKind+`' AND input_hash = '`+extract.InputHash(id)+`' AND state = 'queued'`); n != 1 {
+			t.Errorf("snapshot %s: %d current-version extract jobs queued, want 1", id, n)
+		}
 	}
 }
 

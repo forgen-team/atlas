@@ -100,9 +100,13 @@ func dayStart(t time.Time) string {
 	return id.Time(time.Date(y, m, d, 0, 0, 0, 0, t.Location()))
 }
 
-// Today counts the calls and API-equivalent cost since local midnight.
+// Today counts the calls since local midnight and the cost that is billed per
+// call: the gateway runs a logged-in Claude subscription (its cost_usd is a
+// price-table estimate, nothing is charged), so its calls count against the
+// daily call cap only, not the dollar cap (owner 2026-12-14).
 func Today(ctx context.Context, db evidence.DB, now time.Time) (calls int, costUSD float64, err error) {
-	err = db.QueryRowContext(ctx, `SELECT COUNT(*), COALESCE(SUM(cost_usd), 0) FROM llm_calls WHERE at >= ?`, dayStart(now)).Scan(&calls, &costUSD)
+	err = db.QueryRowContext(ctx, `SELECT COUNT(*), COALESCE(SUM(CASE WHEN provider = ? THEN 0 ELSE cost_usd END), 0) FROM llm_calls WHERE at >= ?`,
+		llm.ProviderGateway, dayStart(now)).Scan(&calls, &costUSD)
 	if err != nil {
 		return 0, 0, fmt.Errorf("egress: today's usage: %w", err)
 	}

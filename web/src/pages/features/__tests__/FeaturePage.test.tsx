@@ -1,5 +1,5 @@
 import { fireEvent, screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { mockApi, renderApp } from "@/src/test/api";
 import type { PackFlow } from "@/src/pages/ask/api";
 import type { FeatureDetail, FeatureImpact } from "../api";
@@ -13,12 +13,12 @@ describe("기능 페이지 `/features/:id`", () => {
   it("흐름도가 숨긴 단계는 다른 화면으로 가지 않고 같은 자리에서 펼친다", async () => {
     mockApi(featureApi({ "GET /v1/workspaces/ws1/features/orders": { ...ORDERS, chart: SHOWN, chartFull: FULL } }));
     renderApp("/features/orders");
-    const more = await screen.findByRole("button", { name: "2단계 더 보기" });
+    const more = await screen.findByRole("button", { name: "호출 2개 더 보기" });
     expect(screen.queryByText("chargeCard")).toBeNull();
     fireEvent.click(more);
     expect(await screen.findByText("chargeCard")).toBeInTheDocument();
     expect(screen.getByText("sendReceipt")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /단계 더 보기/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /호출 \d+개 더 보기/ })).toBeNull();
     expect(screen.queryByRole("link", { name: /지도/ })).toBeNull();
   });
 
@@ -50,6 +50,79 @@ describe("기능 페이지 `/features/:id`", () => {
     // 표·파일 이름은 나누지 않는다
     expect(screen.getByText("order_tokens")).toHaveAttribute("data-flow-name");
     expect(access.closest("button")).toHaveAttribute("title", "TokenService.issueAccessToken\nsrc/routes/orders.ts");
+  });
+
+  it("기능 설명이 있으면 요약과 묻는 꼴 소제목별 설명을 보이고, 한 화면 설명은 읽지 않는다", async () => {
+    const withJourney: FeatureDetail = {
+      ...ORDERS,
+      journeys: [{ id: "j1", name: "주문 저장", file: "fe:src/Order.vue", routes: ["be:POST /orders"] }],
+      explanation: { summary: "주문을 받아 저장하는 기능이에요.", generatedAt: "2026-12-20T00:00:00Z",
+        sections: [{ q: "언제 막혀요?", text: "재고가 없으면 주문을 막아요.", journeys: ["j1"], locations: [] }] },
+    };
+    const calls = mockApi(featureApi({ "GET /v1/workspaces/ws1/features/orders": withJourney }));
+    renderApp("/features/orders");
+    expect(await screen.findByText("주문을 받아 저장하는 기능이에요.")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "언제 막혀요?" })).toBeInTheDocument();
+    expect(screen.getByText("재고가 없으면 주문을 막아요.")).toBeInTheDocument();
+    expect(screen.queryByText(/화면을 따라가면/)).toBeNull();
+    // 요약이 머리말 한 줄을 대신한다(같은 요약을 두 번 보이지 않게)
+    expect(screen.queryByText("주문을 받아 저장한다")).toBeNull();
+    expect(calls.some((c) => c.url.includes("/journeys/"))).toBe(false);
+  });
+
+  it("소제목이 없는 기능 설명은 없는 것으로 보고 머리말·한 화면 설명을 그대로 둔다", async () => {
+    mockApi(featureApi({ "GET /v1/workspaces/ws1/features/orders": { ...ORDERS, explanation: { summary: "", sections: [], generatedAt: "" } } }));
+    renderApp("/features/orders");
+    expect(await screen.findByText("주문을 받아 저장한다")).toBeInTheDocument();
+  });
+
+  it("기능 설명 소제목마다 근거(여정 이름·코드 위치)와 만든 시각을 보이고, 코드가 바뀌었으면 알리고 다시 만들 수 있다", async () => {
+    const f: FeatureDetail = {
+      ...ORDERS,
+      journeys: [{ id: "j1", name: "주문 저장", named: true, file: "fe:src/Order.vue", routes: ["be:POST /orders"] },
+        { id: "j2", name: "주문 저장", named: true, file: "fe:src/OrderModal.vue", routes: ["be:POST /orders"] }],
+      explanation: { summary: "주문을 받아 저장하는 기능이에요.", generatedAt: "2026-12-20T00:00:00Z",
+        sections: [{ q: "언제 막혀요?", text: "재고가 없으면 주문을 막아요.", journeys: ["j1", "j2"], locations: ["fe/src/Order.vue:42", "fe/src/Order.vue:50"] }] },
+      explanationStatus: { makeable: true, stale: true },
+    };
+    const calls = mockApi(featureApi({ "GET /v1/workspaces/ws1/features/orders": f, "POST /v1/workspaces/ws1/features/orders/explain": { done: 1 } }));
+    renderApp("/features/orders");
+    await screen.findByText("재고가 없으면 주문을 막아요.");
+    const from = within(screen.getByText("근거").parentElement!);
+    expect(from.getByText("주문 저장")).toBeInTheDocument();
+    expect(from.getByText("Order.vue:42·50")).toHaveAttribute("title", "fe/src/Order.vue:42\nfe/src/Order.vue:50");
+    expect(screen.getByText(/만듦$/)).toBeInTheDocument();
+    expect(screen.getByText("그 뒤 코드가 바뀌었어요")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "다시 만들기(AI)" }));
+    await vi.waitFor(() => expect(calls.some((c) => c.method === "POST" && c.url.endsWith("/features/orders/explain"))).toBe(true));
+  });
+
+  it("지금 코드와 같은 입력에서 만든 설명이면 다시 만들기 버튼도 낡음 표시도 없다", async () => {
+    const f: FeatureDetail = {
+      ...ORDERS,
+      explanation: { summary: "요약", generatedAt: "2026-12-20T00:00:00Z", sections: [{ q: "무엇을 해요?", text: "주문을 저장해요.", journeys: [], locations: [] }] },
+      explanationStatus: { makeable: false, stale: false },
+    };
+    mockApi(featureApi({ "GET /v1/workspaces/ws1/features/orders": f }));
+    renderApp("/features/orders");
+    await screen.findByText("주문을 저장해요.");
+    expect(screen.queryByText("근거")).toBeNull();
+    expect(screen.queryByText("그 뒤 코드가 바뀌었어요")).toBeNull();
+    expect(screen.queryByRole("button", { name: /다시 만들기/ })).toBeNull();
+  });
+
+  it("설명이 없고 만들 수 있으면 한 화면 설명 버튼 대신 기능 설명 만들기 버튼 하나만 둔다", async () => {
+    const f: FeatureDetail = {
+      ...ORDERS,
+      journeys: [{ id: "j1", name: "주문 저장", file: "fe:src/Order.vue", routes: ["be:POST /orders"] }],
+      explanationStatus: { makeable: true, stale: false },
+    };
+    mockApi(featureApi({ "GET /v1/workspaces/ws1/features/orders": f, "GET /v1/workspaces/ws1/journeys/j1": { journey: { id: "j1" }, narration: null } }));
+    renderApp("/features/orders");
+    expect(await screen.findByRole("button", { name: "기능 설명 만들기(AI)" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /업무 말로 풀어 보기/ })).toBeNull();
+    // 본문 없는 「화면을 따라가면」 소제목을 남기지 않는다(재감사 F-6)
+    expect(screen.queryByText(/화면을 따라가면/)).toBeNull();
   });
 
   it("#code 로 오면(영향 결과의 파일 링크) 접힌 코드 위치를 편다", async () => {

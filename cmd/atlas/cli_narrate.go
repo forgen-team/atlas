@@ -10,6 +10,7 @@ import (
 	"strings"
 	"text/tabwriter"
 
+	"github.com/forgen-team/atlas/internal/egress"
 	"github.com/forgen-team/atlas/internal/id"
 	"github.com/forgen-team/atlas/internal/jobs"
 	"github.com/forgen-team/atlas/internal/narrate"
@@ -27,6 +28,7 @@ func init() {
 		})
 	registerJob(narrate.JobKind, func(dataDir string) jobs.Handler { return narrate.JobHandler(secrets.New(dataDir)) })
 	registerJob(narrate.JourneyJobKind, func(dataDir string) jobs.Handler { return narrate.JourneyJobHandler(secrets.New(dataDir)) })
+	registerJob(narrate.FeatureGroupsJobKind, func(dataDir string) jobs.Handler { return narrate.FeatureGroupsJobHandler(secrets.New(dataDir)) })
 }
 
 func narrateCLI(ctx context.Context, m *workspace.Manager, ref string, args []string, out io.Writer) error {
@@ -36,6 +38,9 @@ func narrateCLI(ctx context.Context, m *workspace.Manager, ref string, args []st
 	limit := fs.Int("limit", 0, "target cap per point (0 = all)")
 	preview := fs.Bool("preview", false, "estimate only, send nothing")
 	runs := fs.Bool("runs", false, "measured totals so far")
+	journeys := fs.Bool("journeys", false, "narrate the pending user journeys (all, or --limit)")
+	features := fs.Bool("features", false, "explain the features whose explanation is missing or stale (all, or --limit)")
+	only := fs.String("only", "", "with --features: feature ids (comma separated)")
 	if err := fs.Parse(args); err != nil || fs.NArg() > 0 || *limit < 0 {
 		return errUsage
 	}
@@ -52,6 +57,10 @@ func narrateCLI(ctx context.Context, m *workspace.Manager, ref string, args []st
 		return err
 	}
 	switch {
+	case *journeys:
+		return runJourneyJob(ctx, ws, *limit, out)
+	case *features:
+		return runFeatureNarration(ctx, ws, *limit, *only, out)
 	case *runs:
 		list, err := narrate.Runs(ctx, ws.DB())
 		if err != nil {
@@ -141,4 +150,62 @@ func pointLabel(point, stored string) string {
 		return i18n.T(k)
 	}
 	return stored
+}
+
+// runFeatureNarration explains the pending features in this process.
+func runFeatureNarration(ctx context.Context, ws *workspace.Workspace, limit int, only string, out io.Writer) error {
+	dir, err := dataDirOf(ws.DB())
+	if err != nil {
+		return err
+	}
+	var ids []string
+	if only != "" {
+		ids = strings.Split(only, ",")
+	}
+	r, err := narrate.NarrateFeatures(ctx, ws.DB(), egress.New(ws.DB(), secrets.New(dir)), limit, ids)
+	if err != nil {
+		return err
+	}
+	fmt.Fprintf(out, "features: pending %d, done %d, failed %d, skipped %d\n", r.Pending, r.Done, r.Failed, r.Skipped)
+	if r.Stopped != nil {
+		return r.Stopped
+	}
+	return nil
+}
+
+// runJourneyJob narrates the pending user journeys in one job: all of them
+// (limit 0) or limit, instead of the per-collection cap.
+func runJourneyJob(ctx context.Context, ws *workspace.Workspace, limit int, out io.Writer) error {
+	in := narrate.JourneyJobInput{WorkspaceID: ws.ID, Limit: narrate.LimitAll}
+	if limit > 0 {
+		in.Limit = limit
+	}
+	j, _, err := ws.Jobs.Enqueue(ctx, narrate.JourneyJobKind, ws.ID, in, "cli:"+id.New())
+	if err != nil {
+		return err
+	}
+	done, err := ws.Jobs.Wait(ctx, []string{j.ID})
+	if err != nil {
+		return err
+	}
+	if done[0].State != jobs.Done {
+		return i18n.Errorf("narrate.failed", done[0].LastError)
+	}
+	var r narrate.JourneyAutoResult
+	if err := json.Unmarshal(done[0].Result, &r); err != nil {
+		return fmt.Errorf("job %s result: %w", j.ID, err)
+	}
+	if r.Skipped != "" {
+		fmt.Fprintf(out, i18n.T("narrate.journeys_skip"), r.Skipped)
+		return nil
+	}
+	stopped := ""
+	if r.Stopped != "" {
+		stopped = " — " + r.Stopped
+	}
+	fmt.Fprintf(out, i18n.T("narrate.journeys_done"), r.Pending, r.Done, r.Failed, r.Blocked, stopped)
+	for _, e := range r.Errors {
+		fmt.Fprintln(out, "  "+e)
+	}
+	return nil
 }

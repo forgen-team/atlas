@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Button } from "@wooo-jin/ui";
 import { describeError } from "@/src/shared/api/client";
@@ -9,20 +9,6 @@ import { useMoveFeature, useRenameGroup, type Feature, type FeatureGroup } from 
 
 /** 묶음 목록을 왼쪽 칸으로 둘 최소 폭 — 이보다 좁으면(셸 왼쪽 메뉴 옆 좁은 폭) 위쪽 줄로 올려 내용 칸 폭을 지킨다. */
 export const GROUPS_SIDE_MIN = 880;
-
-/** 요소 폭(ResizeObserver, 콜백 ref — 그리는 요소가 바뀌어도 따라간다). 없는 환경(jsdom)은 넓은 것으로 본다. */
-export function useWidth(): [(el: HTMLDivElement | null) => void, number] {
-  const [el, setEl] = useState<HTMLDivElement | null>(null);
-  const [width, setWidth] = useState(Number.POSITIVE_INFINITY);
-  useLayoutEffect(() => {
-    if (!el || typeof ResizeObserver === "undefined") { return; }
-    setWidth(el.getBoundingClientRect().width);
-    const ro = new ResizeObserver(([e]) => { if (e) { setWidth(e.contentRect.width); } });
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [el]);
-  return [setEl, width];
-}
 
 /** 기능 목록에서 고른 묶음(`?g=`) — 주소에 남아 뒤로 가기로 돌아온다. 없거나 모르는 id 면 첫 묶음. */
 export function useShownGroup(groups: FeatureGroup[]): FeatureGroup | undefined {
@@ -44,13 +30,15 @@ function countOf(g: FeatureGroup): number {
   return g.steps.length + g.other.length;
 }
 
-/** 묶음 목록: 넓으면 왼쪽 칸(본문 안 카드 — 셸 메뉴와 다른 모양), 좁으면 위쪽 줄. shown 이 없으면(답 화면) 고른 표시 없이. */
+/** 묶음 목록: 넓으면 왼쪽 칸(본문 안 카드 — 셸 메뉴와 다른 모양), 좁으면 위쪽 줄. shown 이 없으면 고른 표시 없이. */
 export function GroupList({ groups, shown, side }: { groups: FeatureGroup[]; shown?: string; side: boolean }) {
   const t = useT();
   return (
     <nav aria-label={t("features.groups.title")}
-      className={side ? "sticky top-4 self-start border border-line bg-canvas-elevated" : "min-w-0"}>
-      {side ? <h2 className="border-b border-line px-3 py-2 text-xs font-semibold text-fg-secondary">{t("features.groups.title")}</h2> : null}
+      className={side ? "sticky top-4 self-start border border-line bg-canvas-elevated" : "flex min-w-0 flex-wrap items-center gap-2"}>
+      {side ? (
+        <h2 className="border-b border-line px-3 py-2 text-xs font-semibold text-fg-secondary">{t("features.groups.title")}</h2>
+      ) : null}
       <ul className={side ? "flex flex-col py-1" : "flex flex-wrap gap-2"}>
         {groups.map((g) => {
           const on = g.id === shown;

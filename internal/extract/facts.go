@@ -13,6 +13,7 @@ type facts struct {
 	exports   map[string]string
 	reexports []reexport
 	calls     []call
+	propFns   []propFn
 	// refs: identifier name (import bindings and top-level names) → symbols using it.
 	refs map[string][]int32
 	// members: import binding local → names read on it (ns.x, ns.f(), a
@@ -22,13 +23,17 @@ type facts struct {
 	bare    map[string]bool
 	unseen  []unseenFact
 
-	routes    []routeFact
-	mounts    []mountFact
-	nestRoots []string // setGlobalPrefix values
-	clients   []clientDef
-	http      []httpFact
-	tables    []tableDef
-	tableStrs []tableStr // kysely-style string table references
+	routes      []routeFact
+	mounts      []mountFact
+	nestRoots   []string // setGlobalPrefix values
+	clients     []clientDef
+	http        []httpFact
+	wrappers    []exportedWrapper // top-level request wrappers other files may call (wrapimport.go)
+	wrapCalls   []wrapCall        // calls of imported names with a URL argument
+	buildConsts map[string]string // bundler placeholders and the paths they stand for (buildconst.go)
+	targets     []targetFact      // outside targets transports name (transport.go)
+	tables      []tableDef
+	tableStrs   []tableStr // kysely-style string table references
 	// ORM uses: modelUses name a schema model by its client accessor
 	// (prisma.user.findMany()), entityUses an entity class binding
 	// (getRepository(User).find()).
@@ -112,6 +117,8 @@ type symbol struct {
 	exported         bool
 	complexity       int // -1: not a function-like symbol
 	hash             string
+	returns          string // a function's return type when written as a type name (Svc, Promise<Svc> → Svc)
+	extends          bool   // a class extending another: it has methods it does not define
 }
 
 // importStmt is one module reference: import/export-from, require(), import().
@@ -139,7 +146,15 @@ type call struct {
 	base  string // member object identifier ("this" for this.x()), "" for plain calls
 	recv  string // declared or constructed type of the receiver (svc.m(), this.svc.m()), "" if unknown
 	isNew bool
+	// prop: name is an object property holding a function, called through
+	// a local alias (`const f = schema.print; f()`): resolved only by the
+	// property bindings of the repository (propFns), never as a bare name.
+	prop bool
 }
+
+// propFn: an object literal binds property prop to function name (an import
+// binding or a top-level name of the file): `{ printApiFunction: postX }`.
+type propFn struct{ prop, name string }
 
 type unseenFact struct {
 	line       int
@@ -195,6 +210,7 @@ type httpFact struct {
 	sym                 int32
 	viaInstance         bool   // client must be resolved to a clientDef for its base
 	prefix              string // put before a URL starting with "/" (httpWrappers prefix); not stored
+	test                bool   // a test's request to the app under test (testClients), kept apart from the app's calls
 }
 
 type tableDef struct {

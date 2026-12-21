@@ -143,10 +143,20 @@ type wrapperDef struct {
 	sym         int32
 	urlParam    int
 	methodParam int // -1: method fixed (method)
-	method      string
-	post        []urlPart // URL parts after the parameter
-	client      string
-	prefix      string // declared wrapper base (httpWrappers prefix)
+	// methodKey: the method is that key of the methodParam object
+	// (options.method ?? 'POST'), method its default
+	methodKey string
+	method    string
+	post      []urlPart // URL parts after the parameter
+	client    string
+	prefix    string // declared wrapper base (httpWrappers prefix)
+	test      bool   // a test helper around a test client (app.inject)
+	// a local wrapper — a function const declared inside another function
+	// (const send = (method, url) => app.inject({ method, url })), not a
+	// symbol (sym -1): its name, the block that declares it (calls of the
+	// name inside it are its calls) and its own function node
+	local         string
+	scope, fnNode int
 }
 
 // symParams lists a function symbol's parameter names by position ("" for
@@ -161,6 +171,12 @@ func (a *analyzer) symParams(sym int32) []string {
 	case "variable_declarator", "public_field_definition":
 		fn = a.field(decl, "value")
 	}
+	return a.fnParams(fn)
+}
+
+// fnParams lists a function node's parameter names by position ("" for
+// destructured ones).
+func (a *analyzer) fnParams(fn int) []string {
 	if fn < 0 {
 		return nil
 	}
@@ -191,11 +207,30 @@ func (a *analyzer) symParams(sym int32) []string {
 // path comes from one of its parameters — the URL is the parameter, or a
 // dynamic base followed by it (`${base}${path}`); a parameter further in
 // (`/customers/${id}`) is only an id. true means the call itself is not a fact.
-func (a *analyzer) noteWrapper(h httpFact, parts []urlPart, methodNode int) bool {
-	if h.sym < 0 || len(parts) == 0 {
+func (a *analyzer) noteWrapper(i int, h httpFact, parts []urlPart, methodNode int) bool {
+	if len(parts) == 0 {
 		return false
 	}
-	params := a.symParams(h.sym)
+	if h.sym >= 0 {
+		if w, ok := a.wrapperOf(a.symParams(h.sym), h, parts, methodNode); ok {
+			w.sym = h.sym
+			a.wrappers = append(a.wrappers, w)
+			return true
+		}
+	}
+	if fn, name, scope := a.localFunction(i); fn >= 0 {
+		if w, ok := a.wrapperOf(a.fnParams(fn), h, parts, methodNode); ok {
+			w.sym, w.local, w.scope, w.fnNode = -1, name, scope, fn
+			a.wrappers = append(a.wrappers, w)
+			return true
+		}
+	}
+	return false
+}
+
+// wrapperOf is the wrapper a function with params is when the URL parts
+// come from one of them (see noteWrapper).
+func (a *analyzer) wrapperOf(params []string, h httpFact, parts []urlPart, methodNode int) (wrapperDef, bool) {
 	index := func(n int) int {
 		if n <= 0 || (a.kind(n) != "identifier" && a.kind(n) != "shorthand_property_identifier") {
 			return -1
@@ -218,12 +253,60 @@ func (a *analyzer) noteWrapper(h httpFact, parts []urlPart, methodNode int) bool
 		if pi < 0 {
 			continue
 		}
-		w := wrapperDef{sym: h.sym, urlParam: pi, methodParam: index(methodNode), method: h.method, post: parts[k+1:], client: h.client, prefix: h.prefix}
+		w := wrapperDef{urlParam: pi, methodParam: index(methodNode), method: h.method, post: parts[k+1:], client: h.client, prefix: h.prefix, test: h.test}
 		if k == 1 && w.client == "" {
 			w.client = baseClient(a.baseHint(parts[0].node, 0))
 		}
-		a.wrappers = append(a.wrappers, w)
-		return true
+		return w, true
+	}
+	return wrapperDef{}, false
+}
+
+// localFunction is the innermost function around node i when it is a
+// named function declared inside another function and not a symbol:
+// const send = (…) => …, const send = function (…) {…}, function send(…) {…}
+// in a function body. scope is the block that declares it.
+func (a *analyzer) localFunction(i int) (fn int, name string, scope int) {
+	for n := a.parent(i); n > 0; n = a.parent(n) {
+		switch a.kind(n) {
+		case "arrow_function", "function_expression", "function", "function_declaration":
+		default:
+			continue
+		}
+		decl := n
+		if a.kind(n) != "function_declaration" {
+			decl = a.parent(n)
+			if decl <= 0 || a.kind(decl) != "variable_declarator" || a.field(decl, "value") != n {
+				return -1, "", 0
+			}
+		}
+		nm := a.field(decl, "name")
+		if nm < 0 || a.kind(nm) != "identifier" {
+			return -1, "", 0
+		}
+		for _, d := range a.symDecl {
+			if d == decl {
+				return -1, "", 0 // a symbol: noteWrapper's own case
+			}
+		}
+		block := a.parent(decl)
+		if a.kind(block) == "lexical_declaration" || a.kind(block) == "variable_declaration" {
+			block = a.parent(block)
+		}
+		if block <= 0 || a.kind(block) != "statement_block" {
+			return -1, "", 0 // declared at the top level: a symbol's business
+		}
+		return n, a.text(nm), block
+	}
+	return -1, "", 0
+}
+
+// inside reports whether node i lies within node anc.
+func (a *analyzer) inside(i, anc int) bool {
+	for n := i; n > 0; n = a.parent(n) {
+		if n == anc {
+			return true
+		}
 	}
 	return false
 }
@@ -251,11 +334,19 @@ func (a *analyzer) expandWrappers() {
 				qual = a.classOf(a.owner[i]) + "." + prop
 			}
 		}
+		if qual == "" {
+			continue
+		}
 		for _, w := range a.wrappers {
-			if qual != "" && a.f.symbols[w.sym].qual == qual && a.owner[i] != w.sym {
-				a.wrapperCall(i, w)
-				break
+			if w.sym < 0 {
+				if w.local != qual || !a.inside(i, w.scope) || a.inside(i, w.fnNode) {
+					continue
+				}
+			} else if a.f.symbols[w.sym].qual != qual || a.owner[i] == w.sym {
+				continue
 			}
+			a.wrapperCall(i, w)
+			break
 		}
 	}
 }
@@ -266,16 +357,29 @@ func (a *analyzer) wrapperCall(i int, w wrapperDef) {
 		return
 	}
 	arg := a.urlParts(as[w.urlParam], 0)
-	h := httpFact{line: a.line(i), sym: a.owner[i], method: w.method, client: w.client}
+	h := httpFact{line: a.line(i), sym: a.owner[i], method: w.method, client: w.client, test: w.test}
 	if w.methodParam >= 0 && w.methodParam < len(as) {
-		if s, ok := a.stringValue(as[w.methodParam]); ok {
-			h.method = strings.ToUpper(s)
+		m := as[w.methodParam]
+		if w.methodKey != "" {
+			m = -1
+			if o := as[w.methodParam]; a.kind(o) == "object" {
+				if v, ok := a.objectProps(o)[w.methodKey]; ok {
+					m = v
+				}
+			}
+		}
+		if m > 0 {
+			if s, ok := a.stringValue(m); ok {
+				h.method = strings.ToUpper(s)
+			}
 		}
 	}
 	parts := append(append([]urlPart{}, arg...), w.post...)
 	u, ok := joinURLParts(parts)
 	if !ok {
-		a.f.unseen = append(a.f.unseen, unseenFact{line: h.line, kind: UnseenHTTPDynamic, note: clip(a.text(as[w.urlParam]), 80)})
+		if !h.test {
+			a.f.unseen = append(a.f.unseen, unseenFact{line: h.line, kind: UnseenHTTPDynamic, note: clip(a.text(as[w.urlParam]), 80)})
+		}
 		return
 	}
 	if h.client == "" && arg[0].dynamic {

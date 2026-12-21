@@ -18,7 +18,7 @@ const badJourney = `{"name":"x","steps":[{"text":"지어낸 단계","nodes":["n7
 
 func autoRun(t *testing.T, db *sql.DB, c *egress.Client) JourneyAutoResult {
 	t.Helper()
-	r, err := AutoNarrateJourneys(ctx, db, c)
+	r, err := AutoNarrateJourneys(ctx, db, c, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -293,5 +293,58 @@ func TestAutoNarrateRetryLimit(t *testing.T) {
 	}
 	if n := count(t, db, `SELECT fail_count FROM narrate_outputs WHERE point = 'L9' AND target_id = ?`, loadID); n != 0 {
 		t.Fatalf("fail_count after success %d", n)
+	}
+}
+
+// LimitAll narrates every pending journey whatever the per-collection cap.
+func TestAutoNarrateJourneysAll(t *testing.T) {
+	db := flowtest.Open(t)
+	f := newFake(t, func(_ int, _, _ string) string { return journeyFake })
+	c := client(t, db, f, func(s *egress.Settings) { s.JourneyAutoLimit = 1 })
+	r, err := AutoNarrateJourneys(ctx, db, c, LimitAll)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Pending != 2 || r.Limit != 2 || r.Done != 2 || f.count() != 2 {
+		t.Fatalf("all = %+v, %d calls", r, f.count())
+	}
+}
+
+// A screen-logic journey (no API) is not narrated automatically, not even
+// by a run over every pending journey; one narrated by hand is kept up to date.
+func TestAutoNarrateSkipsScreenLogic(t *testing.T) {
+	db := flowtest.Open(t)
+	exec(t, db, `INSERT INTO files (id, snapshot_id, path, lang, lines, content_hash) VALUES (20, ?, 'src/components/PayForm.vue', 'ts', 20, 'payform')`, "SN_"+flowtest.Web)
+	exec(t, db, `INSERT INTO file_blobs (content_hash, content) VALUES ('payform', '')`)
+	exec(t, db, `INSERT INTO symbols (id, file_id, kind, name, symbol_path, start_line, end_line, exported, span_hash) VALUES (201, 20, 'function', 'onCheck', 'src/components/PayForm.vue#onCheck', 3, 12, 1, 'x')`)
+	exec(t, db, `INSERT INTO ui_actions (file_id, line, event, handler, symbol, bound, label) VALUES (20, 5, 'click', 'onCheck', 201, 'name', '검사')`)
+	exec(t, db, `INSERT INTO edges (snapshot_group, from_file, to_file, kind, certainty, site_line, detail_json) VALUES ('g', 1, 20, 'import', 'static', 1, '{"form":"template"}')`)
+	starts, err := flow.Journeys(ctx, db, flow.JourneyFilter{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	local := ""
+	for _, j := range starts {
+		if j.Host != "" {
+			local = j.ID
+		}
+	}
+	if local == "" {
+		t.Fatalf("fixture: no screen-logic journey in %+v", starts)
+	}
+	f := newFake(t, func(int, string, string) string { return journeyFake })
+	c := client(t, db, f, nil)
+	r, err := AutoNarrateJourneys(ctx, db, c, LimitAll)
+	if err != nil || r.Pending != len(starts)-1 || r.Done != len(starts)-1 {
+		t.Fatalf("every pending journey but the screen logic: %+v %v", r, err)
+	}
+	if n := count(t, db, `SELECT COUNT(*) FROM narrate_outputs WHERE point = 'L9' AND target_id = ?`, local); n != 0 {
+		t.Fatalf("the screen logic was narrated")
+	}
+
+	exec(t, db, `INSERT INTO narrate_outputs (point, target_id, input_hash, model, state, card_id, claim_ids_json, question_ids_json, result_json, call_ids_json, kept, dropped, unknowns, error, updated_at, fail_count)
+		SELECT point, ?, 'old', model, state, card_id, claim_ids_json, question_ids_json, result_json, call_ids_json, kept, dropped, unknowns, error, updated_at, fail_count FROM narrate_outputs WHERE point = 'L9' AND target_id = ?`, local, payID)
+	if r = autoRun(t, db, c); r.Pending != 1 || r.Tried != 1 {
+		t.Fatalf("a narrated screen logic whose input changed: %+v", r)
 	}
 }

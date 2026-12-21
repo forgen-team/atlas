@@ -1,0 +1,5 @@
+{
+  "mcpServers": {
+    "atlas": { "command": "atlas", "args": ["mcp"] }
+  }
+}

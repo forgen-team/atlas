@@ -10,14 +10,14 @@ import (
 
 // Default models per tier (DESIGN §12 D3: Sonnet / Haiku / Opus by point).
 const (
-	ModelStandard = "claude-sonnet-5-5" // L2..L5·L9·L10 서술
-	ModelFast     = "claude-haiku-5-5"  // L1, L8 걸러내기·다듬기
+	ModelStandard = "claude-sonnet-5-5" // L2..L5·L9·L10·L12 서술
+	ModelFast     = "claude-haiku-5-5"  // L1, L8, L11 걸러내기·다듬기·고르기
 	ModelDeep     = "claude-opus-5-5"   // L6, L7 질의·영향
 )
 
 var defaultModels = map[Point]string{
 	L1: ModelFast, L2: ModelStandard, L3: ModelStandard, L4: ModelStandard, L5: ModelStandard,
-	L6: ModelDeep, L7: ModelDeep, L8: ModelFast, L9: ModelStandard, L10: ModelStandard,
+	L6: ModelDeep, L7: ModelDeep, L8: ModelFast, L9: ModelStandard, L10: ModelStandard, L11: ModelFast, L12: ModelStandard,
 }
 
 // Config configures a Router. The zero value disables every point.
@@ -46,8 +46,16 @@ type Config struct {
 
 	// Timeout is the default whole-call timeout. 0 = 180s.
 	Timeout time.Duration
-	// RetryDelay is the wait before the single 429/5xx retry. 0 = 1s.
+	// RetryDelay is the wait before the single 5xx retry and the first wait
+	// of the 429 backoff (then doubled each time). 0 = 1s.
 	RetryDelay time.Duration
+	// RetryMaxWait caps the time spent waiting on 429 answers in one call
+	// (the call's deadline also bounds it). 0 = 60s.
+	RetryMaxWait time.Duration
+	// GatewayQueueWait is how long an interactive gateway call keeps asking
+	// for a slot while the gateway answers 429 queue_full, on top of Timeout.
+	// 0 = 180s.
+	GatewayQueueWait time.Duration
 
 	// MaxCostUSDPerDay / MaxCallsPerDay cap one local day (memory counters,
 	// reset on restart). 0 = unlimited.

@@ -16,7 +16,7 @@ func TestSplitIdent(t *testing.T) {
 		"userID":          {"user", "id"},
 		"OAuth2Token":     {"o", "auth2", "token"},
 		"고객Id":            {"고객", "id"},
-		"DISCOUNT_RATE":      {"discount", "rate"},
+		"DISCOUNT_RATE":   {"discount", "rate"},
 		"refund":          {"refund"},
 	} {
 		if got := SplitIdent(in); !reflect.DeepEqual(got, want) {
@@ -130,5 +130,59 @@ func TestTaskSentences(t *testing.T) {
 	}
 	if fa := en[1].Terms; !slices.Contains(fa, "two-factor") || !slices.Contains(fa, "twofactor") {
 		t.Errorf("2FA spellings %v", fa)
+	}
+}
+
+// Two words written apart join when a known word runs two runes or more
+// into the second ("수신 거부한" → 수신거부), not when the known word is
+// the first word alone ("문자 보낼") or runs one rune into the second.
+func TestConceptsJoinSpacedWords(t *testing.T) {
+	x := New(map[string][]string{"수신거부": {"refusal"}, "문자": {"message"}, "환자정": {"x"}}, nil)
+	cs := x.Concepts("문자 보낼 때 수신 거부한 환자 정보")
+	if want := []string{"문자", "보낼", "수신거부", "환자", "정보"}; !reflect.DeepEqual(keys(cs), want) {
+		t.Fatalf("keys %v want %v", keys(cs), want)
+	}
+	for _, c := range cs {
+		if c.Key == "수신거부" && !slices.Contains(c.Terms, "refusal") {
+			t.Fatalf("joined terms %v", c.Terms)
+		}
+	}
+}
+
+// TestAskedConcepts: the noun right after an interrogative determiner is
+// what the question asks for, unless the question also says it plainly.
+func TestAskedConcepts(t *testing.T) {
+	got := map[string]bool{}
+	for _, c := range New(nil, nil).Concepts("워크플로우에 태그를 새로 만들어서 붙이면 어떤 요청이 가고, 어디 테이블에 저장돼? 태그 목록은?") {
+		got[c.Key] = c.Asked
+	}
+	for key, want := range map[string]bool{"요청": true, "테이블": true, "태그": false, "목록": false} {
+		if got[key] != want {
+			t.Errorf("%s asked = %v, want %v (%v)", key, got[key], want, got)
+		}
+	}
+	for _, c := range New(nil, nil).Concepts("어떤 요청이 가고 요청 본문은 뭐야") {
+		if c.Key == "요청" && c.Asked {
+			t.Error("요청 said plainly too: not asked")
+		}
+	}
+}
+
+// A word written with its number is the known word with the number
+// ("2단계 인증" is two-factor, not a step).
+func TestConceptsNumberedWord(t *testing.T) {
+	cs := (&Expander{}).Concepts("인스턴스 전체에 2단계 인증 강제 설정을 켜면")
+	if two := (&Expander{}).Concepts("2단계 승인은"); len(two) == 0 || two[0].Key != "2단계" {
+		t.Errorf("numbered word alone: %v", two)
+	}
+	var keys []string
+	for _, c := range cs {
+		keys = append(keys, c.Key)
+		if c.Key == "2단계인증" && !slices.Contains(c.Terms, "mfa") {
+			t.Errorf("2단계인증 terms %v", c.Terms)
+		}
+	}
+	if !slices.Contains(keys, "2단계인증") || slices.Contains(keys, "단계") || slices.Contains(keys, "인증") {
+		t.Errorf("keys %v", keys)
 	}
 }

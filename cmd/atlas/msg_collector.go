@@ -47,7 +47,15 @@ func init() {
 		"collector.paused_skip":    {En: "  %s: paused — not collecting (turn it on again in Settings › Collection › %s)", Ko: "  %s: 일시 중지됨 — 모으지 않아요(설정 › 수집 › %s 에서 다시 켜기)"},
 
 		// collector_requests.go
-		"collector.stage_failed": {En: "  %s: could not report the Collect now stage (%s): %v", Ko: "  %s: 지금 모으기 단계(%s)를 알리지 못했어요: %v"},
+		// collector_impact.go
+		"collector.impact_start":           {En: "%s: impact analysis requested in Witems (%s)", Ko: "%s: Witems 에서 요청한 영향 분석(%s)"},
+		"collector.impact_sent":            {En: "  %s: impact run %s sent (%s)", Ko: "  %s: 영향 분석 결과 %s 를 올렸어요(%s)"},
+		"collector.impact_failed":          {En: "  %s: impact request %s failed: %v", Ko: "  %s: 영향 분석 요청 %s 실패: %v"},
+		"collector.impact_stage_failed":    {En: "  impact request %s: could not report the failure: %v", Ko: "  영향 분석 요청 %s: 실패를 알리지 못했어요: %v"},
+		"collector.impact_analyze_problem": {En: "  %s: the analysis failed (stored on the run): %v", Ko: "  %s: 분석이 실패했어요(결과에 남김): %v"},
+		"collector.impact_no_workspace":    {En: "no workspace %s on this Mac (the copy came from another Mac?)", Ko: "이 맥에 작업 공간 %s 이(가) 없어요(다른 맥이 올린 사본인가요?)"},
+		"collector.impact_kind":            {En: "input kind %q is not analysed on the Mac (branch and PR only)", Ko: "입력 종류 %q 는 맥에서 분석하지 않아요(브랜치·PR 만)"},
+		"collector.stage_failed":           {En: "  %s: could not report the Collect now stage (%s): %v", Ko: "  %s: 지금 모으기 단계(%s)를 알리지 못했어요: %v"},
 
 		// collector_targets.go
 		"collector.tick_failed":      {En: "  could not write %s: %v", Ko: "  %s 을 쓰지 못했어요: %v"},

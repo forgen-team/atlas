@@ -62,9 +62,9 @@ func gitOut(ctx context.Context, dir string, args ...string) (string, error) {
 }
 
 // collect reads the commits after the cursor (or the whole period) into
-// commits / commit_files and moves the cursor to HEAD.
+// commits / commit_files and moves the cursor to the tip (git.Tip).
 func collect(ctx context.Context, db *sql.DB, src git.Source, now time.Time, res *Result) error {
-	head, _, err := git.Head(ctx, src.Path)
+	head, _, err := git.Tip(ctx, src.Path, src.Base)
 	if err != nil {
 		return err
 	}

@@ -14,27 +14,42 @@ import (
 // gateway timeout starts only after a slot is granted (punisher uses 300s).
 const gatewayBackgroundWait = 300 * time.Second
 
+// gatewayInteractiveWait is the default extra client-side time for an
+// interactive call to get a gateway slot (Config.GatewayQueueWait): the
+// gateway answers 429 queue_full at once when its slots and queue are taken
+// (other questions hold a slot a minute or two), so the call keeps asking for
+// this long — on top of its own timeout, so the wait does not eat the model's
+// time.
+const gatewayInteractiveWait = 180 * time.Second
+
 // queueWait is the extra deadline a call gets for waiting in the gateway queue.
-func queueWait(name string, p Point) time.Duration {
-	if name == ProviderGateway && gatewayPriority(p) == "background" {
+func queueWait(cfg Config, name string, p Point) time.Duration {
+	if name != ProviderGateway {
+		return 0
+	}
+	if gatewayPriority(p) == "background" {
 		return gatewayBackgroundWait
 	}
-	return 0
+	if cfg.GatewayQueueWait > 0 {
+		return cfg.GatewayQueueWait
+	}
+	return gatewayInteractiveWait
 }
 
 // gatewayProvider calls the Witems claude-gateway (POST /v1/complete), which
 // runs the host's logged-in Claude CLI.
 type gatewayProvider struct {
-	url        string
-	token      string
-	app        string // X-Witems-App; "" = not sent
-	client     *http.Client
-	retryDelay time.Duration
+	url    string
+	token  string
+	app    string // X-Witems-App; "" = not sent
+	client *http.Client
+	retry  retryPolicy
+	cfg    Config // for queueWait
 }
 
 func newGateway(cfg Config) *gatewayProvider {
 	return &gatewayProvider{url: strings.TrimRight(cfg.GatewayURL, "/"), token: cfg.GatewayToken,
-		app: strings.TrimSpace(cfg.GatewayApp), client: httpClientOr(cfg.HTTPClient), retryDelay: retryDelayOr(cfg.RetryDelay)}
+		app: strings.TrimSpace(cfg.GatewayApp), client: httpClientOr(cfg.HTTPClient), retry: retryPolicyOf(cfg), cfg: cfg}
 }
 
 type gatewayBody struct {
@@ -69,11 +84,11 @@ func gatewayModel(model string) string {
 	return model
 }
 
-// gatewayPriority: bulk narration (L1..L5, L9, L10) is background so it never starves
+// gatewayPriority: bulk narration (L1..L5, L9, L10, L12) is background so it never starves
 // interactive questions (L6..L8).
 func gatewayPriority(p Point) string {
 	switch p {
-	case L1, L2, L3, L4, L5, L9, L10:
+	case L1, L2, L3, L4, L5, L9, L10, L12:
 		return "background"
 	default:
 		return "interactive"
@@ -100,7 +115,10 @@ func (p *gatewayProvider) complete(ctx context.Context, req Request) (reply, err
 	if p.app != "" {
 		headers["X-Witems-App"] = p.app
 	}
-	status, data, err := httpPost(ctx, p.client, p.url+"/v1/complete", headers, payload, p.retryDelay)
+	retry := p.retry
+	// a full queue is waited out for the queue wait (RetryMaxWait may be shorter)
+	retry.MaxWait = max(retry.MaxWait, queueWait(p.cfg, ProviderGateway, req.Point))
+	status, data, err := httpPost(ctx, p.client, p.url+"/v1/complete", headers, payload, retry)
 	if err != nil {
 		return reply{}, gatewayTransportError(ctx, err)
 	}
@@ -128,12 +146,18 @@ func gatewayStatusError(status int, body []byte) error {
 	if json.Unmarshal(body, &e) == nil && e.Error.Code != "" {
 		msg = e.Error.Code + ": " + e.Error.Message
 	}
+	if le := limitError(msg, time.Now()); le != nil {
+		return fmt.Errorf("%w (gateway: HTTP %d)", le, status) // not retried: it lasts until the reset
+	}
 	switch e.Error.Code {
 	case "claude_not_logged_in", "claude_unavailable", "unauthorized":
 		return fmt.Errorf("%w: gateway: HTTP %d: %s", ErrUnavailable, status, msg)
 	}
 	if status == http.StatusUnauthorized || status == http.StatusForbidden {
 		return fmt.Errorf("%w: gateway: HTTP %d: %s", ErrUnavailable, status, msg)
+	}
+	if status == http.StatusTooManyRequests || queuedOut(status, body) {
+		return fmt.Errorf("%w: gateway: HTTP %d: %s", ErrBusy, status, msg)
 	}
 	return fmt.Errorf("gateway: HTTP %d: %s", status, msg)
 }

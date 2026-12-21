@@ -24,7 +24,7 @@ const (
 )
 
 // outputTokens is the expected output size per point [추정 — DESIGN §6.5].
-var outputTokens = map[llm.Point]int{llm.L1: 200, llm.L2: 800, llm.L3: 800, llm.L4: 600, llm.L5: 600, llm.L6: 1500, llm.L7: 1200, llm.L8: 300, llm.L9: 1500, llm.L10: 1500}
+var outputTokens = map[llm.Point]int{llm.L1: 200, llm.L2: 800, llm.L3: 800, llm.L4: 600, llm.L5: 600, llm.L6: 1500, llm.L7: 1200, llm.L8: 300, llm.L9: 1500, llm.L10: 1500, llm.L11: 100, llm.L12: 2000}
 
 // ErrInvalid marks a bad preview request (unknown point, too many ids).
 var ErrInvalid = errors.New("egress: invalid request")

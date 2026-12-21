@@ -41,20 +41,106 @@ func (a *analyzer) collectBindings() {
 
 func (a *analyzer) noteLocal(i int) {
 	name := a.field(i, "name")
-	if name < 0 || a.kind(name) != "identifier" {
+	if name < 0 {
 		return
 	}
 	owner := a.owner[i]
 	if a.symNode[i] >= 0 {
-		owner = -1 // `const f = () => …` is itself the symbol: its name is top level
+		// `const f = () => …` is itself the symbol: its name belongs to the
+		// scope around it (the top level, or the hook that returns it)
+		owner = -1
+		if p := a.t.Nodes[i].Parent; p >= 0 {
+			owner = a.owner[p]
+		}
+	}
+	hook := a.hookCalled(a.field(i, "value"))
+	if a.kind(name) == "object_pattern" {
+		if hook != "" {
+			for _, n := range a.patternNames(name) {
+				a.hookVars[ownedName{owner, n}] = hook
+			}
+		}
+		return
+	}
+	if a.kind(name) != "identifier" {
+		return
 	}
 	key := ownedName{owner, a.text(name)}
+	if hook != "" {
+		a.hookVars[key] = hook
+	}
 	if val := a.field(i, "value"); val >= 0 {
 		a.locals[key] = val
 	}
 	if t := a.declaredType(i); t != "" {
 		a.varTypes[key] = t
+	} else if hook == "" {
+		if fn := a.calledFn(a.field(i, "value")); fn != "" {
+			a.varTypes[key] = fn + returnedMark // the type the function returns (linker: typedCall)
+		}
 	}
+}
+
+// returnedMark marks a receiver type that is the return type of the named
+// function (`const s = getSvc()` → "getSvc()"), resolved by the linker.
+const returnedMark = "()"
+
+// calledFn is the function a value calls — `getSvc(…)`, also awaited or
+// parenthesized — when it is the file's own or an imported function; "" otherwise.
+func (a *analyzer) calledFn(v int) string {
+	for v >= 0 {
+		switch a.kind(v) {
+		case "await_expression", "parenthesized_expression", "as_expression", "satisfies_expression", "non_null_expression":
+			c := a.named(v)
+			if len(c) == 0 {
+				return ""
+			}
+			v = c[0]
+			continue
+		case "call_expression":
+			fn := a.callee(v)
+			if fn < 0 || a.kind(fn) != "identifier" {
+				return ""
+			}
+			if n := a.text(fn); a.imported[n] || a.topLevel[n] {
+				return n
+			}
+		}
+		return ""
+	}
+	return ""
+}
+
+// returnType is a function's return type when written as a type name:
+// `(): Svc`, `(): Promise<Svc>` → "Svc"; "" otherwise.
+func (a *analyzer) returnType(fn int) string {
+	rt := a.field(fn, "return_type")
+	if rt < 0 {
+		return ""
+	}
+	for _, c := range a.named(rt) {
+		switch a.kind(c) {
+		case "type_identifier":
+			return a.text(c)
+		case "generic_type":
+			n := a.field(c, "name")
+			if n < 0 {
+				return ""
+			}
+			if a.text(n) != "Promise" {
+				return a.text(n)
+			}
+			if args := a.field(c, "type_arguments"); args >= 0 {
+				for _, t := range a.named(args) {
+					if a.kind(t) == "type_identifier" {
+						return a.text(t)
+					}
+				}
+			}
+		}
+		return ""
+	}
+	return ""
 }
 
 func (a *analyzer) noteParam(i int) {
@@ -79,6 +165,61 @@ func (a *analyzer) noteParam(i int) {
 			a.fieldTypes[cls+"."+name] = t
 		}
 	}
+}
+
+// hookCalled is the hook a value calls — `useSaveMutation(…)`, also awaited
+// or parenthesized — when it is the file's own or an imported function named
+// the hook way (use + a capital); "" otherwise.
+func (a *analyzer) hookCalled(v int) string {
+	for v >= 0 {
+		switch a.kind(v) {
+		case "await_expression", "parenthesized_expression", "as_expression", "satisfies_expression", "non_null_expression":
+			c := a.named(v)
+			if len(c) == 0 {
+				return ""
+			}
+			v = c[0]
+			continue
+		case "call_expression":
+			fn := a.callee(v)
+			if fn < 0 || a.kind(fn) != "identifier" {
+				return ""
+			}
+			n := a.text(fn)
+			if !isHookName(n) || !(a.imported[n] || a.topLevel[n]) {
+				return ""
+			}
+			return n
+		}
+		return ""
+	}
+	return ""
+}
+
+// patternNames are the local names an object pattern binds
+// (`{ mutate: save, isPending }` → save, isPending).
+func (a *analyzer) patternNames(p int) []string {
+	var out []string
+	for _, c := range a.named(p) {
+		switch a.kind(c) {
+		case "shorthand_property_identifier_pattern":
+			out = append(out, a.text(c))
+		case "pair_pattern":
+			if v := a.field(c, "value"); v >= 0 && a.kind(v) == "identifier" {
+				out = append(out, a.text(v))
+			}
+		}
+	}
+	return out
+}
+
+// hookOf is the hook whose result the local name holds, seen from node i
+// (its function's locals, then the top level); "" if none.
+func (a *analyzer) hookOf(i int, name string) string {
+	if h, ok := a.hookVars[ownedName{a.owner[i], name}]; ok {
+		return h
+	}
+	return a.hookVars[ownedName{-1, name}]
 }
 
 // declaredType is the type of a declarator, parameter or field: its type

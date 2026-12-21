@@ -6,6 +6,7 @@ import { AppLink } from "@/src/shared/lib/AppLink";
 import { cn, focusRing } from "@/src/shared/lib/cn";
 import { useReadOnly, WITEMS_REASON } from "@/src/shared/lib/read-only";
 import { usePageActions, useScreenWidth } from "@/src/shared/lib/screen-chrome";
+import { useNavigate } from "react-router-dom";
 import { useCurrentWorkspace } from "@/src/shared/lib/workspace";
 import { ReadOnlyNote } from "@/src/shared/ui/ReadOnlyNote";
 import { AiOffNote } from "@/src/shared/ui/AiOff";
@@ -112,6 +113,7 @@ function FeatureCard({ f, edit }: { f: Feature; edit?: ReactNode }) {
  */
 export function FeaturesPage() {
   const t = useT();
+  const navigate = useNavigate();
   const { workspace, isLoading, error, refetch } = useCurrentWorkspace();
   const ws = workspace?.id ?? null;
   const name = useNameFeatures(ws ?? "");
@@ -131,9 +133,14 @@ export function FeaturesPage() {
     ...(groups.length > 0 ? [] : [{ id: "group-features", label: group.isPending ? t("features.groups.making") : t("features.groups.make"),
       onSelect: () => { if (!group.isPending) { group.mutate(); } } }]),
   ];
-  const actions = readOnly || !ws ? [] : [
-    ...(aiOff ? [] : ai),
-    ...(groups.length > 0 ? [{ id: "edit-groups", label: editing ? t("features.groups.edit_done") : t("features.groups.edit"), onSelect: () => setEditing((x) => !x) }] : []),
+  // 기능 지도(묶음끼리·기능끼리 어떻게 이어지는지) — 묶음이 있으면 읽기 전용에서도 연다
+  const mapAction = groups.length > 0 && ws ? [{ id: "feature-map", label: t("features.map.title"), onSelect: () => navigate("/map") }] : [];
+  const actions = [
+    ...mapAction,
+    ...(readOnly || !ws ? [] : [
+      ...(aiOff ? [] : ai),
+      ...(groups.length > 0 ? [{ id: "edit-groups", label: editing ? t("features.groups.edit_done") : t("features.groups.edit"), onSelect: () => setEditing((x) => !x) }] : []),
+    ]),
   ];
   usePageActions(actions.length > 0 ? actions : null);
   if (isLoading || list.isLoading) { return <ListSkeleton rows={6} />; }

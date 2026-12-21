@@ -71,6 +71,13 @@ type walker struct {
 	// symbols → those symbols; their importers are kept only when they take
 	// one of them.
 	passOn map[string]map[int64]bool
+	// leaf: nodes the walk does not expand (a column target's table and the
+	// files naming the column, columns.go); columns are the column targets.
+	leaf    map[string]bool
+	columns []columnSeed
+	// reserve keeps room in MaxNodes for the folded field users until the
+	// folded phase reaches them.
+	reserve int
 }
 
 func newWalker(ctx context.Context, db *sql.DB) (*walker, error) {
@@ -79,7 +86,7 @@ func newWalker(ctx context.Context, db *sql.DB) (*walker, error) {
 		return nil, fmt.Errorf("latest snapshots: %w", err)
 	}
 	defer rows.Close()
-	w := &walker{ctx: ctx, db: db, files: map[int64]fileInfo{}, syms: map[int64]symInfo{}, nodes: map[string]*Node{}, seeds: map[string]bool{}, maxLen: MaxNodes, users: map[int64][]int64{}, tableCap: -1, passOn: map[string]map[int64]bool{}}
+	w := &walker{ctx: ctx, db: db, files: map[int64]fileInfo{}, syms: map[int64]symInfo{}, nodes: map[string]*Node{}, seeds: map[string]bool{}, maxLen: MaxNodes, users: map[int64][]int64{}, tableCap: -1, passOn: map[string]map[int64]bool{}, leaf: map[string]bool{}}
 	for rows.Next() {
 		var id string
 		if err := rows.Scan(&id); err != nil {
@@ -182,11 +189,11 @@ func (w *walker) reach(n Node, parent *Node, via Via) *Node {
 		}
 		return nil
 	}
-	if len(w.nodes) >= w.maxLen {
+	if len(w.nodes) >= w.maxLen-w.reserve {
 		w.trunc = true
 		return nil
 	}
-	n.Depth, n.Score, n.Via = parent.Depth+1, score, &via
+	n.Depth, n.Score, n.Via, n.Hint = parent.Depth+1, score, &via, parent.Hint
 	w.nodes[n.ID] = &n
 	w.order = append(w.order, n.ID)
 	return &n
@@ -303,7 +310,7 @@ func (w *walker) walkFrom(frontier []string, depth int, mainPhase bool) error {
 		var next []string
 		for _, id := range frontier {
 			n := w.nodes[id]
-			if n.Depth >= depth {
+			if n.Depth >= depth || w.leaf[id] {
 				continue
 			}
 			if mainPhase && !Trim.ExpandShared && n.Via != nil && n.Via.Kind == "db_shared" {
@@ -322,11 +329,15 @@ func (w *walker) walkFrom(frontier []string, depth int, mainPhase bool) error {
 }
 
 func (w *walker) expand(n *Node) ([]string, error) {
+	if w.carried(n) {
+		return nil, nil
+	}
 	edges, err := w.incoming(n)
 	if err != nil {
 		return nil, err
 	}
 	var added []string
+	fold := w.fieldFanout(n, edges)
 	for _, e := range edges {
 		m, err := w.makeNode(e.fromFile, e.fromSym.Int64)
 		if err != nil {
@@ -335,15 +346,45 @@ func (w *walker) expand(n *Node) ([]string, error) {
 		if m.ID == n.ID || m.FileID == n.FileID && n.SymbolID == 0 {
 			continue // a file's own symbols do not depend on the file
 		}
+		if m.Test && w.onOtherPath(n) {
+			continue // another path's tests test that path, not the change
+		}
 		via := Via{Kind: e.kind, Certainty: e.certainty, Line: int(e.line.Int64), Detail: edgeDetail(e.kind, e.detail)}
 		if e.passOn && m.SymbolID == 0 {
 			w.passSymbols(m.ID, n)
+		}
+		if fold {
+			w.pending = append(w.pending, pendingReach{node: m, parent: n, via: via})
+			continue
 		}
 		if r := w.reach(m, n, via); r != nil {
 			added = append(added, r.ID)
 		}
 	}
 	return added, nil
+}
+
+// carried says file node n need not be walked on: an import took a changed
+// symbol from it by name (not re-exported), and the symbols of n that use
+// that name are reached from the same changed symbol (a call). They carry the
+// walk; every other edge into the file — its other exports and their users —
+// is about code the change does not touch (a hooks file importing one API
+// call would otherwise bring every importer of every hook).
+func (w *walker) carried(n *Node) bool {
+	if n.SymbolID != 0 || n.Via == nil || n.Via.Kind != "import" || n.Via.Certainty != "static" || len(w.passOn[n.ID]) > 0 {
+		return false
+	}
+	parent := w.nodes[n.Via.From]
+	if parent == nil || parent.SymbolID == 0 {
+		return false
+	}
+	for _, id := range w.order {
+		m := w.nodes[id]
+		if m.FileID == n.FileID && m.SymbolID != 0 && m.Via != nil && m.Via.From == parent.ID {
+			return true
+		}
+	}
+	return false
 }
 
 // passSymbols marks file node id as re-exporting the changed symbols of n

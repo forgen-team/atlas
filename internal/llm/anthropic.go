@@ -18,10 +18,10 @@ const (
 
 // anthropicProvider calls the Messages API (no streaming).
 type anthropicProvider struct {
-	apiKey     string
-	url        string
-	client     *http.Client
-	retryDelay time.Duration
+	apiKey string
+	url    string
+	client *http.Client
+	retry  retryPolicy
 }
 
 func newAnthropic(cfg Config) *anthropicProvider {
@@ -30,7 +30,7 @@ func newAnthropic(cfg Config) *anthropicProvider {
 		base = anthropicDefaultURL
 	}
 	return &anthropicProvider{apiKey: cfg.AnthropicAPIKey, url: base + "/v1/messages",
-		client: httpClientOr(cfg.HTTPClient), retryDelay: retryDelayOr(cfg.RetryDelay)}
+		client: httpClientOr(cfg.HTTPClient), retry: retryPolicyOf(cfg)}
 }
 
 func httpClientOr(c *http.Client) *http.Client {
@@ -40,11 +40,16 @@ func httpClientOr(c *http.Client) *http.Client {
 	return &http.Client{} // no overall timeout: the call context bounds it
 }
 
-func retryDelayOr(d time.Duration) time.Duration {
-	if d > 0 {
-		return d
+// retryPolicyOf fills the retry defaults: RetryDelay 1s, RetryMaxWait 60s.
+func retryPolicyOf(cfg Config) retryPolicy {
+	p := retryPolicy{Delay: cfg.RetryDelay, MaxWait: cfg.RetryMaxWait}
+	if p.Delay <= 0 {
+		p.Delay = time.Second
 	}
-	return time.Second
+	if p.MaxWait <= 0 {
+		p.MaxWait = time.Minute
+	}
+	return p
 }
 
 type anthropicBody struct {
@@ -99,7 +104,7 @@ func (p *anthropicProvider) complete(ctx context.Context, req Request) (reply, e
 		return reply{}, err
 	}
 	headers := map[string]string{"x-api-key": p.apiKey, "anthropic-version": anthropicVersion}
-	status, data, err := httpPost(ctx, p.client, p.url, headers, payload, p.retryDelay)
+	status, data, err := httpPost(ctx, p.client, p.url, headers, payload, p.retry)
 	if err != nil {
 		return reply{}, fmt.Errorf("anthropic: request failed: %w", err)
 	}
@@ -120,8 +125,14 @@ func anthropicStatusError(status int, body []byte) error {
 	if json.Unmarshal(body, &e) == nil && e.Error.Message != "" {
 		msg = e.Error.Type + ": " + e.Error.Message
 	}
+	if le := limitError(msg, time.Now()); le != nil {
+		return fmt.Errorf("%w (anthropic: HTTP %d)", le, status) // not retried: it lasts until the reset
+	}
 	if status == http.StatusUnauthorized || status == http.StatusForbidden {
 		return fmt.Errorf("%w: anthropic: HTTP %d: %s", ErrUnavailable, status, msg)
+	}
+	if status == http.StatusTooManyRequests {
+		return fmt.Errorf("%w: anthropic: HTTP %d: %s", ErrBusy, status, msg)
 	}
 	return fmt.Errorf("anthropic: HTTP %d: %s", status, msg)
 }

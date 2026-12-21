@@ -44,11 +44,22 @@ export function highlight(quote: string, verify: Verification): ReactNode[] {
   return quote.split(pattern).map((part, i) => (terms.includes(part) ? <mark key={i} className=" bg-success-subtle text-fg">{part}</mark> : part));
 }
 
-function LiteralChecks({ verify }: { verify: Verification }) {
+/**
+ * 대조에서 「다른 숫자」로 보일 것: 원문 줄 머리의 줄 번호(`83: …`)와 근거 위치의 줄 범위(시작·끝 줄)에서 나온 숫자는 뺀다 —
+ * 코드 값이 아니라 위치라 답 문장과 견줄 것이 아니다.
+ */
+export function otherNumbers(verify: Verification, ev: Evidence): string[] {
+  const lineNos = new Set<string>();
+  for (const m of ev.quote.matchAll(/^\s*(\d+)[:|]/gm)) { lineNos.add(String(Number(m[1]))); }
+  for (const n of [ev.locator.startLine, ev.locator.endLine]) { if (n != null) { lineNos.add(String(n)); } }
+  return (verify.otherNumbers ?? []).filter((n) => !lineNos.has(n.replace(/,/g, "")));
+}
+
+function LiteralChecks({ verify, ev }: { verify: Verification; ev: Evidence }) {
   const t = useT();
   const matched = verify.matched ?? [];
   const missing = verify.missing ?? [];
-  const others = verify.otherNumbers ?? [];
+  const others = otherNumbers(verify, ev);
   if (matched.length + missing.length + others.length === 0) {
     return <p className="text-xs text-fg-muted">{t("knowledge.ev.no_literals")}</p>;
   }
@@ -77,7 +88,7 @@ export function EvidenceView({ item, index }: { item: Pick<ClaimEvidence, "evide
         {state ? <span className="text-warning">{state}</span> : null}
       </div>
       <CodeQuote text={ev.quote} className="bg-canvas">{verify ? highlight(ev.quote, verify) : ev.quote}</CodeQuote>
-      {verify ? <LiteralChecks verify={verify} /> : null}
+      {verify ? <LiteralChecks verify={verify} ev={ev} /> : null}
     </li>
   );
 }

@@ -325,3 +325,10 @@ func codeownersMatch(pattern, p string) bool {
 	}
 	return strings.HasPrefix(p, strings.TrimSuffix(pat, "/")+"/")
 }
+
+// OwnersOf are the owners of the subjects ("<source id>:<path>") in the
+// first ownership window that has any, at most limit (and maxPeople), with
+// their last commit there: whom to talk to about one piece of the answer.
+func OwnersOf(ctx context.Context, db *sql.DB, subjects []string, limit int) ([]AskPerson, error) {
+	return ownersOf(ctx, db, subjects, limit)
+}

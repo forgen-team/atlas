@@ -425,7 +425,7 @@ func sortedIDs[V any](m map[int64]V) []int64 {
 // setHTTPCalls lists the HTTP requests sent from each component.
 func setHTTPCalls(ctx context.Context, db *sql.DB, in *inputs, fileComp map[int64]*Component) error {
 	rows, err := db.QueryContext(ctx, `SELECT h.file_id, COALESCE(h.method, ''), h.url_pattern, COALESCE(h.line, 0) FROM http_calls h
-		JOIN files f ON f.id = h.file_id WHERE f.snapshot_id IN (`+latestExtracted+`) ORDER BY h.file_id, h.line, h.id`)
+		JOIN files f ON f.id = h.file_id WHERE f.snapshot_id IN (`+latestExtracted+`) AND h.test = 0 ORDER BY h.file_id, h.line, h.id`)
 	if err != nil {
 		return fmt.Errorf("list http calls: %w", err)
 	}

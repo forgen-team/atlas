@@ -127,7 +127,7 @@ func (r *Router) send(ctx context.Context, name string, req Request) (Result, er
 		timeout = r.cfg.timeout()
 	}
 	req.Timeout = timeout
-	ctx, cancel := context.WithTimeout(ctx, timeout+queueWait(name, req.Point))
+	ctx, cancel := context.WithTimeout(ctx, timeout+queueWait(r.cfg, name, req.Point))
 	defer cancel()
 	rep, err := r.providers[name].complete(ctx, req)
 	call.Raw = rep.Raw

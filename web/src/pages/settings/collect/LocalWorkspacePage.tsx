@@ -122,7 +122,7 @@ function LocalSources({ ws, sources, locked, target }: { ws: Workspace; sources:
     <>
       <Section title={t("settings.repos")} action={locked ? null : <Button size="sm" onClick={() => setFolder(true)}>{t("settings.collect.add_folder")}</Button>}>
         {__WITEMS__ && locked ? <ReadOnlyNote>{WITEMS_REASON.followWitems}<OpenInWitems target={target} /></ReadOnlyNote> : null}
-        {git.length === 0 ? <p className="py-2 text-sm text-fg-muted">{t("settings.collect.no_repos")}</p> : <SourceList sources={git} workspaceId={ws.id} label={t("settings.repos")} />}
+        {git.length === 0 ? <p className="py-2 text-sm text-fg-muted">{t("settings.collect.no_repos")}</p> : <SourceList sources={git} workspaceId={ws.id} label={t("settings.repos")} baseEditable={!locked} />}
       </Section>
       <Section title={t("settings.ext_sources")} action={locked ? null : <Button asChild size="sm"><AppLink to={`${path}?new=1`}>{t("settings.ext_add")}</AppLink></Button>}>
         {ext.length === 0 ? <p className="py-2 text-sm text-fg-muted">{t("settings.ext_none")}</p> : <SourceList sources={ext} workspaceId={ws.id} label={t("settings.ext_sources")} />}

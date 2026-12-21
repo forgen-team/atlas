@@ -4,10 +4,12 @@ import (
 	"cmp"
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log"
 	"slices"
+	"sync"
 
 	"github.com/forgen-team/atlas/internal/egress"
 	"github.com/forgen-team/atlas/internal/extract"
@@ -26,7 +28,9 @@ import (
 // failed, up to egress.Settings.JourneyAuto() per run, the journeys that
 // pass through more APIs and tables first. A journey that failed
 // egress.Settings.JourneyRetry() times in a row at the same input is left
-// out until that input changes ([설명 만들기] still sends it). It runs as a job chained after
+// out until that input changes ([설명 만들기] still sends it). A screen-logic
+// journey (flow.JourneyStart.Host, no API) is narrated only by [설명 만들기];
+// once it has a narration it is kept up to date like the others. It runs as a job chained after
 // the extract jobs like the policy job, and never on a copy received from
 // the Mac (Witems).
 
@@ -36,7 +40,13 @@ const JourneyJobKind = "journey-narrate"
 // JourneyJobInput is the input of a journey narration job.
 type JourneyJobInput struct {
 	WorkspaceID string `json:"workspaceId"`
+	// Limit caps the run: 0 is egress.Settings.JourneyAuto() (after a
+	// collection), LimitAll every pending journey (atlas narrate --journeys).
+	Limit int `json:"limit,omitempty"`
 }
+
+// LimitAll as JourneyJobInput.Limit narrates every pending journey.
+const LimitAll = -1
 
 // Reasons an automatic run sends nothing.
 const (
@@ -59,8 +69,13 @@ type JourneyAutoResult struct {
 	Errors   []string `json:"errors,omitempty"`
 }
 
-// autoSkip is why automatic narration must not run here ("" = it may).
+// autoSkip is why automatic journey narration must not run here ("" = it may).
 func autoSkip(ctx context.Context, db *sql.DB) (string, error) {
+	return autoSkipAt(ctx, db, JourneyLLMPoint)
+}
+
+// autoSkipAt is why an automatic run of the point must not send here ("" = it may).
+func autoSkipAt(ctx context.Context, db *sql.DB, p llm.Point) (string, error) {
 	full, err := fullcopy.IsFull(ctx, db)
 	if err != nil || full {
 		return AutoSkipCopy, err
@@ -69,7 +84,7 @@ func autoSkip(ctx context.Context, db *sql.DB) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if !s.Enabled(JourneyLLMPoint) {
+	if !s.Enabled(p) {
 		return AutoSkipOff, nil
 	}
 	c, err := egress.LoadConsent(ctx, db)
@@ -138,6 +153,9 @@ func autoCandidates(ctx context.Context, db *sql.DB, model string, retries int) 
 		return 0, 0, nil, err
 	}
 	for _, jf := range flows {
+		if jf.Start.Host != "" && !rows[jf.Start.ID].shown() {
+			continue // screen logic without an API: narrated only when asked
+		}
 		in, err := buildJourneyInput(ctx, db, jf)
 		if err != nil {
 			return 0, 0, nil, err
@@ -178,7 +196,8 @@ func stopsRun(err error) bool {
 // journey whose answer fails the check is stored as a failed try and tried
 // again next run, after the others; a provider failure (unavailable …)
 // returns the error so the job is retried (journeys done stay done).
-func AutoNarrateJourneys(ctx context.Context, db *sql.DB, client *egress.Client) (JourneyAutoResult, error) {
+// limit is JourneyJobInput.Limit.
+func AutoNarrateJourneys(ctx context.Context, db *sql.DB, client *egress.Client, limit int) (JourneyAutoResult, error) {
 	res := JourneyAutoResult{Errors: []string{}}
 	why, err := autoSkip(ctx, db)
 	if err != nil || why != "" {
@@ -195,26 +214,66 @@ func AutoNarrateJourneys(ctx context.Context, db *sql.DB, client *egress.Client)
 		return res, err
 	}
 	res.Journeys, res.Pending, res.Limit, res.Blocked = all, len(cands), s.JourneyAuto(), blocked
+	switch {
+	case limit == LimitAll:
+		res.Limit = len(cands)
+	case limit > 0:
+		res.Limit = limit
+	}
+	// journeyWorkers journeys are narrated at once; a stopping refusal or a
+	// provider failure ends the run after the ones in flight.
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	var (
+		mu      sync.Mutex
+		wg      sync.WaitGroup
+		failErr error
+	)
+	sem := make(chan struct{}, journeyWorkers)
 	for _, c := range cands[:min(len(cands), res.Limit)] {
-		res.Tried++
-		_, err := c.in.narrate(ctx, db, client, c.flow.Start.ID, model, c.hash, c.row)
-		switch {
-		case err == nil:
-			res.Done++
-		case errors.Is(err, ErrNoSteps) || errors.Is(err, errSchema):
-			res.Failed++
-			if len(res.Errors) < 10 {
-				res.Errors = append(res.Errors, c.flow.Start.ID+": "+err.Error())
-			}
-		case stopsRun(err):
-			res.Stopped = err.Error()
-			return res, nil
-		default:
-			return res, fmt.Errorf("journey %s: %w", c.flow.Start.ID, err)
+		mu.Lock()
+		over := res.Stopped != "" || failErr != nil
+		mu.Unlock()
+		if over {
+			break
 		}
+		sem <- struct{}{}
+		wg.Add(1)
+		go func() {
+			defer func() { <-sem; wg.Done() }()
+			_, err := c.in.narrate(ctx, db, client, c.flow.Start.ID, model, c.hash, c.row)
+			mu.Lock()
+			defer mu.Unlock()
+			if ctx.Err() != nil && err != nil {
+				return // cancelled after another journey ended the run
+			}
+			res.Tried++
+			switch {
+			case err == nil:
+				res.Done++
+			case errors.Is(err, ErrNoSteps) || errors.Is(err, errSchema):
+				res.Failed++
+				if len(res.Errors) < 10 {
+					res.Errors = append(res.Errors, c.flow.Start.ID+": "+err.Error())
+				}
+			case stopsRun(err):
+				res.Stopped = err.Error()
+				cancel()
+			default:
+				failErr = fmt.Errorf("journey %s: %w", c.flow.Start.ID, err)
+				cancel()
+			}
+		}()
+	}
+	wg.Wait()
+	if failErr != nil {
+		return res, failErr
 	}
 	return res, nil
 }
+
+// journeyWorkers is how many journeys one run narrates at once [추정 — 한 개 약 20초, 1,200개 대기를 몇 시간 안에].
+const journeyWorkers = 4
 
 // JourneyJobHandler runs journey narration jobs; the jobs.Follow rules start
 // them only once no extract, graph or policy job of the workspace is queued
@@ -222,7 +281,13 @@ func AutoNarrateJourneys(ctx context.Context, db *sql.DB, client *egress.Client)
 // resolves stored API keys (nil = env only).
 func JourneyJobHandler(store *secrets.Store) jobs.Handler {
 	return func(ctx context.Context, db *sql.DB, job jobs.Job) (any, error) {
-		res, err := AutoNarrateJourneys(ctx, db, egress.New(db, store))
+		var in JourneyJobInput
+		if len(job.Input) > 0 {
+			if err := json.Unmarshal(job.Input, &in); err != nil {
+				return nil, fmt.Errorf("journey job input: %w", err)
+			}
+		}
+		res, err := AutoNarrateJourneys(ctx, db, egress.New(db, store), in.Limit)
 		if err == nil {
 			logAuto(job.WorkspaceID, res)
 		}

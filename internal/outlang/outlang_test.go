@@ -79,3 +79,21 @@ func TestForQuestion(t *testing.T) {
 		}
 	}
 }
+
+func TestOfQuestion(t *testing.T) {
+	cases := []struct {
+		q    string
+		want Lang
+	}{
+		{"주문 취소를 바꾸면 어디가 깨질까?", KO},
+		{"What breaks if I change `cancelOrder`?", EN},
+		{"`cancelOrder` `src/pay.ts`", "fb"},
+		{"cancelOrder src/pay.ts#calc", "fb"},
+		{"", "fb"},
+	}
+	for _, c := range cases {
+		if got := OfQuestion(c.q, "fb"); got != c.want {
+			t.Errorf("OfQuestion(%q) = %s, want %s", c.q, got, c.want)
+		}
+	}
+}

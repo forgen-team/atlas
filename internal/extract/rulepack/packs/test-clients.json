@@ -1,0 +1,11 @@
+{
+  "schema": 4,
+  "name": "test-clients",
+  "version": "1.0.0",
+  "language": "javascript",
+  "description": "requests a server test sends to the app it tests: Fastify / light-my-request app.inject({ method, url }), app.inject('/x') and app.inject().post('/x'), supertest request(app).post('/x'); read in test files only and kept apart from the application's calls",
+  "testClients": {
+    "methods": ["inject"],
+    "modules": [{ "module": "supertest", "imports": ["default"] }]
+  }
+}

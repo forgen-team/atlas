@@ -21,6 +21,12 @@ func newTestRouter(t *testing.T, cfg Config) *Router {
 	if cfg.RetryDelay == 0 {
 		cfg.RetryDelay = time.Millisecond
 	}
+	if cfg.RetryMaxWait == 0 {
+		cfg.RetryMaxWait = 7 * time.Millisecond // 429: waits 1+2+4 ms, so 4 attempts
+	}
+	if cfg.GatewayQueueWait == 0 {
+		cfg.GatewayQueueWait = cfg.RetryMaxWait
+	}
 	r, err := New(cfg)
 	if err != nil {
 		t.Fatal(err)
@@ -82,7 +88,7 @@ func TestAnthropicErrorMapping(t *testing.T) {
 		unavailable bool
 		attempts    int32
 	}{
-		{401, true, 1}, {403, true, 1}, {400, false, 1}, {429, false, 2}, {500, false, 2}, {529, false, 2},
+		{401, true, 1}, {403, true, 1}, {400, false, 1}, {429, false, 4}, {500, false, 2}, {529, false, 2},
 	}
 	for _, tc := range cases {
 		var n atomic.Int32
@@ -94,7 +100,7 @@ func TestAnthropicErrorMapping(t *testing.T) {
 		r := newTestRouter(t, Config{Provider: ProviderAnthropic, AnthropicAPIKey: "k", AnthropicBaseURL: srv.URL})
 		res, err := r.Complete(context.Background(), Request{Point: L2, User: "x"})
 		srv.Close()
-		if err == nil || errors.Is(err, ErrUnavailable) != tc.unavailable {
+		if err == nil || errors.Is(err, ErrUnavailable) != tc.unavailable || errors.Is(err, ErrBusy) != (tc.status == 429) {
 			t.Errorf("status %d: err=%v unavailable=%v", tc.status, err, tc.unavailable)
 		}
 		if n.Load() != tc.attempts {

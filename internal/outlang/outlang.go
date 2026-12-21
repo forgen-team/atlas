@@ -178,3 +178,39 @@ func Save(ctx context.Context, db DB, l Lang) error {
 	}
 	return nil
 }
+
+// OfQuestion is the language a question is written in: Korean when it has
+// Hangul, English when it has at least two English words outside code
+// (backticks), else fallback (the screen's language) — a question of code
+// identifiers only says nothing about the reader's language.
+func OfQuestion(q string, fallback Lang) Lang {
+	words := 0
+	inCode := false
+	word := 0
+	end := func() {
+		if word >= 2 {
+			words++
+		}
+		word = 0
+	}
+	for _, r := range q {
+		switch {
+		case unicode.Is(unicode.Hangul, r):
+			return KO
+		case r == '`':
+			end()
+			inCode = !inCode
+		case !inCode && r < unicode.MaxASCII && unicode.IsLetter(r):
+			word++
+		case !inCode && (unicode.IsSpace(r) || unicode.IsPunct(r)) && r != '_' && r != '.' && r != '#' && r != '/':
+			end()
+		default:
+			word = -1 << 10 // a digit, '_', '.', '#' or '/' inside makes it an identifier
+		}
+	}
+	end()
+	if words >= 2 {
+		return EN
+	}
+	return fallback
+}

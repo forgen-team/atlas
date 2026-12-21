@@ -58,10 +58,11 @@ func chainRunner(t *testing.T, db *sql.DB, graphWork time.Duration) (*jobs.Runne
 		return nil, extract.AfterDone(ctx, db, j.WorkspaceID)
 	}
 	r := jobs.NewRunner(db, map[string]jobs.Handler{
-		extract.JobKind: c.wrap(extract.JobKind, fakeExtract, 0),
-		graph.JobKind:   c.wrap(graph.JobKind, graph.JobHandler, graphWork),
-		policy.JobKind:  c.wrap(policy.JobKind, policy.JobHandler, 150*time.Millisecond),
-		JourneyJobKind:  c.wrap(JourneyJobKind, JourneyJobHandler(nil), 50*time.Millisecond),
+		extract.JobKind:      c.wrap(extract.JobKind, fakeExtract, 0),
+		graph.JobKind:        c.wrap(graph.JobKind, graph.JobHandler, graphWork),
+		policy.JobKind:       c.wrap(policy.JobKind, policy.JobHandler, 150*time.Millisecond),
+		JourneyJobKind:       c.wrap(JourneyJobKind, JourneyJobHandler(nil), 50*time.Millisecond),
+		FeatureGroupsJobKind: c.wrap(FeatureGroupsJobKind, FeatureGroupsJobHandler(nil), 0),
 	}, 4)
 	return r, c
 }

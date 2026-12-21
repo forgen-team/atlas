@@ -46,8 +46,8 @@ func impactRoutes(r chi.Router, m *workspace.Manager) {
 	}))
 	r.Get("/impact/runs/{id}/export", withWorkspace(m, exportImpact))
 	r.Get("/impact/branches", withWorkspace(m, func(w http.ResponseWriter, req *http.Request, ws *workspace.Workspace) {
-		list, err := impact.Branches(req.Context(), ws.DB(), req.URL.Query().Get("source"), 200)
-		impactRespond(w, http.StatusOK, map[string]any{"branches": list}, err)
+		list, def, err := impact.Branches(req.Context(), ws.DB(), req.URL.Query().Get("source"), 200)
+		impactRespond(w, http.StatusOK, map[string]any{"branches": list, "default": def}, err)
 	}))
 	r.Get("/impact/prs", withWorkspace(m, func(w http.ResponseWriter, req *http.Request, ws *workspace.Workspace) {
 		limit, ok := limitParam(w, req)

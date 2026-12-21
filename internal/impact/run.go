@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/forgen-team/atlas/internal/connector/git"
 	"github.com/forgen-team/atlas/internal/egress"
 	"github.com/forgen-team/atlas/internal/i18n"
 	"github.com/forgen-team/atlas/internal/id"
@@ -41,11 +42,16 @@ type Run struct {
 	Summary      *Summary `json:"summary,omitempty"`
 }
 
-// Label is a one-line name of an input for lists.
+// Label is a one-line name of an input for lists. Source is shown as given
+// (the picker sends the id): LabelIn names it.
 func (in Input) Label() string {
 	switch in.Kind {
 	case KindDiff:
-		return fmt.Sprintf("%s %s…%s", in.Source, in.Base, in.Head)
+		base := in.Base
+		if base == "" {
+			base = i18n.T("srv.impact.label.default_base")
+		}
+		return fmt.Sprintf("%s %s…%s", in.Source, base, in.Head)
 	case KindPR:
 		if in.Source != "" {
 			return fmt.Sprintf("%s PR #%d", in.Source, in.PR)
@@ -55,10 +61,40 @@ func (in Input) Label() string {
 	return in.labelWith(nil)
 }
 
+// LabelIn is Label with the git source shown by name (names from
+// SourceNames; an id it does not know stays as is).
+func (in Input) LabelIn(names map[string]string) string {
+	return in.named(names).Label()
+}
+
+func (in Input) named(names map[string]string) Input {
+	if n, ok := names[in.Source]; ok {
+		in.Source = n
+	}
+	return in
+}
+
+// SourceNames maps the workspace's git source ids to their names.
+func SourceNames(ctx context.Context, db *sql.DB) (map[string]string, error) {
+	list, err := git.List(ctx, db)
+	if err != nil {
+		return nil, err
+	}
+	names := make(map[string]string, len(list))
+	for _, s := range list {
+		names[s.ID] = s.Name
+	}
+	return names, nil
+}
+
 // labelWith names the picked symbols and files by the run's seeds
 // ("nest-admin:src/user/password.dto.ts#UserPasswordDto") instead of
-// "1 selected"; without seeds (not analyzed yet) it counts them.
+// "1 selected"; without seeds (not analyzed yet) it counts them. A branch
+// or PR input keeps its own label (its seeds are what the diff touched).
 func (in Input) labelWith(seeds []Node) string {
+	if in.Kind != KindSymbols {
+		return in.Label()
+	}
 	parts := append([]string{}, in.Targets...)
 	n := len(in.SymbolIDs) + len(in.FileIDs)
 	if n == 0 {
@@ -96,10 +132,16 @@ func (in Input) Validate() error {
 			return badInput("srv.impact.bad.pick")
 		}
 	case KindDiff:
-		if in.Source == "" || in.Base == "" || in.Head == "" {
+		// An empty base is the repository's default branch (seedFromGit).
+		if in.Source == "" || in.Head == "" {
 			return badInput("srv.impact.bad.diff_fields")
 		}
-		if err := errors.Join(checkRev(in.Base), checkRev(in.Head)); err != nil {
+		if in.Base != "" {
+			if err := checkRev(in.Base); err != nil {
+				return err
+			}
+		}
+		if err := checkRev(in.Head); err != nil {
 			return err
 		}
 	case KindPR:
@@ -120,11 +162,22 @@ func Create(ctx context.Context, db *sql.DB, workspaceID string, in Input) (Run,
 	if err := in.Validate(); err != nil {
 		return Run{}, err
 	}
+	if in.Kind == KindDiff && in.Base == "" {
+		// Named now so the run (and its label) says what it compared; a
+		// source this server cannot read is left to the analysis.
+		if src, err := findSource(ctx, db, in.Source); err == nil {
+			in.Base = git.DefaultBranch(ctx, src.Path)
+		}
+	}
 	raw, err := json.Marshal(in)
 	if err != nil {
 		return Run{}, err
 	}
-	r := Run{ID: id.New(), WorkspaceID: workspaceID, Input: in, Label: in.Label(), State: StateQueued, CreatedAt: id.Now()}
+	names, err := SourceNames(ctx, db)
+	if err != nil {
+		return Run{}, err
+	}
+	r := Run{ID: id.New(), WorkspaceID: workspaceID, Input: in, Label: in.LabelIn(names), State: StateQueued, CreatedAt: id.Now()}
 	if _, err := db.ExecContext(ctx, `INSERT INTO impact_runs (id, workspace_id, input_json, prediction, graph_json, created_at, state)
 		VALUES (?, ?, ?, ?, '{}', ?, ?)`, r.ID, workspaceID, string(raw), nullable(in.Prediction), r.CreatedAt, r.State); err != nil {
 		return Run{}, fmt.Errorf("insert impact run: %w", err)
@@ -167,7 +220,7 @@ func Execute(ctx context.Context, db *sql.DB, client *egress.Client, runID strin
 		g.Prediction = ComparePrediction(r.Input.Prediction, g)
 	}
 	var sum *Summary
-	if client != nil && !r.Input.NoLLM {
+	if client != nil && !r.Input.NoLLM && g.NoCodeChange == nil { // nothing to summarize
 		s := Summarize(ctx, db, client, g)
 		sum = &s
 	}
@@ -242,14 +295,22 @@ func Get(ctx context.Context, db *sql.DB, runID string) (Run, error) {
 	if err := json.Unmarshal([]byte(input), &r.Input); err != nil {
 		return r, fmt.Errorf("impact run input: %w", err)
 	}
-	r.Label = r.Input.Label()
+	names, err := SourceNames(ctx, db)
+	if err != nil {
+		return r, err
+	}
+	shown := r.Input.named(names)
+	r.Label = shown.Label()
 	r.describe()
 	if r.State == StateDone {
 		r.Graph = &Graph{}
 		if err := json.Unmarshal([]byte(graph), r.Graph); err != nil {
 			return r, fmt.Errorf("impact run graph: %w", err)
 		}
-		r.Label = r.Input.labelWith(r.Graph.Seeds)
+		if shown.Base == "" && r.Graph.Diff != nil {
+			shown.Base = r.Graph.Diff.Base // the default branch it resolved to
+		}
+		r.Label = shown.labelWith(r.Graph.Seeds)
 	}
 	if summary.Valid {
 		r.Summary = &Summary{}
@@ -272,7 +333,12 @@ func List(ctx context.Context, db *sql.DB, limit int) ([]RunListItem, error) {
 	if limit < 1 || limit > 200 {
 		limit = 50
 	}
-	rows, err := db.QueryContext(ctx, `SELECT `+runColumns+`, json_extract(graph_json, '$.stats'), json_extract(graph_json, '$.seeds') FROM impact_runs
+	names, err := SourceNames(ctx, db)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := db.QueryContext(ctx, `SELECT `+runColumns+`, json_extract(graph_json, '$.stats'), json_extract(graph_json, '$.seeds'),
+		COALESCE(json_extract(graph_json, '$.diff.base'), '') FROM impact_runs
 		ORDER BY created_at DESC, id DESC LIMIT ?`, limit)
 	if err != nil {
 		return nil, fmt.Errorf("list impact runs: %w", err)
@@ -283,19 +349,24 @@ func List(ctx context.Context, db *sql.DB, limit int) ([]RunListItem, error) {
 		var it RunListItem
 		var input string
 		var st, seeds sql.NullString
-		if err := rows.Scan(&it.ID, &it.WorkspaceID, &input, &it.State, &it.Error, &it.CreatedAt, &it.FinishedAt, &st, &seeds); err != nil {
+		var diffBase string
+		if err := rows.Scan(&it.ID, &it.WorkspaceID, &input, &it.State, &it.Error, &it.CreatedAt, &it.FinishedAt, &st, &seeds, &diffBase); err != nil {
 			return nil, err
 		}
 		if err := json.Unmarshal([]byte(input), &it.Input); err != nil {
 			return nil, fmt.Errorf("impact run input: %w", err)
 		}
-		it.Label = it.Input.Label()
+		shown := it.Input.named(names)
+		if shown.Base == "" {
+			shown.Base = diffBase
+		}
+		it.Label = shown.Label()
 		if seeds.Valid {
 			var ns []Node
 			if err := json.Unmarshal([]byte(seeds.String), &ns); err != nil {
 				return nil, fmt.Errorf("impact run seeds: %w", err)
 			}
-			it.Label = it.Input.labelWith(ns)
+			it.Label = shown.labelWith(ns)
 		}
 		it.describe()
 		if st.Valid {

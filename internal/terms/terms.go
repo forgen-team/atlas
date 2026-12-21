@@ -13,10 +13,13 @@
 //     workspace's documents, tickets and PRs (Load, deterministic), for words
 //     the cards and the dictionary do not know;
 //   - the built-in dictionary of common business and development words;
+//   - romanized code names: src/chunggu for 청구, when the files named so
+//     write the word far more than the workspace does (roman.go, Load);
 //   - identifier splitting: camelCase / snake_case / kebab-case / acronyms.
 package terms
 
 import (
+	"context"
 	"regexp"
 	"sort"
 	"strings"
@@ -30,6 +33,8 @@ const (
 	FromCard     = "card"     // a term card
 	FromGloss    = "gloss"    // a document / ticket gloss
 	FromDict     = "dict"     // the built-in dictionary
+	FromCode     = "code"     // a romanized code name of the workspace (roman.go)
+	FromLoan     = "loan"     // with FromCode: a loanword read back into code words (loan.go), a guess
 	FromSplit    = "split"    // another spelling of the same identifier words
 )
 
@@ -44,7 +49,15 @@ type Concept struct {
 	Ident bool `json:"ident,omitempty"`
 	// From lists the sources that added terms, in the order above.
 	From []string `json:"from,omitempty"`
+	// Asked: every time the question says the word it asks which one
+	// ("어떤 요청이 가고", "어디 테이블에"): the kind of the answer, not what
+	// the question is about.
+	Asked bool `json:"asked,omitempty"`
 }
+
+// askWords are the Korean interrogative determiners: the noun after one is
+// what the question asks for.
+var askWords = set("어떤 무슨 어느 몇 어떠한 뭔 어디 무엇")
 
 // Expander turns questions into concepts. The zero value (and nil) uses the
 // built-in dictionary and identifier splitting only.
@@ -52,6 +65,12 @@ type Expander struct {
 	cards   map[string][]string // Korean word → identifiers (term cards)
 	glosses map[string][]string // Korean word → identifiers (document glosses)
 	reverse map[string][]string // lower-case identifier → Korean words (cards, glosses)
+	// guessed: words whose cards are all unconfirmed co-occurrence guesses
+	// (용어 후보): their concepts come from a gloss, not a card (Load)
+	guessed map[string]bool
+
+	code *codeIndex      // the workspace's code names (Load); nil learns none
+	ctx  context.Context // for reading code (Load's)
 }
 
 // New is an expander with extra card synonyms (word → identifiers) and
@@ -144,12 +163,84 @@ func (x *Expander) Concepts(question string) []Concept {
 		}
 		add(c)
 	}
-	for _, w := range reHangul.FindAllString(rest, -1) {
-		for _, c := range x.hangulConcepts(w) {
+	locs := reHangul.FindAllStringIndex(rest, -1)
+	asked, said := map[string]bool{}, map[string]bool{}
+	mark := func(c Concept, i int) {
+		if i > 0 && askWords[rest[locs[i-1][0]:locs[i-1][1]]] && strings.TrimSpace(rest[locs[i-1][1]:locs[i][0]]) == "" {
+			asked[c.Key] = true
+		} else {
+			said[c.Key] = true
+		}
+	}
+	for i := 0; i < len(locs); i++ {
+		w := rest[locs[i][0]:locs[i][1]]
+		if d := digitsBefore(rest, locs[i][0]); d != "" {
+			// "2단계 인증": a word written with its number is known with it
+			// (and with the word after it, as two words written apart are)
+			if i+1 < len(locs) && strings.TrimSpace(rest[locs[i][1]:locs[i+1][0]]) == "" {
+				if key := x.joined(d+w, rest[locs[i+1][0]:locs[i+1][1]]); key != "" {
+					c, _ := x.known(key)
+					x.addRomanized(&c)
+					mark(c, i)
+					add(c)
+					i++
+					continue
+				}
+			}
+			if key := x.prefix(d + w); strings.HasPrefix(key, d+string([]rune(w)[:1])) {
+				c, _ := x.known(key)
+				x.addRomanized(&c)
+				mark(c, i)
+				add(c)
+				continue
+			}
+		}
+		if i+1 < len(locs) && strings.TrimSpace(rest[locs[i][1]:locs[i+1][0]]) == "" {
+			if key := x.joined(w, rest[locs[i+1][0]:locs[i+1][1]]); key != "" {
+				c, _ := x.known(key)
+				x.addRomanized(&c)
+				mark(c, i)
+				add(c)
+				i++
+				continue
+			}
+		}
+		for k, c := range x.hangulConcepts(w) {
+			if k == 0 {
+				mark(c, i)
+			} else {
+				said[c.Key] = true // the later parts of a compound follow its first
+			}
 			add(c)
 		}
 	}
+	for i := range out {
+		out[i].Asked = asked[out[i].Key] && !said[out[i].Key]
+	}
 	return out
+}
+
+// digitsBefore is the run of digits written right before at ("2" of "2단계").
+func digitsBefore(s string, at int) string {
+	i := at
+	for i > 0 && s[i-1] >= '0' && s[i-1] <= '9' {
+		i--
+	}
+	return s[i:at]
+}
+
+// joined is the known word two words written apart spell together ("수신
+// 거부한" → 수신거부): the longest known word the pair starts with, when it
+// runs two runes or more into the second word; "" otherwise.
+func (x *Expander) joined(first, second string) string {
+	if stopwords[first] || stopwords[second] {
+		return ""
+	}
+	key := x.prefix(first + second)
+	if !strings.HasPrefix(key, first) || utf8.RuneCountInString(key)-utf8.RuneCountInString(first) < 2 {
+		return ""
+	}
+	return key
 }
 
 // identConcept: a code name, its other spellings and the Korean words for it.
@@ -181,6 +272,41 @@ func (x *Expander) identConcept(name string) Concept {
 // longest known word it starts with ("만들어지나" → 만들), or — for a compound
 // written without spaces ("환불금액") — one concept per known part.
 func (x *Expander) hangulConcepts(word string) []Concept {
+	out := x.hangulWords(word)
+	for i := range out {
+		x.addRomanized(&out[i])
+	}
+	return out
+}
+
+// addRomanized adds the workspace's romanized code names of the concept's
+// word, else — for a word no other source bridged — the code words it
+// spells as a loanword (loan.go).
+func (x *Expander) addRomanized(c *Concept) {
+	if x.code == nil {
+		return
+	}
+	ctx := x.ctx
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if ids := x.code.romanized(ctx, c.Key); len(ids) > 0 {
+		c.Terms = append(c.Terms, ids...)
+		c.From = append(c.From, FromCode)
+		return
+	}
+	for _, t := range c.Terms {
+		if isASCII(t) {
+			return // the word has its code words already
+		}
+	}
+	if ids := x.code.loaned(c.Key); len(ids) > 0 {
+		c.Terms = append(c.Terms, ids...)
+		c.From = append(c.From, FromCode, FromLoan)
+	}
+}
+
+func (x *Expander) hangulWords(word string) []Concept {
 	if stopwords[word] {
 		return nil
 	}
@@ -206,7 +332,25 @@ func (x *Expander) hangulConcepts(word string) []Concept {
 	if utf8.RuneCountInString(stem) < 2 {
 		return nil
 	}
+	if noun := verbStem(stem); noun != "" {
+		stem = noun
+	}
 	return []Concept{{Key: stem, Terms: []string{stem}, From: []string{FromQuestion}}}
+}
+
+// verbEndings: 하다/되다 endings a noun takes to be used as a verb.
+var verbEndings = []string{"되면", "하면", "되고", "하고", "돼서", "해서", "됐어", "했어", "된다", "한다", "되는", "하는", "됐", "했", "돼", "해", "된", "한", "됨", "함"}
+
+// verbStem is the noun of an unknown word used as a verb ("차감돼",
+// "발행하면" → 차감, 발행): two runes or more before a 하다/되다 ending; ""
+// otherwise. A known noun was already found by its prefix (저장돼 → 저장).
+func verbStem(word string) string {
+	for _, e := range verbEndings {
+		if stem, ok := strings.CutSuffix(word, e); ok && utf8.RuneCountInString(stem) >= 2 {
+			return stem
+		}
+	}
+	return ""
 }
 
 // known builds the concept of a word found in a table.
@@ -222,7 +366,11 @@ func (x *Expander) known(word string) (Concept, bool) {
 			continue // a gloss only fills a gap: "카드(CustomerCard)" is one card, not the word
 		}
 		found = true
-		c.From = append(c.From, src.from)
+		from := src.from
+		if from == FromCard && x.guessed[word] {
+			from = FromGloss
+		}
+		c.From = append(c.From, from)
 		for _, s := range syn {
 			c.Terms = append(c.Terms, spellings(s)...)
 		}

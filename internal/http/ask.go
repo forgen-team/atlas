@@ -62,14 +62,14 @@ func askRoutes(r chi.Router, m *workspace.Manager) {
 	r.Post("/ask/turns/{id}/save-card", withWorkspace(m, saveTurnCard))
 }
 
-// askRespond maps ask errors: not found 404, bad input 400, already saved / nothing to save 409.
+// askRespond maps ask errors: not found 404, bad input 400, already saved / nothing to save / already being asked again 409.
 func askRespond(w http.ResponseWriter, status int, body any, err error) {
 	switch {
 	case errors.Is(err, ask.ErrNotFound):
 		writeError(w, http.StatusNotFound, err)
 	case errors.Is(err, ask.ErrInvalid):
 		writeError(w, http.StatusBadRequest, err)
-	case errors.Is(err, ask.ErrAlreadySaved), errors.Is(err, ask.ErrNothingToSave):
+	case errors.Is(err, ask.ErrAlreadySaved), errors.Is(err, ask.ErrNothingToSave), errors.Is(err, ask.ErrRetrying):
 		writeError(w, http.StatusConflict, err)
 	default:
 		respond(w, status, body, err)
@@ -81,6 +81,8 @@ type askBody struct {
 	Question   string `json:"question"`
 	Prediction string `json:"prediction"`
 	NoLLM      bool   `json:"noLlm"`
+	// RetryOf is a failed turn of the thread this question asks again.
+	RetryOf string `json:"retryOf"`
 }
 
 func postAsk(w http.ResponseWriter, req *http.Request, ws *workspace.Workspace) {
@@ -99,7 +101,7 @@ func postAsk(w http.ResponseWriter, req *http.Request, ws *workspace.Workspace) 
 		return
 	}
 	engine := ask.Engine{DB: ws.DB(), WorkspaceID: ws.ID, LLM: askClient(ws.DB(), store)}
-	in := ask.Input{ThreadID: body.ThreadID, Question: body.Question, Prediction: body.Prediction, NoLLM: body.NoLLM}
+	in := ask.Input{ThreadID: body.ThreadID, Question: body.Question, Prediction: body.Prediction, NoLLM: body.NoLLM, Retry: body.RetryOf}
 	stream(w, flusher, req.Context(), func(ctx context.Context, emit func(ask.Event)) (ask.Turn, error) {
 		return engine.Ask(ctx, in, emit)
 	})

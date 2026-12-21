@@ -12,13 +12,15 @@ import (
 	"github.com/forgen-team/atlas/internal/connector"
 	"github.com/forgen-team/atlas/internal/connector/git"
 	"github.com/forgen-team/atlas/internal/filerole"
+	"github.com/forgen-team/atlas/internal/impactask"
 	"github.com/forgen-team/atlas/internal/jobs"
 	"github.com/forgen-team/atlas/internal/snapshot"
 	"github.com/forgen-team/atlas/internal/workspace"
 )
 
 // workspaceRoutes mounts /v1/workspaces.
-func workspaceRoutes(r chi.Router, m *workspace.Manager, link Link, now *collectnow.Runner) {
+func workspaceRoutes(r chi.Router, m *workspace.Manager, link Link, now *collectnow.Runner, mac impactask.Mac) {
+	impactAsk := &impactask.Service{M: m, Client: impactAskClient, Mac: mac}
 	r.Get("/workspaces", func(w http.ResponseWriter, req *http.Request) {
 		list, err := m.List(req.Context())
 		respond(w, http.StatusOK, map[string]any{"workspaces": list}, err)
@@ -72,6 +74,7 @@ func workspaceRoutes(r chi.Router, m *workspace.Manager, link Link, now *collect
 		policyRoutes(r, m)
 		askRoutes(r, m)
 		impactRoutes(r, m)
+		impactAskRoutes(r, impactAsk)
 		narrateRoutes(r, m)
 		evalRoutes(r, m)
 		auditRoutes(r, m)

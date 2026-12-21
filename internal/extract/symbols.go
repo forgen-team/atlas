@@ -1,6 +1,10 @@
 package extract
 
-import "github.com/forgen-team/atlas/internal/evidence"
+import (
+	"strings"
+
+	"github.com/forgen-team/atlas/internal/evidence"
+)
 
 // topLevelNode reads one statement directly under the program: imports,
 // exports and declarations (symbols).
@@ -22,6 +26,8 @@ func (a *analyzer) declaration(d, outer int, exported bool) {
 	case "function_declaration", "generator_function_declaration":
 		if name := a.field(d, "name"); name >= 0 {
 			a.addSymbol(d, outer, "function", a.text(name), "", exported, a.field(d, "body"))
+			a.f.symbols[len(a.f.symbols)-1].returns = a.returnType(d)
+			a.hookMethods(a.text(name), a.field(d, "body"), exported)
 		}
 	case "class_declaration", "abstract_class_declaration":
 		a.classDecl(d, outer, exported)
@@ -65,9 +71,87 @@ func (a *analyzer) declarator(v, outer int, exported bool) {
 	switch {
 	case val >= 0 && a.isFunc(val):
 		a.addSymbol(v, outer, "function", n, "", exported, a.field(val, "body"))
+		a.f.symbols[len(a.f.symbols)-1].returns = a.returnType(val)
+		a.hookMethods(n, a.field(val, "body"), exported)
 	case exported || (val >= 0 && a.isTableCall(val)):
 		a.addSymbol(v, outer, "const", n, "", exported, -1)
+		if val >= 0 && a.kind(val) == "call_expression" {
+			if as := a.args(val); len(as) > 0 && a.isFunc(as[len(as)-1]) {
+				a.hookMethods(n, a.field(as[len(as)-1], "body"), exported) // defineStore(id, () => { … })
+			}
+		}
 	}
+}
+
+// hookMethods: the functions a hook (use + a capital: a composable, a React
+// hook, a setup store) declares in its body and returns in an object —
+// `const save = async () => …; return { save }` — are its methods,
+// Hook.save, so a caller's `useX().save()` reaches the work it does rather
+// than the whole hook.
+func (a *analyzer) hookMethods(hook string, body int, exported bool) {
+	if body < 0 || a.kind(body) != "statement_block" || !isHookName(hook) {
+		return
+	}
+	fns := map[string][2]int{} // name → declaring node, function body
+	var ret int = -1
+	for _, st := range a.named(body) {
+		switch a.kind(st) {
+		case "function_declaration":
+			if nm := a.field(st, "name"); nm >= 0 {
+				fns[a.text(nm)] = [2]int{st, a.field(st, "body")}
+			}
+		case "lexical_declaration", "variable_declaration":
+			for _, v := range a.named(st) {
+				nm, val := a.field(v, "name"), a.field(v, "value")
+				if a.kind(v) == "variable_declarator" && nm >= 0 && a.kind(nm) == "identifier" && val >= 0 && a.isFunc(val) {
+					fns[a.text(nm)] = [2]int{v, a.field(val, "body")}
+				}
+			}
+		case "return_statement":
+			ret = st
+		}
+	}
+	if ret < 0 {
+		return
+	}
+	hookSym := int32(len(a.f.symbols) - 1) // added just before
+	obj := -1
+	for _, c := range a.named(ret) {
+		for a.kind(c) == "parenthesized_expression" && len(a.named(c)) > 0 {
+			c = a.named(c)[0]
+		}
+		if a.kind(c) == "object" {
+			obj = c
+		}
+	}
+	if obj < 0 {
+		return
+	}
+	for _, p := range a.named(obj) {
+		var key, local string
+		switch a.kind(p) {
+		case "shorthand_property_identifier":
+			key, local = a.text(p), a.text(p)
+		case "pair":
+			k, v := a.field(p, "key"), a.field(p, "value")
+			if k < 0 || v < 0 || a.kind(v) != "identifier" {
+				continue
+			}
+			key, local = a.text(k), a.text(v)
+		default:
+			continue
+		}
+		if fn, ok := fns[local]; ok && a.symNode[fn[0]] < 0 {
+			a.addSymbol(fn[0], fn[0], "method", key, hook+"."+key, exported, fn[1])
+			// the hook still does what its methods do: whoever holds only the
+			// hook (a template's store.save) keeps reaching that work
+			a.f.calls = append(a.f.calls, call{owner: hookSym, line: a.line(fn[0]), name: key, recv: hook})
+		}
+	}
+}
+
+func isHookName(n string) bool {
+	return len(n) > 3 && strings.HasPrefix(n, "use") && n[3] >= 'A' && n[3] <= 'Z'
 }
 
 func (a *analyzer) classDecl(d, outer int, exported bool) {
@@ -77,6 +161,11 @@ func (a *analyzer) classDecl(d, outer int, exported bool) {
 	}
 	cls := a.text(nameNode)
 	a.addSymbol(d, outer, "class", cls, "", exported, -1)
+	for _, c := range a.named(d) {
+		if a.kind(c) == "class_heritage" && strings.Contains(a.text(c), "extends") {
+			a.f.symbols[len(a.f.symbols)-1].extends = true
+		}
+	}
 	body := a.field(d, "body")
 	if body < 0 {
 		return

@@ -102,7 +102,7 @@ export const map = defineDict({
     // set up areas /map/areas
     "map.setup.title": "Set up business areas",
     "map.setup.head": "{done}/{total} areas confirmed",
-    "map.setup.left": "{count} components without an area left",
+    "map.setup.left": { one: "{count} component without an area left", other: "{count} components without an area left" },
     "map.setup.steps": "Steps",
     "map.setup.step_areas": "1 Area names and roles · {count} left",
     "map.setup.step_comps": "2 Components without an area · {count} left",
@@ -148,7 +148,7 @@ export const map = defineDict({
     "map.tour.end": "Done",
     "map.tour.flow": "Work flows in the order {flow}.",
     "map.tour.helpers": " Alongside, {names} support this flow.",
-    "map.tour.required": "{count} required steps · for each area: what it does → key journeys → rules to know.",
+    "map.tour.required": { one: "{count} required step · for each area: what it does → key journeys → rules to know.", other: "{count} required steps · for each area: what it does → key journeys → rules to know." },
     "map.tour.draft_tag": "AI draft — not confirmed yet",
     "map.tour.read": "Read",
     "map.tour.rules": "Rules to know",

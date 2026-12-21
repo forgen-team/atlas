@@ -33,7 +33,15 @@ import (
 // 3: httpWrappers (project functions that send an HTTP request with an
 // argument as the URL: request('/x', { method }), useUpdateQuery('/x')) and
 // httpClients.clientHooks (const { get } = useApi(): a hook that returns a client).
-const SchemaVersion = 3
+//
+// 4: testClients (a server test's own requests to the app under test:
+// app.inject({ method, url }), app.inject().post(url), supertest
+// request(app).post(url)), read in test files only.
+//
+// 5: httpClients.requestEvent (the keys of a request written as an object
+// and handed to another transport: { httpMethod, path } in a function
+// invoke payload).
+const SchemaVersion = 5
 
 // Pack is one rule pack file.
 type Pack struct {
@@ -48,6 +56,7 @@ type Pack struct {
 	ClientRoutes    *ClientRoutes    `json:"clientRoutes,omitempty"`
 	HTTPClients     *HTTPClients     `json:"httpClients,omitempty"`
 	HTTPWrappers    []HTTPWrapper    `json:"httpWrappers,omitempty"`
+	TestClients     *TestClients     `json:"testClients,omitempty"`
 	Tables          *Tables          `json:"tables,omitempty"`
 	TableStrings    *TableStrings    `json:"tableStrings,omitempty"`
 	TableRefs       *TableRefs       `json:"tableRefs,omitempty"`
@@ -171,6 +180,10 @@ type HTTPClients struct {
 	// MethodKey and URLKey are the keys of a config object.
 	MethodKey string `json:"methodKey"`
 	URLKey    string `json:"urlKey"`
+	// RequestEvent (schema 5): the keys of a request written as an object
+	// literal and passed on to another transport (a function invoke whose
+	// payload is { httpMethod, path, body }) — not a client call itself.
+	RequestEvent *RequestEvent `json:"requestEvent,omitempty"`
 	// InstanceFactories make a new instance of an instance: api.extend({ prefixUrl }).
 	InstanceFactories map[string]string `json:"instanceFactories"` // property → base URL option key
 	// HeuristicReceiver: an unknown receiver whose text matches is taken as a
@@ -180,6 +193,33 @@ type HTTPClients struct {
 	// client — const api = useApi() makes api a client, and
 	// const { get, post } = useApi() makes get / post its verbs (verbs).
 	ClientHooks string `json:"clientHooks,omitempty"`
+}
+
+// RequestEvent: a request object is one with a method key and a path key
+// (the first of each list present); its other values are its own.
+type RequestEvent struct {
+	MethodKeys []string `json:"methodKeys"`
+	PathKeys   []string `json:"pathKeys"`
+}
+
+// TestClients (schema 4): how a server test sends a request to the app it
+// tests, without a network client. Read in test files only (the extractor
+// keeps them apart from the application's calls, as test calls); the verbs,
+// method and url keys are those of httpClients.
+type TestClients struct {
+	// Methods are app methods that take the URL or a { method, url } config
+	// (Fastify / light-my-request app.inject(…)); called with no argument
+	// they start a chain whose verb takes the URL: app.inject().post('/x').
+	Methods []string `json:"methods,omitempty"`
+	// Modules are test client modules whose imported function, called with
+	// the app, has verbs that take the URL: supertest request(app).post('/x').
+	Modules []TestClientModule `json:"modules,omitempty"`
+}
+
+// TestClientModule is a test client module and the imports that start a request chain.
+type TestClientModule struct {
+	Module  string   `json:"module"`
+	Imports []string `json:"imports"` // "default" for the default import
 }
 
 // HTTPWrapper (schema 3) is a project function that sends an HTTP request
@@ -505,6 +545,12 @@ func (p *Pack) validate() []string {
 			c.addf("httpClients.clientHooks: needs schema 3 (the pack says %d)", p.Schema)
 		}
 	}
+	if p.Schema < 4 && p.TestClients != nil {
+		c.addf("testClients: needs schema 4 (the pack says %d)", p.Schema)
+	}
+	if p.Schema < 5 && p.HTTPClients != nil && p.HTTPClients.RequestEvent != nil {
+		c.addf("httpClients.requestEvent: needs schema 5 (the pack says %d)", p.Schema)
+	}
 	if p.Schema == 1 {
 		if p.TableRefs != nil {
 			c.addf("tableRefs: needs schema 2 (the pack says 1)")
@@ -513,7 +559,7 @@ func (p *Pack) validate() []string {
 			c.addf("relationalQueries: needs schema 2 (the pack says 1)")
 		}
 	}
-	if p.ServerRoutes == nil && p.DecoratorRoutes == nil && p.ClientRoutes == nil && p.HTTPClients == nil && len(p.HTTPWrappers) == 0 &&
+	if p.ServerRoutes == nil && p.DecoratorRoutes == nil && p.ClientRoutes == nil && p.HTTPClients == nil && len(p.HTTPWrappers) == 0 && p.TestClients == nil &&
 		p.Tables == nil && p.TableStrings == nil && p.TableRefs == nil && p.RelationalQuery == nil && len(p.FileRoutes) == 0 &&
 		p.Entities == nil && p.Repositories == nil && p.ModelClients == nil && p.SchemaTables == nil {
 		c.addf("%s", ErrNoRules.Error())
@@ -583,6 +629,16 @@ func (p *Pack) validate() []string {
 			if _, err := regexp.Compile(h.ClientHooks); err != nil {
 				c.addf("httpClients.clientHooks: %v", err)
 			}
+		}
+	}
+	if t := p.TestClients; t != nil {
+		if len(t.Methods) == 0 && len(t.Modules) == 0 {
+			c.addf("testClients: needs methods or modules")
+		}
+		for i, m := range t.Modules {
+			f := fmt.Sprintf("testClients.modules[%d]", i)
+			c.need(f+".module", m.Module)
+			c.nonEmpty(f+".imports", len(m.Imports))
 		}
 	}
 	for i, w := range p.HTTPWrappers {
@@ -679,7 +735,7 @@ func (p *Pack) validate() []string {
 	if st := p.SchemaTables; st != nil && !schemaForms[st.Format] {
 		c.addf("schemaTables.format: %q is not a schema format (%s)", st.Format, keys(schemaForms))
 	}
-	codeRules := p.ServerRoutes != nil || p.DecoratorRoutes != nil || p.ClientRoutes != nil || p.HTTPClients != nil ||
+	codeRules := p.ServerRoutes != nil || p.DecoratorRoutes != nil || p.ClientRoutes != nil || p.HTTPClients != nil || p.TestClients != nil ||
 		p.Tables != nil || p.TableStrings != nil || p.TableRefs != nil || p.RelationalQuery != nil || len(p.FileRoutes) > 0 ||
 		p.Entities != nil || p.Repositories != nil || p.ModelClients != nil
 	switch {

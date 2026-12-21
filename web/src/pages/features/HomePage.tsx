@@ -11,7 +11,7 @@ import { FeaturesPage } from "./FeaturesPage";
 
 /**
  * 첫 사용 카드(수집 구성이 끝나기 전). 화면 틀은 기능 목록(split)과 같다 — 첫 수집이 끝나 같은 자리가 기능 목록으로 바뀔 때
- * 폭이 768 → 1440 으로 튀지 않고, 머리줄 '설정' 버튼이 다른 화면과 같은 오른쪽 끝에 온다(감사 r7 S14).
+ * 폭이 768 → 앱 자리 전체로 튀지 않고, 머리줄 '설정' 버튼이 다른 화면과 같은 오른쪽 끝에 온다(감사 r7 S14).
  * 카드 본문만 읽기 좋은 폭(768)으로 제한해 왼쪽에 둔다.
  */
 function Setup({ card, ws }: { card: NonNullable<ReturnType<typeof setupCardOf>>; ws: string | null }) {

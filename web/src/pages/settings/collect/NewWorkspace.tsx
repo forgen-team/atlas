@@ -28,7 +28,7 @@ function useLeave() {
 function emptyDraft(): PlanDraft {
   const off: SourceDraft = { on: false, fields: {}, rest: {} };
   const sources = { "jira-claude": off, "confluence-claude": off, "slack-claude": off, "notion-claude": off, "bitbucket-claude": off, "github-gh": off } as Record<PlanKind, SourceDraft>;
-  return { name: "", repos: [], sources };
+  return { name: "", repos: [], repoBases: {}, sources };
 }
 
 function FormButtons({ busy, onCancel }: { busy: boolean; onCancel: () => void }) {

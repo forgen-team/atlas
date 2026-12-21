@@ -18,6 +18,25 @@ func Markdown(r Run) string {
 		return b.String()
 	}
 	g := r.Graph
+	if nc := g.NoCodeChange; nc != nil { // nothing was walked: the changed files are the whole result
+		roles := []string{}
+		for _, role := range []string{"doc", "config", "data", "test", "generated", "asset", "submodule"} {
+			if nc.Roles[role] > 0 {
+				roles = append(roles, fmt.Sprintf("%s %d", i18n.T("srv.impact.role."+role), nc.Roles[role]))
+			}
+		}
+		if nc.Unread > 0 { // code changed, but none the map has read
+			b.WriteString(i18n.T("srv.impact.md.unread", nc.Files, nc.Unread))
+		} else {
+			b.WriteString(i18n.T("srv.impact.md.no_code", nc.Files, strings.Join(roles, " · ")))
+		}
+		if g.Diff != nil {
+			for _, f := range g.Diff.Files {
+				fmt.Fprintf(&b, "- %s `%s`\n", f.Status, f.Path)
+			}
+		}
+		return b.String()
+	}
 	b.WriteString(i18n.T("srv.impact.md.stats", g.Stats.Seeds, g.Stats.Nodes, g.Stats.Files, g.Stats.Sources))
 	if g.Truncated {
 		b.WriteString(i18n.T("srv.impact.md.truncated", MaxNodes))

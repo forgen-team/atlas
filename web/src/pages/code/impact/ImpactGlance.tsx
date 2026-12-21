@@ -2,11 +2,15 @@ import type { ReactNode } from "react";
 import { AppLink } from "@/src/shared/lib/AppLink";
 import { useT } from "@/src/shared/i18n";
 import { cn } from "@/src/shared/lib/cn";
+import { fitCols, useWidth } from "@/src/shared/lib/useWidth";
 import { commitsIn } from "@/src/shared/lib/people";
 import { useFeatureLinks } from "@/src/pages/features/links";
 import type { AskPerson, ImpactGraph, ImpactNode } from "./api";
 
 const SHOWN = 3;
+/** 한눈에 칸 하나의 최소 폭 — 칸 수는 격자의 실제 폭으로(창 폭이 아니라) */
+const TILE_MIN = 280;
+const TILE_GRID: Record<number, string> = { 1: "grid-cols-1", 2: "grid-cols-2", 3: "grid-cols-3" };
 
 /** 파일 단위로 한 번씩: "<저장소> · <파일명>" → 파일 대상 링크. */
 function uniqueFiles(nodes: ImpactNode[]): Array<{ key: string; source: string; path: string }> {
@@ -20,7 +24,7 @@ function uniqueFiles(nodes: ImpactNode[]): Array<{ key: string; source: string; 
 
 function Tile({ title, count, children, wide }: { title: string; count: number; children?: ReactNode; wide?: boolean }) {
   return (
-    <section aria-label={title} className={cn("flex min-w-0 flex-col gap-2 border border-line bg-canvas-elevated p-3", wide && "sm:col-span-2 xl:col-span-3")}>
+    <section aria-label={title} className={cn("flex min-w-0 flex-col gap-2 border border-line bg-canvas-elevated p-3", wide && "col-span-full")}>
       <h3 className="flex items-baseline justify-between gap-2 text-sm font-semibold text-fg-secondary">
         <span>{title}</span><span className="text-xl font-semibold tabular-nums text-fg">{count}</span>
       </h3>
@@ -64,13 +68,14 @@ function PersonRow({ p }: { p: AskPerson }) {
 /** 사람 두 줄: 바꾸는 코드의 사람(CODEOWNERS 담당이 있으면 맨 위) / 영향받는 쪽 영역별 사람. */
 function PeopleTile({ graph }: { graph: ImpactGraph }) {
   const t = useT();
+  const [measure, width] = useWidth();
   const change = graph.changePeople ?? [];
   const declared = graph.declaredOwners ?? [];
   const areas = graph.areaPeople ?? [];
   const ids = new Set([...change, ...areas.flatMap((a) => a.people)].map((p) => p.identityId));
   return (
     <Tile title={t("code.impact.glance.people")} count={ids.size + new Set(declared.map((d) => d.owner)).size} wide>
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+      <div ref={measure} className={cn("grid gap-3", fitCols(width, TILE_MIN, 12, 2) === 2 ? "grid-cols-2" : "grid-cols-1")}>
         <section aria-label={t("code.impact.glance.people_change")} className="flex min-w-0 flex-col gap-1.5">
           <div className="flex flex-wrap items-baseline gap-2">
             <h4 className="text-xs font-semibold text-fg-secondary">{t("code.impact.glance.people_change")}</h4>
@@ -120,6 +125,8 @@ const fileName = (path: string) => path.slice(path.lastIndexOf("/") + 1);
  */
 export function ImpactGlance({ graph }: { graph: ImpactGraph }) {
   const t = useT();
+  // 칸 수(1~3)는 창 폭이 아니라 이 격자의 실제 폭으로 — Witems 셸 안은 본문이 좁다
+  const [measure, width] = useWidth();
   const nodes = [...graph.nodes, ...(graph.more ?? [])];
   const http = uniqueFiles(nodes.filter((n) => n.via?.kind === "http"));
   const db = uniqueFiles(nodes.filter((n) => n.via?.kind === "db" || n.via?.kind === "db_shared"));
@@ -127,7 +134,7 @@ export function ImpactGlance({ graph }: { graph: ImpactGraph }) {
   const links = useFeatureLinks();
   const fileRows = (list: typeof http) => list.slice(0, SHOWN).map((f) => ({ key: f.key, label: <span className="font-mono text-xs">{fileName(f.path)}</span>, meta: f.source, href: links.file(f.key) }));
   return (
-    <div aria-label={t("code.impact.glance")} className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+    <div ref={measure} aria-label={t("code.impact.glance")} className={cn("grid gap-3", TILE_GRID[fitCols(width, TILE_MIN, 12, 3)])}>
       <PeopleTile graph={graph} />
       <Tile title={t("code.impact.glance.http")} count={http.length}><Rows rows={fileRows(http)} /></Tile>
       <Tile title={t("code.impact.glance.db")} count={db.length}><Rows rows={fileRows(db)} /></Tile>

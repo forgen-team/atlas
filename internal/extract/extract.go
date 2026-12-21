@@ -69,7 +69,53 @@ import (
 // full-stack monorepo repos.
 // 9: import edges name what they bind (detail names / symbols / open / star /
 // reexports) — a symbol's impact keeps only the files that import that name.
-const Version = "9"
+// 10: test HTTP calls — a test's requests to the app it tests (rule pack
+// schema 4 testClients: app.inject, supertest) as http_calls.test = 1,
+// linked to their routes in test_http_links, never as http edges.
+// 11: drizzle table columns spread from a same-file object (...공통칼럼)
+// are the table's columns too.
+// 12: a request URL passed as a same-file constant (alone or heading a
+// template) to an imported api client is the call's path.
+// 13: requests written as objects (httpClients.requestEvent: { httpMethod,
+// path } handed to a function invoke) are HTTP calls, through path-parameter
+// wrappers too; transports' outside targets and HTTP calls' outside
+// addresses as external_targets keys (transport.go).
+// 14: a call of an object property holding a function (schema.printApiFunction(p),
+// or through a local alias) reaches the functions object literals bind to
+// that property name, as name-only call edges (propcalls.go).
+// 15: a call of what a hook handed back (`const { mutate: save } =
+// useSaveMutation(); save()`, `m.mutate()` on `const m = useX()`) is a call
+// of the hook itself (receivers.go hookCalled); a router file's all-parameter
+// route is reached behind the mount its sibling routes were called under
+// (httplink.go matchLearnedMounts).
+// 16: a class whose decorator takes a path ('/tags') is a controller and its
+// methods decorated with an HTTP verb of a known framework are its routes
+// (server.go onClassRoutes); a call with one HTTP verb string and a URL
+// argument is an HTTP call (client.go verbPathCall).
+// 17: a top-level request wrapper of one file called with a URL from
+// another file is an HTTP call of the calling file (wrapimport.go).
+// 18: a request built from a bundler's build-time constant goes to the path
+// its config gives (buildconst.go).
+// 19: a back end's request to an address nothing names (a page script's own
+// host) reaches its own route of that path (services.go matchCall); a URL
+// parameter typed as a union of URL literals ('/tags' | '/annotation-tags')
+// makes a request to each (client.go urlLiterals).
+// 20: the functions a hook or setup store returns are its methods, Hook.m
+// (symbols.go hookMethods); `useX().m()` and a destructured `m()` call that
+// method, and the hook calls each of its methods.
+// 21: a local holding what a function returns, its return type written as a
+// class (`const svc = getSvc()`, `getSvc(): Svc`), calls that class's method
+// (receivers.go calledFn, linkcalls.go typedCall); a method a typed
+// receiver's class inherits (`this.repo.save()` on `extends Repository<T>`)
+// reaches the class's constructor, which configures what it runs on.
+// 22: a route whose path is configured at run time is still a route, named
+// by the expression holding its path (`<url>`, server.go dynamicPath) and
+// never matched to a request; a shorthand `{ url, handler }` names its handler;
+// a URL built by a path builder of the file (`${logPath(id)}/answer`, a const
+// arrow whose body is the path) is the path it builds (client.go builtURL).
+// 23: a request whose URL is put together with + ('/waiting/' + id,
+// '/waiting?date=' + d) is a request (client.go looksLikeURL).
+const Version = "23"
 
 // JobKind is the jobs.kind of an extract job (one snapshot).
 const JobKind = "extract"
@@ -110,12 +156,15 @@ type Result struct {
 		Bound       int `json:"bound"` // of Actions, bound to a function by name
 		Branches    int `json:"branches"`
 	} `json:"journey"`
-	Routes    int            `json:"routes"`
-	HTTPCalls int            `json:"httpCalls"`
-	Tables    int            `json:"tables"`
-	DBEdges   int            `json:"dbEdges"`
-	Edges     map[string]int `json:"edges"`
-	Unseen    map[string]int `json:"unseen"`
+	Routes    int `json:"routes"`
+	HTTPCalls int `json:"httpCalls"`
+	// TestHTTPCalls are the requests tests send to the app they test
+	// (testClients: app.inject, supertest), not in HTTPCalls.
+	TestHTTPCalls int            `json:"testHttpCalls"`
+	Tables        int            `json:"tables"`
+	DBEdges       int            `json:"dbEdges"`
+	Edges         map[string]int `json:"edges"`
+	Unseen        map[string]int `json:"unseen"`
 	// Packs are the rule packs the extraction ran with ("name@version").
 	Packs      []string `json:"packs"`
 	ParseMS    int64    `json:"parseMs"`
@@ -196,7 +245,14 @@ func summarize(res *Result, fa []*facts, out *linkOutput) {
 	for _, u := range out.unseen {
 		res.Unseen[u.kind]++
 	}
-	res.Routes, res.HTTPCalls, res.Tables, res.DBEdges = len(out.routes), len(out.http), len(out.tables), res.Edges["db"]
+	res.Routes, res.Tables, res.DBEdges = len(out.routes), len(out.tables), res.Edges["db"]
+	for _, h := range out.http {
+		if h.test {
+			res.TestHTTPCalls++
+		} else {
+			res.HTTPCalls++
+		}
+	}
 	for _, r := range out.routes {
 		if r.title != "" {
 			res.Journey.RouteTitles++

@@ -1,7 +1,8 @@
+import { PAGE_WIDTH_MAX, SHELL_FRAME_MAX } from "@wooo-jin/ui";
 import { describe, expect, it } from "vitest";
 import { screenKindOf, screenWidthFor } from "../screen-width";
 
-/** atlas 화면 폭 규칙(QA-27·28, 셸 점검 2026-12-02 #4·#5, 시안 v2): 종류는 앱이, 폭은 키트가. split 1440 · read 768(그림 전체 폭 canvas 는 지도와 함께 없어졌다). 결정 17: 답은 기능과 한 화면이라 /answers 가 split. */
+/** atlas 화면 폭 규칙(QA-27·28, 셸 점검 2026-12-02 #4·#5, 시안 v2): 종류는 앱이, 폭은 키트가. split 앱 자리 전체(정책 20 §7 C-8 개정 4) · read 768(그림 전체 폭 canvas 는 지도와 함께 없어졌다). 결정 17: 답은 기능과 한 화면이라 /answers 가 split. */
 describe("screen width rule", () => {
   it.each([
     ["/", "split"],
@@ -28,7 +29,7 @@ describe("screen width rule", () => {
     expect(screenKindOf(path)).toBe(kind);
   });
 
-  it("기능 목록 `/` 은 split(1440), 첫 사용 중 선언(default)만 따라 read", () => {
+  it("기능 목록 `/` 은 split(앱 자리 전체), 첫 사용 중 선언(default)만 따라 read", () => {
     expect(screenWidthFor("/", null)).toBe("split");
     expect(screenWidthFor("/", "split")).toBe("split");
     expect(screenWidthFor("/", "default")).toBe("default");
@@ -40,5 +41,14 @@ describe("screen width rule", () => {
       expect(screenWidthFor("/settings/ai", declared)).toBe("default");
       expect(screenWidthFor("/answers/t1", declared)).toBe("split");
     }
+  });
+
+  // 한 틀 = 앱 자리 전체: 목록형은 상한 없이 채우고, 설정은 768 로 왼쪽에 붙는다. 셸 틀도 상한이 없다.
+  it("split 화면은 상한이 없고(앱 자리 전체) read 화면만 768 — 셸 한 틀도 상한 없음", () => {
+    for (const path of ["/", "/features/orders", "/answers/t1", "/knowledge", "/ops/eval"]) {
+      expect(PAGE_WIDTH_MAX[screenWidthFor(path, null)]).toBeUndefined();
+    }
+    expect(PAGE_WIDTH_MAX[screenWidthFor("/settings/ai", null)]).toBe("768px");
+    expect(SHELL_FRAME_MAX).toBe("none");
   });
 });

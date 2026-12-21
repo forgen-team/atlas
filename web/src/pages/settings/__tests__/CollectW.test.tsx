@@ -9,7 +9,7 @@ import { planMeta } from "../collect/plan-status";
 const MODE = { mode: "witems", readOnly: true, publishTo: "https://witems.example.com/apps-api/atlas", fullSync: true };
 const ROOT = "/Users/me/repo";
 const REPOS = [
-  { name: "acme-shop-backend", path: `${ROOT}/shop/acme-shop-backend`, branch: "develop", lastCommitAt: "2026-11-26T09:00:00+09:00", origin: "git@bitbucket.org:acme-team/acme-shop-backend.git" },
+  { name: "acme-shop-backend", path: `${ROOT}/shop/acme-shop-backend`, branch: "develop", branches: ["develop", "origin/develop", "origin/main", "origin/HEAD"], defaultBranch: "main", lastCommitAt: "2026-11-26T09:00:00+09:00", origin: "git@bitbucket.org:acme-team/acme-shop-backend.git" },
   { name: "acme-shop-frontend", path: `${ROOT}/shop/acme-shop-frontend`, branch: "develop", origin: "https://bitbucket.org/acme-team/acme-shop-frontend" },
   { name: "market-api", path: `${ROOT}/market/market-api`, branch: "main" },
 ];
@@ -153,7 +153,7 @@ describe("설정 › 수집 › 새 작업 공간 (W)", () => {
     fireEvent.click(within(form).getByRole("button", { name: "구성 저장" }));
 
     await waitFor(() => expect(calls.find((c) => c.method === "PUT")?.body).toEqual({
-      name: "마켓", repos: [`${ROOT}/market/market-api`], sources: [{ kind: "slack-claude", config: { channels: ["C0123", "C0456"] } }],
+      name: "마켓", repos: [`${ROOT}/market/market-api`], repoBases: {}, sources: [{ kind: "slack-claude", config: { channels: ["C0123", "C0456"] } }],
     }));
     expect(calls.find((c) => c.method === "POST" && c.url.endsWith("/collection/workspaces"))?.body).toEqual({ name: "마켓" });
     await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/settings/collect"));
@@ -211,12 +211,28 @@ describe("설정 › 수집 › 작업 공간 (W)", () => {
     await waitFor(() => expect(calls.find((c) => c.method === "PUT")?.body).toEqual({
       name: "shop-r2",
       repos: [`${ROOT}/market/market-api`, `${ROOT}/shop/acme-shop-backend`, `${ROOT}/shop/gone`],
+      repoBases: {},
       sources: [
         { kind: "jira-claude", config: { projects: ["PM"], since: "2026-08-26", maxIssuesPerRun: 300 } },
         { kind: "slack-claude", config: { channels: ["C0123"] } },
       ],
     }));
     expect(await screen.findByText("구성을 저장했어요 · 맥이 다음 실행 때 가져가요")).toBeInTheDocument();
+  });
+
+  it("고른 저장소 줄마다 기준 브랜치를 고르고(기본 브랜치 먼저, origin/ 뗌) [구성 저장]으로 보낸다", async () => {
+    const calls = api([SHOP]);
+    renderApp("/settings/collect/p1");
+    const list = within(await screen.findByRole("list", { name: "저장소 목록" }));
+    expect(list.queryByRole("combobox", { name: "market-api 기준 브랜치" })).toBeNull();
+    const trigger = list.getByRole("combobox", { name: "acme-shop-backend 기준 브랜치" });
+    fireEvent.click(trigger);
+    const menu = within(document.getElementById(trigger.getAttribute("aria-controls") ?? "")!);
+    expect(menu.getAllByRole("option").map((o) => o.textContent)).toEqual(["지정 안 함(기록 안 함)", "main", "develop"]);
+    fireEvent.click(menu.getByRole("option", { name: "main" }));
+    expect(calls.some((c) => c.method === "PUT")).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "구성 저장" }));
+    await waitFor(() => expect((calls.find((c) => c.method === "PUT")?.body as { repoBases: unknown }).repoBases).toEqual({ [`${ROOT}/shop/acme-shop-backend`]: "main" }));
   });
 
   it("fills the Bitbucket PR source from the picked repositories", async () => {
@@ -271,7 +287,7 @@ describe("설정 › 수집 › 작업 공간 (W)", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "되돌리기" }));
     await waitFor(() => expect(calls.filter((c) => c.method === "POST").at(-1)?.body).toEqual({ name: "shop-r2" }));
-    await waitFor(() => expect(calls.find((c) => c.method === "PUT" && c.url.endsWith("/p2"))?.body).toEqual({ name: "shop-r2", repos: [...SHOP.repos].sort(), sources: SHOP.sources }));
+    await waitFor(() => expect(calls.find((c) => c.method === "PUT" && c.url.endsWith("/p2"))?.body).toEqual({ name: "shop-r2", repos: [...SHOP.repos].sort(), repoBases: {}, sources: SHOP.sources }));
   });
 });
 

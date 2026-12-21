@@ -27,14 +27,17 @@ function Where() {
 }
 
 describe("app shell", () => {
-  it("shows one section 기능 (결정 17: 묻기는 기능 화면 위 창) and answers belong to it", async () => {
+  it("shows three sections 기능 · 변경 영향 · 변경 기록 (2026-12-09 오너: 변경 영향 섹션 추가, 2026-12-17 변경 기록; 결정 17: 묻기는 기능 화면 위 창) and answers belong to 기능", async () => {
     mockApi({ "GET /v1/workspaces": { workspaces: [] }, "GET /v1/today-cards?detail=1": [] });
     const first = renderApp("/");
     expect(screen.getByRole("heading", { level: 1, name: "기능" })).toBeInTheDocument();
     const links = tabs().getAllByRole("link");
-    expect(links.map((t) => t.textContent)).toEqual(["기능"]);
+    expect(links.map((t) => t.textContent)).toEqual(["기능", "변경 영향", "변경 기록"]);
     expect(links[0]).toHaveAttribute("aria-current", "page");
     expect(links[0]).toHaveAttribute("href", "/");
+    expect(links[1]).not.toHaveAttribute("aria-current");
+    expect(links[1]).toHaveAttribute("href", "/impact");
+    expect(links[2]).toHaveAttribute("href", "/changes");
     first.unmount();
 
     // 답 화면도 기능 구역 — 작업 공간이 없으면 공용 빈 상태가 첫 사용 카드(/)로 보낸다
@@ -55,7 +58,7 @@ describe("app shell", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "atlas 설정" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "atlas 설정" })).toBeNull();
     const links = tabs().getAllByRole("link");
-    expect(links.map((t) => t.textContent)).toEqual(["기능"]);
+    expect(links.map((t) => t.textContent)).toEqual(["기능", "변경 영향", "변경 기록"]);
     expect(links.filter((l) => l.getAttribute("aria-current") === "page")).toEqual([]);
   });
 
@@ -79,7 +82,7 @@ describe("app shell", () => {
     });
     renderApp("/");
     await screen.findByRole("link", { name: /주문/ });
-    expect(tabs().getAllByRole("link").map((l) => l.textContent)).toEqual(["기능"]);
+    expect(tabs().getAllByRole("link").map((l) => l.textContent)).toEqual(["기능", "변경 영향", "변경 기록"]);
     expect(calls.some((c) => c.url.includes("review-queue"))).toBe(false);
   });
 
@@ -115,16 +118,17 @@ describe("app shell", () => {
     expect(await screen.findByRole("menuitem", { name: "작업 공간 관리" })).toHaveAttribute("href", "/settings/collect");
   });
 
-  it("keeps the feature list and an answer on one 1440 frame (AppFrame width today) so the bar's right end stays put (policy 20 §7 rev 3)", async () => {
-    mockApi({ "GET /v1/workspaces": { workspaces: [] }, "GET /v1/today-cards?detail=1": [] });
-    const first = renderApp("/");
-    expect(first.container.querySelector(".fg-frame")).toHaveClass("fg-frame--today");
-    first.unmount();
-    mockApi({ "GET /v1/workspaces": { workspaces: [] }, "GET /v1/today-cards?detail=1": [] });
-    const { container } = renderApp("/answers/t1");
-    await screen.findByText("아직 모은 자료가 없어요");
-    expect(container.querySelector(".fg-frame")).toHaveClass("fg-frame--today");
-    expect(container.querySelector(".fg-frame")).not.toHaveClass("fg-frame--default");
+  it("keeps one whole-window frame on every screen — the frame width never follows the screen kind (policy 20 §7 C-8 rev 4)", async () => {
+    // 틀은 창 전체(키트 beta.49): AppFrame 에 폭을 주지 않아 상단 바·탭 줄이 모든 화면에서 같은 폭이고, 1440 틀(today)로 가두지 않는다
+    for (const path of ["/", "/answers/t1", "/settings/ai"]) {
+      mockApi({ "GET /v1/workspaces": { workspaces: [] }, "GET /v1/today-cards?detail=1": [] });
+      const view = renderApp(path);
+      await view.findAllByRole("heading", { level: 1 });
+      const frame = view.container.querySelector(".fg-frame");
+      expect(frame).toHaveClass("fg-frame--default");
+      expect(frame).not.toHaveClass("fg-frame--today");
+      view.unmount();
+    }
   });
 
   it("separates a load failure from the empty state", async () => {
@@ -257,7 +261,7 @@ describe("old addresses (decision 11)", () => {
   it("says where each old address goes (legacyPlace)", () => {
     // 지도·지식·오늘의 처음 화면과 업무 영역·컴포넌트처럼 기능으로 옮길 수 없는 것은 기능 목록
     for (const [path, search] of [["/map", ""], ["/map", "?names=code&unit=repo"], ["/map/areas", ""], ["/map/tour", ""], ["/map/area/a1", ""], ["/map/component/c1", "?tab=impact"], ["/map/system/all", "?tab=flow"],
-      ["/knowledge", ""], ["/knowledge", "?tab=ask"], ["/today", ""], ["/code", "?group=area"], ["/impact", "?run=r9"], ["/review", "?tab=questions"], ["/flow", ""], ["/flow", "?view=area&area=pay"]] as const) {
+      ["/knowledge", ""], ["/knowledge", "?tab=ask"], ["/today", ""], ["/code", "?group=area"], ["/review", "?tab=questions"], ["/flow", ""], ["/flow", "?view=area&area=pay"]] as const) {
       expect(legacyPlace(path, search), `${path}${search}`).toEqual({ href: "/" });
     }
     // 코드 대상은 그 대상이 든 기능 페이지로(분석 ?run= 은 그대로)
@@ -294,7 +298,7 @@ describe("old addresses (decision 11)", () => {
 
   it("replaces an old map/today address with the feature list (no lookup needed)", async () => {
     mockApi({ ...MODE, "GET /v1/workspaces": { workspaces: [WS] }, "GET /v1/today-cards?detail=1&ws=ws1": [], "GET /v1/workspaces/ws1/features": { features: [feature()] } });
-    renderApp("/map?names=code&unit=repo", <Where />);
+    renderApp("/map/tour?names=code&unit=repo", <Where />);
     await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/"));
     expect(await screen.findByRole("heading", { level: 1, name: "기능" })).toBeInTheDocument();
   });
@@ -334,13 +338,13 @@ describe("old addresses (decision 11)", () => {
   });
 });
 
-/** 화면별 본문 폭 — 화면 종류 2가지(app/screen-width.ts: 기능·묻기·평가 split · 나머지 default), 정책 20 §7 · QA-27·28 · 셸 점검 2026-12-02. */
+/** 화면별 본문 폭 — 화면 종류 2가지(app/screen-width.ts: 기능·묻기·평가 split 앱 자리 전체 · 설정 default 768), 정책 20 §7 C-8 개정 4 · QA-27·28. */
 describe("screen widths (package Page)", () => {
   const cases: Array<[string, string]> = [
-    ["/", "fg-page--split"], // 기능 목록: 1440
+    ["/", "fg-page--split"], // 기능 목록: 앱 자리 전체
     ["/features/orders", "fg-page--split"],
     ["/ask", "fg-page--split"], // 옛 묻기 주소는 기능 목록으로 넘어간다
-    ["/map", "fg-page--split"], // 없앤 화면은 기능 목록으로 넘어간다
+    ["/map", "fg-page--split"], // 기능 지도: 앱 자리 전체
     ["/knowledge", "fg-page--split"],
     ["/settings", "fg-page--default"],
     ["/settings/collect", "fg-page--default"],
@@ -349,7 +353,7 @@ describe("screen widths (package Page)", () => {
     ["/settings/export", "fg-page--default"],
     ["/ops/eval", "fg-page--split"],
   ];
-  it.each(cases)("%s → %s, one h1, centred (not in-shell)", async (path, width) => {
+  it.each(cases)("%s → %s, one h1, at the start line (not in-shell)", async (path, width) => {
     mockApi({ ...MODE, "GET /v1/workspaces": { workspaces: [WS] }, "GET /v1/today-cards?detail=1&ws=ws1": [], "GET /v1/workspaces/ws1/features": { features: [feature()] } });
     renderApp(path);
     await screen.findAllByRole("heading", { level: 1 });
@@ -359,7 +363,17 @@ describe("screen widths (package Page)", () => {
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
   });
 
-  it("the first-use card at '/' sits in the same 1440 frame as the feature list (no width jump when it is done, oss-r7 S14)", async () => {
+  // 개정 5: 머리줄은 앱 자리 끝까지, 한 줄 묻기 칸은 768 — 키트가 form[role=search] 를,
+  // atlas 는 드롭다운이 기대는 바깥 상자를 같은 768(atlas-oneline)로 묶는다. split 화면 본문은 상한 없음.
+  it("the ask bar on the split feature page keeps the box and its dropdown to 768 (policy 20 §7 rev 5)", async () => {
+    mockApi({ ...MODE, "GET /v1/workspaces": { workspaces: [WS] }, "GET /v1/today-cards?detail=1&ws=ws1": [], "GET /v1/workspaces/ws1/features": { features: [feature()] } });
+    renderApp("/");
+    const search = await screen.findByRole("search");
+    expect(search.closest(".fg-page")).toHaveClass("fg-page--split");
+    expect(search.parentElement).toHaveClass("atlas-oneline");
+  });
+
+  it("the first-use card at '/' sits in the same split frame as the feature list (no width jump when it is done, oss-r7 S14)", async () => {
     mockApi({
       ...MODE, "GET /v1/workspaces": { workspaces: [WS] },
       "GET /v1/today-cards?detail=1&ws=ws1": [{
@@ -386,20 +400,34 @@ describe("screen widths (package Page)", () => {
 });
 
 describe("sections", () => {
-  it("has one section (manifest nav.items) and maps 기능 페이지·답 to 기능", async () => {
+  it("has three sections (manifest nav.items, 2026-12-09 오너: 변경 영향 섹션 추가, 2026-12-17 변경 기록) and maps 기능 페이지·답 to 기능, 결과 to 변경 영향", async () => {
     const { SECTIONS, sectionOf, isSectionRoot, titleFor } = await import("../sections");
-    expect(SECTIONS.map((s) => [s.id, s.label, s.path])).toEqual([["features", "기능", "/"]]);
+    expect(SECTIONS.map((s) => [s.id, s.label, s.path])).toEqual([["features", "기능", "/"], ["impact", "변경 영향", "/impact"], ["changes", "변경 기록", "/changes"]]);
+    expect(sectionOf("/changes")?.id).toBe("changes");
+    expect(sectionOf("/changes/c1")?.id).toBe("changes");
+    expect(sectionOf("/changesx")).toBeNull();
+    expect(isSectionRoot("/changes")).toBe(true);
+    expect(isSectionRoot("/changes/c1")).toBe(false);
+    expect(titleFor("/changes")).toBe("변경 기록");
+    expect(titleFor("/changes/c1")).toBe("변경 기록");
+    expect(sectionOf("/impact")?.id).toBe("impact");
+    expect(sectionOf("/impact/runs/r1")?.id).toBe("impact");
+    expect(sectionOf("/impactx")).toBeNull();
+    expect(isSectionRoot("/impact")).toBe(true);
+    expect(titleFor("/impact/runs/r1")).toBe("변경 영향");
     expect(sectionOf("/")?.id).toBe("features");
     expect(sectionOf("/features/orders")?.id).toBe("features");
     expect(sectionOf("/answers")?.id).toBe("features");
     expect(sectionOf("/answers/t1")?.id).toBe("features");
-    for (const gone of ["/ask", "/ask/t1", "/answersx", "/map", "/map/tour", "/knowledge", "/today", "/settings", "/ops/eval"]) { expect(sectionOf(gone), gone).toBeNull(); }
+    expect(sectionOf("/map")?.id).toBe("features"); // 기능 지도(2026-12-17)
+    for (const gone of ["/ask", "/ask/t1", "/answersx", "/map/tour", "/knowledge", "/today", "/settings", "/ops/eval"]) { expect(sectionOf(gone), gone).toBeNull(); }
     expect(isSectionRoot("/")).toBe(true);
     expect(isSectionRoot("/features/orders")).toBe(false);
     expect(isSectionRoot("/answers/t1")).toBe(false);
     expect(titleFor("/features/orders")).toBe("기능");
     expect(titleFor("/answers/t1")).toBe("기능");
-    expect(titleFor("/map")).toBe("찾을 수 없음");
+    expect(titleFor("/map")).toBe("기능 지도");
+    expect(titleFor("/map/tour")).toBe("찾을 수 없음");
     expect(titleFor("/knowledge")).toBe("찾을 수 없음");
   });
 });
@@ -412,6 +440,12 @@ describe("backFor (standalone ←)", () => {
     expect(backFor("/features/orders")).toEqual({ href: "/", label: "기능" });
     // 답은 기능 목록 위 단계(묻기 구역이 없다)
     expect(backFor("/answers/t1")).toEqual({ href: "/", label: "기능" });
+    // 영향 결과 → 변경 영향
+    expect(backFor("/impact/runs/r1")).toEqual({ href: "/impact", label: "변경 영향" });
+    expect(backFor("/impact")).toBeNull();
+    // 변경 기록 하나 → 변경 기록
+    expect(backFor("/changes/c1")).toEqual({ href: "/changes", label: "변경 기록" });
+    expect(backFor("/changes")).toBeNull();
     expect(backFor("/ask/t1")).toBeNull();
     expect(backFor("/ops/eval", "?run=r1")).toEqual({ href: "/ops/eval", label: "평가" });
     // 없앤 지도 아래 경로에는 ← 가 없다(그 주소는 옛 주소 넘김이 받는다)

@@ -292,7 +292,7 @@ func RequestTypes(ctx context.Context, db *sql.DB, sourceID, symbolPath string) 
 
 // namedTypes are the type symbols the identifiers of s name, as seen from
 // file from: declared there, in a file it imports or in its folder (a
-// package that needs no import).
+// package that needs no import), or re-exported to it by index files.
 func (ix *index) namedTypes(s string, from int64, types map[string][]int64, seen map[int64]bool) []int64 {
 	var out []int64
 	ff := ix.files[from]
@@ -303,8 +303,10 @@ func (ix *index) namedTypes(s string, from int64, types map[string][]int64, seen
 			if seen[t] || tf == nil {
 				continue
 			}
+			// declared here, imported, in the same folder — or re-exported
+			// to it through index files (a package's types: '@scope/api-types')
 			near := tf.id == from || slices.Contains(imports, tf.id) ||
-				(tf.sourceID == ff.sourceID && path.Dir(tf.path) == path.Dir(ff.path))
+				(tf.sourceID == ff.sourceID && path.Dir(tf.path) == path.Dir(ff.path)) || ix.reExported(from, tf.id)
 			if near {
 				seen[t] = true
 				out = append(out, t)
@@ -387,4 +389,101 @@ func featureListKey(list []Feature) string {
 		}
 	}
 	return strconv.FormatUint(h.Sum64(), 36)
+}
+
+// TypePlace is a type symbol: where its declaration is.
+type TypePlace struct {
+	Source string // source name
+	Path   string // file path
+	Symbol string // symbol path ("file#Name")
+}
+
+// StepRequestTypes are the request types of the chain's handler — the
+// function under its first route step — and the types those name (the
+// shape the request is checked against: `update(@Body() dto: UpdateDto)`),
+// at most limit of them, in the order of its parameter list.
+func StepRequestTypes(ctx context.Context, db *sql.DB, steps []Step, limit int) ([]TypePlace, error) {
+	route := ""
+	var h *symbol
+	ix, err := load(ctx, db)
+	if err != nil {
+		return nil, err
+	}
+	for _, st := range steps {
+		if route == "" && st.Kind == "route" {
+			route = st.ID
+			continue
+		}
+		if route != "" && st.Parent == route && strings.HasPrefix(st.Ref, "s") {
+			id, err := strconv.ParseInt(st.Ref[1:], 10, 64)
+			if err != nil {
+				return nil, nil
+			}
+			if s := ix.symbols[id]; s != nil && (s.kind == "method" || s.kind == "function") {
+				h = s
+			}
+			break
+		}
+	}
+	if h == nil {
+		return nil, nil
+	}
+	ts, err := ix.paramTypes(h, func(id int64) (string, error) { return ix.content(ctx, db, id) }, ix.typesByName())
+	if err != nil {
+		return nil, err
+	}
+	importers := map[int64]int{}
+	for _, tos := range ix.fileImports {
+		for _, to := range tos {
+			importers[to]++
+		}
+	}
+	var out []TypePlace
+	for _, t := range ts {
+		s := ix.symbols[t]
+		f := ix.files[s.fileID]
+		if importers[f.id] > sharedTypeImporters || len(out) == limit {
+			continue // a request type every handler takes (the logged-in request) says nothing of this one
+		}
+		out = append(out, TypePlace{Source: ix.sourceName(f.sourceID), Path: f.path, Symbol: s.path})
+	}
+	return out, nil
+}
+
+// sharedTypeImporters: a type file imported by more files is the code base's
+// common one, not a feature's request shape.
+const sharedTypeImporters = 20
+
+// reExportHops: index files followed from an import to the file declaring
+// a type (package entry → dto/index → the dto).
+const reExportHops = 3
+
+// reExported: file to is reached from file from through index files it
+// imports (index.ts re-exporting), within reExportHops.
+func (ix *index) reExported(from, to int64) bool {
+	frontier := ix.fileImports[from]
+	seen := map[int64]bool{}
+	for hop := 0; hop < reExportHops && len(frontier) > 0; hop++ {
+		var next []int64
+		for _, f := range frontier {
+			fl := ix.files[f]
+			if seen[f] || fl == nil || !isIndexFile(fl.path) {
+				continue
+			}
+			seen[f] = true
+			for _, g := range ix.fileImports[f] {
+				if g == to {
+					return true
+				}
+				next = append(next, g)
+			}
+		}
+		frontier = next
+	}
+	return false
+}
+
+func isIndexFile(p string) bool {
+	base := path.Base(p)
+	return strings.HasPrefix(base, "index.") || strings.HasPrefix(base, "mod.")
 }

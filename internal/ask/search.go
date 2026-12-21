@@ -6,6 +6,7 @@ import (
 	"errors"
 	"strings"
 
+	"github.com/forgen-team/atlas/internal/egress"
 	"github.com/forgen-team/atlas/internal/evidence"
 )
 
@@ -24,7 +25,8 @@ type searcher struct {
 	concepts  []Concept
 	snapshots []string
 	question  string
-	impact    bool // an impact question (IntentImpact)
+	impact    bool           // an impact question (IntentImpact)
+	llm       *egress.Client // picks the flow's start point; nil keeps the scored order
 }
 
 func (s searcher) search(ctx context.Context, source string) ([]Item, error) {
@@ -35,6 +37,8 @@ func (s searcher) search(ctx context.Context, source string) ([]Item, error) {
 		return s.structure(ctx)
 	case SourceCode:
 		return s.code(ctx)
+	case SourceMeaning:
+		return s.meaning(ctx)
 	case SourceItem:
 		return s.items(ctx)
 	}

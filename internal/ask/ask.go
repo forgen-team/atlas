@@ -3,11 +3,15 @@ package ask
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"strings"
+	"time"
 	"unicode/utf8"
 
+	"github.com/forgen-team/atlas/internal/coverage"
 	"github.com/forgen-team/atlas/internal/egress"
 	"github.com/forgen-team/atlas/internal/i18n"
 	"github.com/forgen-team/atlas/internal/id"
@@ -16,10 +20,11 @@ import (
 
 // Event types sent while answering (the SSE events of POST …/ask).
 const (
-	EventStatus   = "status"   // {phase: searching | writing | verifying}
-	EventPack     = "pack"     // {threadId, turnId, pack}
+	EventStatus   = "status"   // {phase: searching | writing | verifying | reading}
+	EventPack     = "pack"     // {threadId, turnId, pack, coverage?}
 	EventDelta    = "delta"    // {index, claim} — one verified claim
-	EventVerified = "verified" // {threadId, turnId, answer}
+	EventDraft    = "draft"    // {answer} — the first answer, while code is read for what it left open
+	EventVerified = "verified" // {threadId, turnId, answer, pack}
 )
 
 // Phases of EventStatus.
@@ -27,6 +32,7 @@ const (
 	PhaseSearching = "searching"
 	PhaseWriting   = "writing"
 	PhaseVerifying = "verifying"
+	PhaseReading   = "reading" // the first answer is shown; code is read for what it left open
 )
 
 // Event is one progress event.
@@ -56,6 +62,10 @@ type Input struct {
 	Prediction string // the user's guess, written before seeing the answer (optional)
 	NoLLM      bool   // answer with the pack only
 	NoSave     bool   // do not store the thread / turn (CLI trials)
+	// Retry is a failed turn (mode error) of ThreadID this question asks
+	// again: the new turn takes its place. Two retries of it at once: the
+	// second is ErrRetrying.
+	Retry string
 }
 
 // Ask builds the pack, answers (or not), verifies, records the prediction
@@ -71,15 +81,40 @@ func (e *Engine) Ask(ctx context.Context, in Input, emit func(Event)) (Turn, err
 	if err := e.thread(ctx, &t, in.NoSave); err != nil {
 		return Turn{}, err
 	}
+	// A retry holds its failed turn first (before any event), so a second
+	// retry of it at once is refused instead of storing a second new turn.
+	claim := ""
+	if in.Retry != "" && !in.NoSave {
+		c, err := claimFailedTurn(ctx, e.DB, t.ThreadID, in.Retry)
+		if err != nil {
+			return Turn{}, err
+		}
+		claim = c
+	}
+	stored := false
+	defer func() {
+		if claim != "" && !stored {
+			if err := releaseFailedTurn(context.WithoutCancel(ctx), e.DB, in.Retry, claim); err != nil {
+				log.Printf("ask: release retry of %s: %v", in.Retry, err)
+			}
+		}
+	}()
+	tm := newStepTimer()
+	ctx = withTimer(ctx, tm)
+	defer tm.log(t.ID)
 	emit(Event{EventStatus, map[string]string{"phase": PhaseSearching}})
-	pack, err := BuildPack(ctx, e.DB, e.WorkspaceID, q)
+	pack, err := BuildPackWith(ctx, e.DB, e.WorkspaceID, q, e.LLM)
 	if err != nil {
 		return Turn{}, err
 	}
 	t.Pack = pack
-	emit(Event{EventPack, map[string]any{"threadId": t.ThreadID, "turnId": t.ID, "pack": pack}})
-	answer, genErr := e.answer(ctx, in, pack, emit)
-	t.Answer = &answer
+	if t.Coverage, err = coverage.ForSnapshots(ctx, e.DB, splitGroup(pack.SnapshotGroup), time.Now()); err != nil {
+		return Turn{}, err
+	}
+	tm.mark("pack")
+	emit(Event{EventPack, map[string]any{"threadId": t.ThreadID, "turnId": t.ID, "pack": pack, "coverage": t.Coverage}})
+	answer, used, genErr := e.answer(ctx, in, pack, emit)
+	t.Answer, t.Pack = &answer, used
 	for i, c := range answer.Claims {
 		emit(Event{EventDelta, map[string]any{"index": i, "claim": c}})
 	}
@@ -88,14 +123,20 @@ func (e *Engine) Ask(ctx context.Context, in Input, emit func(Event)) (Turn, err
 		t.Answer.Prediction = &d
 	}
 	if !in.NoSave {
-		if err := e.store(ctx, t); err != nil {
+		replace := ""
+		if claim != "" {
+			replace = in.Retry
+		}
+		if err := e.store(ctx, t, replace, claim); err != nil {
 			return t, errors.Join(genErr, err)
 		}
+		stored = true
 	}
 	if genErr != nil {
 		return t, genErr
 	}
-	emit(Event{EventVerified, map[string]any{"threadId": t.ThreadID, "turnId": t.ID, "answer": t.Answer}})
+	// pack again: the code read to settle unknowns adds items the answer cites
+	emit(Event{EventVerified, map[string]any{"threadId": t.ThreadID, "turnId": t.ID, "answer": t.Answer, "pack": t.Pack}})
 	return t, nil
 }
 
@@ -111,25 +152,35 @@ func (e *Engine) thread(ctx context.Context, t *Turn, noSave bool) error {
 	return err
 }
 
-func (e *Engine) answer(ctx context.Context, in Input, pack Pack, emit func(Event)) (Answer, error) {
+// answer also returns the pack the answer cites: the searched pack plus
+// the code read to settle its unknowns.
+func (e *Engine) answer(ctx context.Context, in Input, pack Pack, emit func(Event)) (Answer, Pack, error) {
 	if in.NoLLM || e.LLM == nil {
-		return packOnly(ReasonNoLLM), nil
+		return packOnly(ReasonNoLLM), pack, nil
 	}
 	if len(pack.Items) == 0 {
 		return Answer{Mode: ModeLLM, Claims: []Claim{}, Unseen: []string{}, Removed: []Removed{},
-			Unknowns: []Unknown{{Question: pack.Question, Why: i18n.T("srv.ask.why.no_evidence")}}}, nil
+			Unknowns: []Unknown{{Question: pack.Question, Why: i18n.T("srv.ask.why.no_evidence")}}}, pack, nil
 	}
 	if reason, err := e.offReason(ctx); err != nil || reason != "" {
-		return packOnly(reason), err
+		return packOnly(reason), pack, err
 	}
 	emit(Event{EventStatus, map[string]string{"phase": PhaseWriting}})
-	a, err := generate(ctx, e.DB, e.LLM, pack, func() { emit(Event{EventStatus, map[string]string{"phase": PhaseVerifying}}) })
+	a, used, err := generate(ctx, e.DB, e.LLM, e.WorkspaceID, pack, func() { emit(Event{EventStatus, map[string]string{"phase": PhaseVerifying}}) }, func(draft Answer) {
+		// encoded now: the rounds go on changing the answer while the stream writes it
+		if raw, err := json.Marshal(draft); err == nil {
+			emit(Event{EventDraft, map[string]any{"answer": json.RawMessage(raw)}})
+			emit(Event{EventStatus, map[string]string{"phase": PhaseReading}})
+		}
+	})
 	if err != nil {
-		failed := packOnly(err.Error())
+		// The screen gets a line in the server language; the raw error (provider
+		// text, HTTP codes) is returned for the log.
+		failed := packOnly(llm.FailMessage(err))
 		failed.Mode = ModeError
-		return failed, err
+		return failed, pack, err
 	}
-	return a, nil
+	return a, used, nil
 }
 
 // offReason tells, before any "writing" status, that no call would be made:
@@ -147,12 +198,19 @@ func (e *Engine) offReason(ctx context.Context) (string, error) {
 }
 
 // store saves the turn and, when there was a guess, its learning event.
-func (e *Engine) store(ctx context.Context, t Turn) error {
+func (e *Engine) store(ctx context.Context, t Turn, replace, claim string) error {
 	tx, err := e.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
+	if replace != "" {
+		at, err := dropFailedTurn(ctx, tx, t.ThreadID, replace, claim)
+		if err != nil {
+			return err
+		}
+		t.CreatedAt = at // the conversation keeps its order: the answer goes where the failed one was
+	}
 	if err := saveTurn(ctx, tx, t); err != nil {
 		return err
 	}

@@ -57,8 +57,14 @@ type JourneyStart struct {
 	MenuGroup  string
 	HumanName  string
 
+	// Host is the file key of the screen whose API journeys a screen-logic
+	// journey (no http call: a button's own logic) belongs with: its own
+	// file, or the screen drawing it within localParentDepth ("" = an API journey).
+	Host string
+
 	sym    int64
 	fileID int64
+	host   int64
 	reach  []httpEdge // the http calls the function makes, directly or through its callees
 }
 
@@ -156,7 +162,107 @@ func (ix *index) journeys() []JourneyStart {
 		}
 		out = append(out, list...)
 	}
+	return append(out, ix.localJourneys(out, paths)...)
+}
+
+// Screen-logic journeys (화면 로직 여정): button handlers that call no http.
+const (
+	localParentDepth = 2 // template levels from a component up to a screen with API journeys
+	localMinSpan     = 6 // lines a handler calling nothing must span to be a journey
+)
+
+// localJourneys are the buttons whose handler calls no http, in the screen
+// files with API journeys and the components those screens draw within
+// localParentDepth: what the screen does on its own (배치 바꾸기, 입력 검사 …).
+// A handler calling nothing and shorter than localMinSpan lines (닫기,
+// 열기) is left out.
+func (ix *index) localJourneys(withAPI []JourneyStart, paths map[int64]string) []JourneyStart {
+	hosts := map[int64]bool{}
+	taken := map[int64]bool{}
+	labels := map[string]int{} // "<file key>#<label>" → journeys so far (ids stay unique)
+	for _, j := range withAPI {
+		hosts[j.fileID] = true
+		taken[j.sym] = true
+		labels[j.FileKey+"#"+j.Function]++
+	}
+	var out []JourneyStart
+	for _, fid := range sortedIDs(ix.files) {
+		f := ix.files[fid]
+		if len(ix.actions[fid]) == 0 || !ix.isScreen(fid) || ix.fileRole(f) != "fe" {
+			continue
+		}
+		host := ix.hostOf(fid, hosts)
+		if host == 0 {
+			continue
+		}
+		screen, group, _ := ix.screenName(fid, paths)
+		for _, a := range ix.actions[fid] {
+			if a.sym == 0 || taken[a.sym] || !ix.weighty(fid, a.sym) || len(ix.symHTTP(a.sym, screenHops)) > 0 {
+				continue
+			}
+			taken[a.sym] = true
+			s := ix.symbols[a.sym]
+			label := symLabel(s)
+			key := ix.fileKey(f) + "#" + label
+			labels[key]++
+			j := JourneyStart{ID: JourneyID(ix.fileKey(f), label, labels[key]), Source: ix.sourceName(f.sourceID), File: f.path,
+				FileKey: ix.fileKey(f), Route: paths[fid], Function: label, Line: s.line, sym: a.sym, fileID: fid,
+				Kind: KindAction, Actions: ix.symActions(fid, a.sym), Host: ix.fileKey(ix.files[host]), host: host,
+				ScreenName: screen, MenuGroup: group}
+			j.HumanName = humanName(screen, j.Actions, false)
+			if c := ix.comps[f.comp]; c != nil {
+				if ar := ix.areas[c.areaID]; ar != nil {
+					j.AreaID, j.AreaName = ar.id, ar.name
+				}
+			}
+			out = append(out, j)
+		}
+	}
 	return out
+}
+
+// hostOf is the file itself when it has API journeys, else the first (by
+// id) screen with API journeys drawing it within localParentDepth (0 = none).
+func (ix *index) hostOf(fid int64, hosts map[int64]bool) int64 {
+	if hosts[fid] {
+		return fid
+	}
+	seen := map[int64]bool{fid: true}
+	front := []int64{fid}
+	for range localParentDepth {
+		var next []int64
+		for _, x := range front {
+			parents := slices.Clone(ix.parents[x])
+			slices.Sort(parents)
+			for _, p := range parents {
+				if seen[p] {
+					continue
+				}
+				if hosts[p] {
+					return p
+				}
+				seen[p] = true
+				next = append(next, p)
+			}
+		}
+		front = next
+	}
+	return 0
+}
+
+// weighty reports whether a handler holds logic: it calls a known
+// function, or spans localMinSpan lines up to the file's next symbol (the
+// file's last symbol counts).
+func (ix *index) weighty(fid, sym int64) bool {
+	if len(ix.calls[sym]) > 0 {
+		return true
+	}
+	syms := ix.fileSyms[fid]
+	i := slices.Index(syms, sym)
+	if i < 0 || i+1 >= len(syms) {
+		return true
+	}
+	return ix.symbols[syms[i+1]].line-ix.symbols[sym].line >= localMinSpan
 }
 
 // fileJourneys are the functions of a screen file that call http within
@@ -520,7 +626,7 @@ func (ix *index) unresolved(ctx context.Context, db *sql.DB, tr Trace) ([]Unreso
 }
 
 func (ix *index) httpCalls(ctx context.Context, db *sql.DB, sym *symbol) ([]Unresolved, error) {
-	rows, err := db.QueryContext(ctx, `SELECT COALESCE(method, ''), url_pattern, COALESCE(line, 0) FROM http_calls WHERE symbol = ? ORDER BY line, id`, sym.id)
+	rows, err := db.QueryContext(ctx, `SELECT COALESCE(method, ''), url_pattern, COALESCE(line, 0) FROM http_calls WHERE symbol = ? AND test = 0 ORDER BY line, id`, sym.id)
 	if err != nil {
 		return nil, fmt.Errorf("journey http calls: %w", err)
 	}

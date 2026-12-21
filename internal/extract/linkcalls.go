@@ -22,6 +22,9 @@ func (l *linker) linkCalls(i int) error {
 
 // linkCall adds the edges of one call; it returns the outcome ("" if none).
 func (l *linker) linkCall(i int, c call) (string, error) {
+	if c.prop {
+		return l.propCall(i, c), nil
+	}
 	if c.recv != "" {
 		got, err := l.typedCall(i, c)
 		if got != "" || err != nil {
@@ -55,7 +58,7 @@ func (l *linker) linkCall(i int, c call) (string, error) {
 			return "resolved", nil
 		}
 	}
-	return "", nil
+	return l.propCall(i, c), nil
 }
 
 // typedCall: a method call on a receiver whose class is known from its
@@ -65,35 +68,68 @@ func (l *linker) linkCall(i int, c call) (string, error) {
 // type is written in the code; the edge notes the receiver type. "" when the
 // type is not a class here (an interface, an npm type) or has no such method.
 func (l *linker) typedCall(i int, c call) (string, error) {
-	cls := noSym
-	if b, ok := l.bindings[i][c.recv]; ok {
-		if b.res.status != resOK {
-			return "", nil
-		}
-		s, err := l.exportSym(b.res, b.imported, 0)
-		if err != nil {
+	recv, file := c.recv, i
+	if fn, ok := strings.CutSuffix(recv, returnedMark); ok {
+		// `const s = getSvc()`: the class getSvc's return type names, where
+		// getSvc is written
+		f, err := l.nameSym(i, fn)
+		if err != nil || f.file < 0 || f.sym < 0 {
 			return "", err
 		}
-		cls = s
-	} else if s, ok := l.topSyms[i][c.recv]; ok {
-		cls = symRef{file: i, sym: s}
+		sym := l.facts[f.file].symbols[f.sym]
+		if sym.kind != "function" || sym.returns == "" {
+			return "", nil
+		}
+		recv, file = sym.returns, f.file
 	}
-	if cls.file < 0 || cls.sym < 0 {
-		return "", nil
+	cls, err := l.nameSym(file, recv)
+	if err != nil || cls.file < 0 || cls.sym < 0 {
+		return "", err
 	}
 	sym := l.facts[cls.file].symbols[cls.sym]
-	if sym.kind != "class" {
-		return "", nil
+	if sym.kind != "class" && !isHookName(sym.name) {
+		return "", nil // a hook's methods: the functions it returns (hookMethods)
 	}
 	m, ok := l.quals[cls.file][sym.name+"."+c.name]
+	detail := map[string]any{"receiverType": recv}
 	if !ok {
-		return "", nil
+		// a method the class inherits (a TypeORM repository's save): the
+		// inherited code runs on what its constructor configures
+		ctor, has := l.quals[cls.file][sym.name+".constructor"]
+		if !sym.extends || !has {
+			return "", nil
+		}
+		m, detail["inherited"] = ctor, c.name
 	}
-	l.callEdge(i, c, symRef{file: cls.file, sym: m}, l.files[cls.file].id, map[string]any{"receiverType": c.recv})
+	l.callEdge(i, c, symRef{file: cls.file, sym: m}, l.files[cls.file].id, detail)
 	return "resolved", nil
 }
 
+// nameSym is the symbol a name means in file i: an import binding's export
+// or a top-level symbol of the file (noSym when neither).
+func (l *linker) nameSym(i int, name string) (symRef, error) {
+	if b, ok := l.bindings[i][name]; ok {
+		if b.res.status != resOK {
+			return noSym, nil
+		}
+		return l.exportSym(b.res, b.imported, 0)
+	}
+	if s, ok := l.topSyms[i][name]; ok {
+		return symRef{file: i, sym: s}, nil
+	}
+	return noSym, nil
+}
+
 func (l *linker) plainCall(i int, c call) (string, error) {
+	if c.owner >= 0 {
+		// a hook's method calling a sibling the hook also returns, by name
+		if hook, _, ok := strings.Cut(l.facts[i].symbols[c.owner].qual, "."); ok && isHookName(hook) {
+			if m, ok := l.quals[i][hook+"."+c.name]; ok {
+				l.callEdge(i, c, symRef{file: i, sym: m}, l.files[i].id, nil)
+				return "resolved", nil
+			}
+		}
+	}
 	if b, ok := l.bindings[i][c.name]; ok {
 		if b.res.status != resOK {
 			l.stats.Calls.External++

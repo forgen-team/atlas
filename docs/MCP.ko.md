@@ -2,7 +2,7 @@
 
 [English](MCP.md)
 
-맥 로컬 전용, stdio, 읽기 전용. 설정은 [README](../README.ko.md#claude-code-에서-쓰기mcp).
+맥 로컬 전용, stdio, 읽기 전용. 설정은 [README](../README.ko.md#claude-code-에서-쓰기).
 
 ## 공통
 
@@ -65,6 +65,36 @@
 `taskCards`(task 일 때 문장 근거의 카드), `people[{name, share, files}]`(담당자 후보),
 `tests{files, untested}`, `changedTogether[{file, with, confidence}]`(정적으로 안 보이는데 자주 함께 바뀐 파일),
 `unseen{counts, items[{kind, where, note}], always}`(보지 못한 것), `stats{reached, files, sources, truncated}`.
+
+### `other_repos` — 변경과 이어진 다른 저장소의 코드
+
+| 입력 | |
+| --- | --- |
+| `files` (필수) | 바뀐 파일과 새 쪽의 바뀐 줄: `경로:12-40`, `저장소:경로:12-40`, `경로#심볼`, 파일 전체면 `경로` |
+| `repo` | 바뀐 저장소를 받아 둔 폴더의 절대 경로(이때 줄 번호를 git 으로 색인된 커밋에 맞춘다) 또는 저장소 이름 |
+
+바뀐 줄에서 코드 그래프를 따라 HTTP 라우트나 요청까지 간 뒤 건너편으로 넘어가 그곳의 코드를 준다. AI 는 쓰지 않는다.
+출력: `changed`(그 줄이 속한 함수·파일), `links[{kind: called_by|calls|same_table, what, here, steps, there{at, in, code}, op, readers[{at, in, code}]}]`. `readers` 는 그 요청의 결과를 쓰는 곳이다.
+큐·공유 패키지·실행 중에 만든 이름으로 이어진 곳은 찾지 못한다. 아무것도 없으면 `notes` 에 그 사실을 적는다.
+
+### `search_code` — 글자 그대로 찾기
+
+| 입력 | |
+| --- | --- |
+| `text` (필수) | 찾을 글자 그대로, 3글자 이상, 대소문자 구분 |
+| `repo` · `path` | 이 저장소만 · 경로에 이 글자가 든 파일만 |
+| `tests` | 테스트·생성 파일도 찾기 |
+
+출력: `files[{file, count, lines[{line, text}]}]`(파일마다 3줄), 훑은 것보다 맞는 파일이 많으면 `partial`.
+
+### `read_code` — 색인된 파일의 줄 읽기
+
+| 입력 | |
+| --- | --- |
+| `file` (필수) | `저장소:경로`, `저장소:경로:120`, `저장소:경로:120-180` |
+| `start` · `end` | 첫 줄과 끝 줄. 한 번에 최대 200줄 |
+
+줄 번호가 붙은 글과 그 커밋을 준다. 내 체크아웃이 아니라 색인된 커밋의 코드다. atlas 가 제외한 파일은 없고, 비밀값처럼 보이는 것은 가린다. 작업 공간의 「보내지 않을 경로」에 든 파일의 코드는 `other_repos`·`search_code`·`read_code` 가 넘기지 않는다.
 
 ### `business_rules` — 업무 규칙
 

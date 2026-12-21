@@ -24,6 +24,10 @@ export const witems = defineDict({
     "witems.cmd.kw_settings": "settings",
     "witems.cmd.kw_eval": "eval, golden set",
     "witems.cmd.kw_sync": "sync, collect",
+    "witems.cmd.impact": "Change impact",
+    "witems.cmd.kw_impact": "impact, change, branch, PR, diff, what breaks",
+    "witems.cmd.changes": "Changes",
+    "witems.cmd.kw_changes": "changes, history, log, commit, base branch, what changed",
   },
   ko: {
     "witems.shell.settings": "설정",
@@ -47,5 +51,9 @@ export const witems = defineDict({
     "witems.cmd.kw_settings": "설정",
     "witems.cmd.kw_eval": "eval, 골든 세트",
     "witems.cmd.kw_sync": "sync, 동기화, 수집",
+    "witems.cmd.impact": "변경 영향",
+    "witems.cmd.kw_impact": "영향, 변경, 브랜치, PR, diff, 무엇이 깨지나",
+    "witems.cmd.changes": "변경 기록",
+    "witems.cmd.kw_changes": "변경 기록, 기록, 커밋, 기준 브랜치, 무엇이 바뀌었나, changes",
   },
 });

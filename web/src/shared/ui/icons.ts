@@ -12,6 +12,11 @@ const ICONS: Record<string, LucideIcon> = {
   "upload-cloud": UploadCloud,
 };
 
+/** 아이콘 그림이 있는 이름인가(없는 이름은 ⋯ 로 그려져 '더 보기' 버튼이 둘로 보였다 — 2026-12-09 조정자 실측). */
+export function hasIcon(name: string): boolean {
+  return name in ICONS;
+}
+
 export function iconFor(name: string | undefined): LucideIcon {
   return (name && ICONS[name]) || MoreHorizontal;
 }

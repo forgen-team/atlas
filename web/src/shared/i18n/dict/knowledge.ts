@@ -47,7 +47,7 @@ export const knowledge = defineDict({
     "knowledge.review.more_area_groups": { one: "{count} more area group ({rules} rules)", other: "{count} more area groups ({rules} rules)" },
     "knowledge.review.more_file_groups": { one: "{count} more file group ({rules} rules)", other: "{count} more file groups ({rules} rules)" },
     "knowledge.review.more_pairs": { one: "{count} more pair", other: "{count} more pairs" },
-    "knowledge.review.unrelated": "{count} rules whose doc evidence shares just one word are not counted as conflicts. You can detach unrelated evidence from the ⋯ of a new-rule row.",
+    "knowledge.review.unrelated": { one: "{count} rule whose doc evidence shares just one word is not counted as a conflict. You can detach unrelated evidence from the ⋯ of a new-rule row.", other: "{count} rules whose doc evidence shares just one word are not counted as conflicts. You can detach unrelated evidence from the ⋯ of a new-rule row." },
     "knowledge.auto.title": "Sentences checked automatically and left out",
     "knowledge.auto.head": "Sentences checked automatically and left out: {count}",
     "knowledge.auto.body": " — the code has those exact words and numbers, so a machine checked them. Cards keep them as ‘Checked by code (auto)’, and they come back as ‘Evidence changed’ when the code changes.",

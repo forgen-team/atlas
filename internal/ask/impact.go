@@ -482,9 +482,9 @@ func identRune(r rune) bool {
 }
 
 // impactItems builds the impact map of the target tables and the evidence of
-// its places, up to impactMaxItems, writes and definitions first. Places the
+// its places, up to maxItems, writes and definitions first. Places the
 // noise filter rejects (tests, generated files) are left out and counted.
-func (s searcher) impactItems(ctx context.Context, targets []tableCand, taken []Item, nf *filerole.Filter) ([]Item, *PackImpact, int, error) {
+func (s searcher) impactItems(ctx context.Context, targets []tableCand, taken []Item, nf *filerole.Filter, maxItems int) ([]Item, *PackImpact, int, error) {
 	if len(targets) == 0 {
 		return nil, nil, 0, nil
 	}
@@ -523,10 +523,10 @@ func (s searcher) impactItems(ctx context.Context, targets []tableCand, taken []
 	}
 	var items []Item
 	// round-robin over the tables so the first table cannot take every item
-	for round := 0; round < impactPerTable && len(items) < impactMaxItems; round++ {
+	for round := 0; round < impactPerTable && len(items) < maxItems; round++ {
 		for ti := range pi.Tables {
 			places := pi.Tables[ti].Places
-			if round >= len(places) || len(items) >= impactMaxItems {
+			if round >= len(places) || len(items) >= maxItems {
 				continue
 			}
 			p := &places[round]
@@ -594,6 +594,9 @@ func (s searcher) tablePlaces(ctx context.Context, name string, sourceOf map[str
 	}
 	// inserts first: a new field is taken in where the rows are created
 	sort.SliceStable(writes, func(i, j int) bool { return writes[i].Op == "insert" && writes[j].Op != "insert" })
+	// the app's code before one-off scripts and data migrations
+	sort.SliceStable(writes, func(i, j int) bool { return !oneOff(writes[i].Path) && oneOff(writes[j].Path) })
+	sort.SliceStable(reads, func(i, j int) bool { return !oneOff(reads[i].Path) && oneOff(reads[j].Path) })
 	var out []ImpactPlace
 	seen := map[string]bool{}
 	for _, list := range [][]ImpactPlace{defs, spread(writes), migrations, types, screens, spread(reads)} {
@@ -605,6 +608,22 @@ func (s searcher) tablePlaces(ctx context.Context, name string, sourceOf map[str
 		}
 	}
 	return out, nil
+}
+
+// oneOff: a script, fixture or data migration run once (scripts/,
+// *migration*, *fixture*, *rehearsal*), not a path the app serves.
+func oneOff(path string) bool {
+	low := strings.ToLower(path)
+	if strings.HasPrefix(low, "scripts/") || strings.Contains(low, "/scripts/") {
+		return true
+	}
+	base := filepath.Base(low)
+	for _, w := range []string{"migration", "migrate", "fixture", "rehearsal", "seed"} {
+		if strings.Contains(base, w) {
+			return true
+		}
+	}
+	return false
 }
 
 // spread orders places one per file first (then the second of each file …).

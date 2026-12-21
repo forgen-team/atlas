@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/forgen-team/atlas/internal/connector/git"
+	"github.com/forgen-team/atlas/internal/filerole"
 	"github.com/forgen-team/atlas/internal/i18n"
 )
 
@@ -26,7 +27,9 @@ func badInput(key string, args ...any) error {
 // gitRun runs a read-only git command in dir (no optional locks, no prompt):
 // the target repository is never changed.
 func gitRun(ctx context.Context, dir string, args ...string) ([]byte, error) {
-	cmd := exec.CommandContext(ctx, "git", append([]string{"-C", dir}, args...)...)
+	// core.quotePath=false keeps non-ASCII paths (한글 파일 이름) as they are
+	// instead of "\354\210…" quoted octal, which would not match the index.
+	cmd := exec.CommandContext(ctx, "git", append([]string{"-c", "core.quotePath=false", "-C", dir}, args...)...)
 	cmd.Env = append(os.Environ(), "GIT_OPTIONAL_LOCKS=0", "GIT_TERMINAL_PROMPT=0")
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
@@ -73,24 +76,34 @@ func gitDiff(ctx context.Context, src git.Source, base, head string) (*DiffInfo,
 		return nil, badInput("srv.impact.bad.merge_base", src.Name, base, head, err)
 	}
 	info.MergeBase = strings.TrimSpace(string(mb))
-	status, err := gitRun(ctx, src.Path, "diff", "--no-color", "--no-ext-diff", "-M", "--name-status", info.MergeBase, head)
+	status, err := gitRun(ctx, src.Path, "diff", "--no-color", "--no-ext-diff", "-M", "--raw", info.MergeBase, head, "--")
 	if err != nil {
 		return nil, err
 	}
-	patch, err := gitRun(ctx, src.Path, "diff", "--no-color", "--no-ext-diff", "-M", "-U0", info.MergeBase, head)
+	patch, err := gitRun(ctx, src.Path, "diff", "--no-color", "--no-ext-diff", "-M", "-U0", info.MergeBase, head, "--")
 	if err != nil {
 		return nil, err
 	}
 	ranges := hunkRanges(patch)
-	for _, f := range parseNameStatus(status) {
+	shown, err := gitRun(ctx, src.Path, "diff", "--no-color", "--no-ext-diff", "-M", "-U3", info.MergeBase, head, "--")
+	if err != nil {
+		return nil, err
+	}
+	texts := patches(shown)
+	for _, f := range parseRaw(status) {
 		f.Ranges = ranges[f.Path]
+		if role := filerole.Of(f.Path); role == filerole.Code || role == filerole.Config {
+			f.Patch = texts[f.Path]
+		}
 		info.Files = append(info.Files, f)
 	}
 	return info, nil
 }
 
-// parseNameStatus reads "M\tpath", "R100\told\tnew" lines (new path kept).
-func parseNameStatus(out []byte) []DiffFile {
+// parseRaw reads git diff --raw lines (":old new sha sha M\tpath",
+// ":… R100\told\tnew", new path kept). A gitlink (mode 160000 on either
+// side) is a submodule pointer, not a file of this repository.
+func parseRaw(out []byte) []DiffFile {
 	var files []DiffFile
 	sc := bufio.NewScanner(bytes.NewReader(out))
 	sc.Buffer(make([]byte, 0, 64*1024), 1<<20)
@@ -99,7 +112,13 @@ func parseNameStatus(out []byte) []DiffFile {
 		if len(parts) < 2 {
 			continue
 		}
-		files = append(files, DiffFile{Status: parts[0][:1], Path: parts[len(parts)-1]})
+		meta := strings.Fields(strings.TrimPrefix(parts[0], ":"))
+		if len(meta) < 5 || meta[4] == "" {
+			continue
+		}
+		f := DiffFile{Status: meta[4][:1], Path: parts[len(parts)-1]}
+		f.Submodule = meta[0] == "160000" || meta[1] == "160000"
+		files = append(files, f)
 	}
 	return files
 }

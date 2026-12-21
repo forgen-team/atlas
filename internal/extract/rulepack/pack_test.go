@@ -11,8 +11,8 @@ import (
 
 func TestBuiltinPacksLoad(t *testing.T) {
 	s := Builtin()
-	want := []string{"client-routers@1.0.0", "drizzle@1.1.0", "http-clients@1.1.0", "kysely@1.0.0", "nestjs@1.0.0", "nextjs@1.0.0", "node-server@1.0.0", "nuxt@1.0.0",
-		"openapi-request@1.0.0", "prisma-client@1.1.0", "prisma-schema@1.0.0", "typeorm@1.0.0"}
+	want := []string{"client-routers@1.0.0", "drizzle@1.1.0", "http-clients@1.2.0", "kysely@1.0.0", "nestjs@1.0.0", "nextjs@1.0.0", "node-server@1.0.0", "nuxt@1.0.0",
+		"openapi-request@1.0.0", "prisma-client@1.1.0", "prisma-schema@1.0.0", "test-clients@1.0.0", "typeorm@1.0.0"}
 	if got := strings.Join(s.Names(), " "); got != strings.Join(want, " ") {
 		t.Fatalf("names = %s", got)
 	}
@@ -82,7 +82,13 @@ func TestParseReportsEveryProblem(t *testing.T) {
 func TestParseRejects(t *testing.T) {
 	for name, tc := range map[string]struct{ json, want string }{
 		"unknown field": {`{"schema":1,"name":"a","version":"1","language":"javascript","tableStrings":{"ops":{"from":"select"}},"tabelStrings":{}}`, `unknown field "tabelStrings"`},
-		"newer schema":  {`{"schema":4,"name":"a","version":"1","language":"javascript","tableStrings":{"ops":{"from":"select"}}}`, "schema: 4 is newer than this build reads (3)"},
+		"newer schema":  {`{"schema":6,"name":"a","version":"1","language":"javascript","tableStrings":{"ops":{"from":"select"}}}`, "schema: 6 is newer than this build reads (5)"},
+		"schema 5 sections in schema 4": {`{"schema":4,"name":"a","version":"1","language":"javascript","httpClients":{"requestEvent":{"methodKeys":["method"],"pathKeys":["path"]}}}`,
+			"httpClients.requestEvent: needs schema 5 (the pack says 4)"},
+		"schema 4 sections in schema 3": {`{"schema":3,"name":"a","version":"1","language":"javascript","testClients":{"methods":["inject"]}}`,
+			"testClients: needs schema 4 (the pack says 3)"},
+		"empty test clients": {`{"schema":4,"name":"a","version":"1","language":"javascript","testClients":{"modules":[{"module":""}]}}`,
+			"testClients.modules[0].module: required; testClients.modules[0].imports: needs at least one entry"},
 		"schema 3 sections in schema 2": {`{"schema":2,"name":"a","version":"1","language":"javascript","httpWrappers":[{"function":"request","urlArg":0}],"httpClients":{"clientHooks":"^useApi$"}}`,
 			"httpWrappers: needs schema 3 (the pack says 2); httpClients.clientHooks: needs schema 3 (the pack says 2)"},
 		"client hooks regexp": {`{"schema":3,"name":"a","version":"1","language":"javascript","httpClients":{"clientHooks":"(use"}}`,
@@ -180,6 +186,17 @@ func TestLoadUserPacks(t *testing.T) {
 	}
 	if s, err := Load(filepath.Join(data, "missing")); err != nil || len(s.Packs) != len(BuiltinPacks()) {
 		t.Fatalf("missing dir: %v", err)
+	}
+}
+
+// TestTestClientsSection checks the schema 4 testClients section merges
+// into the Set (built-in: Fastify app.inject and supertest).
+func TestTestClientsSection(t *testing.T) {
+	s := Builtin()
+	if !s.TestClientMethods["inject"] || !slices.ContainsFunc(s.TestClientModules, func(m TestClientModule) bool {
+		return m.Module == "supertest" && slices.Contains(m.Imports, "default")
+	}) {
+		t.Errorf("builtin test clients: %v %+v", s.TestClientMethods, s.TestClientModules)
 	}
 }
 

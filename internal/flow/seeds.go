@@ -41,6 +41,40 @@ type SeedTerm struct {
 	Key    string
 	Terms  []string
 	Weight int
+	// Common: the concept's word is in a large share of the API paths
+	// (CommonRouteWords), so a path saying it tells little.
+	Common bool
+	// Pinned: for a Loose concept, the APIs of the few features whose business
+	// name holds its own word ("부도" → 「예약 부도 처리」); nil when it pins
+	// none. Its code words in a path then say it only for these APIs: what a
+	// gloss gives for it ("appointment") is any appointment API else.
+	Pinned map[string]bool
+	// Loose: the concept's code words come from document glosses only (no
+	// dictionary, term card or code name says them).
+	Loose bool
+	// Asked: the question asks which one it is ("어떤 요청", terms.Concept):
+	// a word for the kind of the answer, not for what the question is about.
+	Asked bool
+	// Read: the concept's code words are only the workspace's code names a
+	// loanword reads back into (terms.FromLoan) — a guess at its spelling no
+	// dictionary, term card or gloss confirms. A romanized name (단체보험 →
+	// danbo) is how the code spells the word itself.
+	Read bool
+	// Means: the question says the word only as how the thing is done
+	// ("태블릿으로 쓴"), not as the thing.
+	Means bool
+	// Lead: the question's thing, the first word it says that is not a means,
+	// an asked kind or an action ("Git 연동에서 pull" → git).
+	Lead bool
+	// Object: what an impact question's condition removes or cancels
+	// ("크리덴셜을 지우면"): its verb fits only an API naming it.
+	Object bool
+}
+
+// For is the term as it speaks for the API key: none of its words when it
+// is pinned to other APIs.
+func (t SeedTerm) For(key string) bool {
+	return t.Pinned == nil || t.Pinned[key]
 }
 
 // SeedFile is a file another search found (the question pack), with the
@@ -72,9 +106,12 @@ type Seed struct {
 	Via     string   `json:"via"`
 	Matched []string `json:"matched,omitempty"` // concept keys
 	// From: for widened start points, the start point they were reached from.
-	From  string `json:"from,omitempty"`
-	Card  string `json:"card,omitempty"` // ViaCard: the card id
-	score int
+	From string `json:"from,omitempty"`
+	Card string `json:"card,omitempty"` // ViaCard: the card id
+	// ActNamed: a function named for the act and the thing sends to it
+	// (ActNamedSeeds): it names the thing though its path may not.
+	ActNamed bool `json:"-"`
+	score    int
 }
 
 // Seeds picks the start points of an impact run from a sentence's concepts,
@@ -169,7 +206,7 @@ func (ix *index) routeSeeds(m *matcher, add func(Seed)) {
 		if !r.server || f == nil {
 			continue
 		}
-		text := r.path
+		text := ix.mount(id) + r.path // the path callers use: /chunggu/before/generate
 		target := ix.fileKey(f)
 		if h := ix.symbols[r.handler]; h != nil {
 			text += " " + symLabel(h)
@@ -415,7 +452,7 @@ func FileKinds(ctx context.Context, db *sql.DB, fileIDs []int64) (map[int64]stri
 // ("바꾸기", "수정", "규칙", "조건", "처리") rather than what it is about. They
 // add to a match but never make one alone: "수정" matches every update*
 // function, "규칙" every *Rule table.
-var actionStems = []string{"바꾸", "바꿔", "바뀌", "고치", "고쳐", "수정", "변경", "추가", "삭제", "등록", "조회", "저장", "적용", "처리", "확인",
+var actionStems = []string{"바꾸", "바꿔", "바뀌", "고치", "고쳐", "수정", "변경", "추가", "삭제", "등록", "조회", "저장", "적용", "처리", "확인", "지정", "선택",
 	"검사", "검증", "개선", "만들", "만드", "관리", "규칙", "조건", "정책", "로직", "기능", "화면", "계산", "방식", "기준", "내용", "부분", "경우", "하기", "하는", "할때"}
 
 // actionWords are the English words of the same role (a concept named in code),

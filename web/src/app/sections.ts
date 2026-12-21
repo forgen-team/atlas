@@ -1,11 +1,14 @@
 /**
- * 섹션 1개(결정 17: 기능 — 답 /answers 도 같은 화면, manifest nav.items 와 같은 이름)와 경로별 화면 제목.
+ * 섹션 3개(manifest nav.items 와 같은 이름·순서)와 경로별 화면 제목.
+ * - 기능: 답 /answers 도 같은 화면(결정 17 — 묻기는 기능 화면 안에 둔다).
+ * - 변경 영향 `/impact`(2026-12-09 오너: 자연어로 묻는 변경 영향): 질문·최근 질문, 스레드 `/impact/threads/:id`, 결과 `/impact/runs/:id`.
+ * - 변경 기록 `/changes`(2026-12-17 오너: 기준 브랜치가 바뀔 때마다 기능 단위로 뭐가 바뀌고 무엇이 영향 받는지): 목록, 기록 하나 `/changes/:id`.
  * Witems 셸 주소도 앱 경로 그대로다(/apps/atlas/answers/…, 셸 계약 D8) — 셸이 nav.items 의 match 로 현재 섹션을 고른다.
  * 설정(/settings…)·운영(/ops…)은 섹션이 아니다.
  */
 import { t, type MessageKey } from "@/src/shared/i18n";
 
-export type SectionId = "features";
+export type SectionId = "features" | "impact" | "changes";
 
 export interface Section {
   id: SectionId;
@@ -16,15 +19,17 @@ export interface Section {
 
 export const SECTIONS: readonly Section[] = [
   { id: "features", get label() { return t("app.section.features"); }, path: "/" },
+  { id: "impact", get label() { return t("app.section.impact"); }, path: "/impact" },
+  { id: "changes", get label() { return t("app.section.changes"); }, path: "/changes" },
 ];
 
 export function underPath(pathname: string, base: string): boolean {
   return pathname === base || pathname.startsWith(`${base}/`);
 }
 
-/** 경로가 속한 섹션(설정·운영 등 섹션 밖 화면은 null). "/"·"/features/…" 는 기능(시안 v2). */
+/** 경로가 속한 섹션(설정·운영 등 섹션 밖 화면은 null). "/"·"/features/…"·기능 지도 "/map" 은 기능(시안 v2). */
 export function sectionOf(pathname: string): Section | null {
-  if (pathname === "/" || pathname.startsWith("/features/") || underPath(pathname, "/answers")) { return SECTIONS[0] ?? null; }
+  if (pathname === "/" || pathname.startsWith("/features/") || underPath(pathname, "/answers") || pathname === "/map") { return SECTIONS[0] ?? null; }
   return SECTIONS.find((s) => s.path !== "/" && underPath(pathname, s.path)) ?? null;
 }
 
@@ -34,10 +39,12 @@ export function isSectionRoot(pathname: string): boolean {
 }
 
 /** 설정 허브 "/settings" 는 정확히 그 경로일 때만 — 없는 하위 경로(공개판 /settings/export 등)는 "찾을 수 없음"(r4 B3 S26) */
-const EXACT_TITLES = new Set(["/settings"]);
+const EXACT_TITLES = new Set(["/settings", "/map"]);
 const OTHER_TITLES: Array<[string, MessageKey]> = [
+  ["/map", "features.map.title"], // 기능 지도(기능 섹션 안) — 옛 /map/* 는 여전히 없는 주소
   ["/settings/collect", "app.title.collect"],
   ["/settings/noise", "app.title.noise"],
+  ["/settings/users", "app.title.users"],
   ["/settings/ai", "app.title.ai"],
   ...(__PUNISHER__ ? [["/settings/export", "app.title.export"] as [string, MessageKey]] : []),
   ["/settings", "app.title.settings"],
@@ -62,12 +69,16 @@ export interface BackLink {
   label: string;
 }
 
-/** 경로의 위 단계: 설정 하위 → 설정, 작업 공간 → 수집, 기능 페이지 → 기능, 대화 → 묻기, 평가 실행 → 평가. 섹션 처음 화면·설정 허브는 없음. */
+/** 경로의 위 단계: 설정 하위 → 설정, 작업 공간 → 수집, 기능 페이지·기능 지도·답 → 기능, 질문에서 연 영향 결과 → 그 질문, 영향 결과·질문 → 변경 영향, 변경 기록 하나 → 변경 기록, 평가 실행 → 평가. 섹션 처음 화면·설정 허브는 없음. */
 export function backFor(pathname: string, search = ""): BackLink | null {
   if (pathname.startsWith("/settings/collect/")) { return { href: "/settings/collect", label: t("app.title.collect") }; }
   if (pathname.startsWith("/settings/")) { return { href: "/settings", label: t("app.title.settings") }; }
-  if (pathname.startsWith("/features/")) { return { href: "/", label: t("app.section.features") }; }
+  if (pathname.startsWith("/features/") || pathname === "/map") { return { href: "/", label: t("app.section.features") }; }
   if (underPath(pathname, "/answers")) { return { href: "/", label: t("app.section.features") }; }
+  const thread = pathname.startsWith("/impact/runs/") ? new URLSearchParams(search).get("thread") : null;
+  if (thread) { return { href: `/impact/threads/${encodeURIComponent(thread)}`, label: t("app.back.impact_thread") }; }
+  if (pathname.startsWith("/impact/")) { return { href: "/impact", label: t("app.section.impact") }; }
+  if (pathname.startsWith("/changes/")) { return { href: "/changes", label: t("app.section.changes") }; }
   if (__WITEMS__ && pathname === "/ops/eval" && new URLSearchParams(search).has("run")) { return { href: "/ops/eval", label: t("app.title.eval") }; }
   return null;
 }

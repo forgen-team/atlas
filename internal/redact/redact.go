@@ -72,9 +72,9 @@ func ExcludedPath(p string) (reason string, excluded bool) {
 		return ReasonEnvFile, true
 	case keyExts[ext]:
 		return ReasonKeyFile, true
-	case strings.HasPrefix(base, "credentials"):
+	case strings.HasPrefix(base, "credentials") && !namedCode(base, "credentials"):
 		return ReasonCredential, true
-	case strings.HasPrefix(base, "secrets"):
+	case strings.HasPrefix(base, "secrets") && !namedCode(base, "secrets"):
 		return ReasonSecrets, true
 	case binaryExts[ext]:
 		return ReasonBinary, true
@@ -82,6 +82,24 @@ func ExcludedPath(p string) (reason string, excluded bool) {
 		return ReasonMinified, true
 	}
 	return "", false
+}
+
+// codeExts are program source: a file of them named after what it handles
+// (credentials.controller.ts, secrets_manager.py) is code, not a store of
+// secrets; its content still goes through the masking rules.
+var codeExts = set(".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".vue", ".svelte", ".go", ".py", ".rb", ".java", ".kt",
+	".kts", ".scala", ".swift", ".rs", ".php", ".cs", ".dart", ".c", ".cc", ".cpp", ".h", ".hpp", ".m", ".ex", ".exs")
+
+// namedCode: base (lower case, starting with word) is a source file whose
+// name goes on past word (credentials.controller.ts, credentials-finder.ts);
+// credentials.ts itself may be the store and stays out.
+func namedCode(base, word string) bool {
+	ext := path.Ext(base)
+	if !codeExts[ext] {
+		return false
+	}
+	stem := strings.TrimSuffix(base, ext)
+	return len(stem) > len(word)
 }
 
 // ExcludedSize reports whether a file is too large to store.

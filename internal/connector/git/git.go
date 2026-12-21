@@ -30,12 +30,16 @@ type Source struct {
 	Name        string `json:"name"`
 	Path        string `json:"path"`
 	Origin      string `json:"origin,omitempty"`
-	Enabled     bool   `json:"enabled"`
+	// Base is the branch atlas reads (the owner picks it per repository,
+	// 2026-12-17): Tip reads origin/<Base>. Empty keeps HEAD's rule.
+	Base    string `json:"base,omitempty"`
+	Enabled bool   `json:"enabled"`
 }
 
 type config struct {
 	Path   string `json:"path"`
 	Origin string `json:"origin,omitempty"`
+	Base   string `json:"base,omitempty"`
 }
 
 // run runs a read-only git command in dir and returns stdout.
@@ -139,7 +143,7 @@ func List(ctx context.Context, db *sql.DB) ([]Source, error) {
 		if err := json.Unmarshal([]byte(raw), &c); err != nil {
 			return nil, fmt.Errorf("source %s config: %w", s.ID, err)
 		}
-		s.Path, s.Origin = c.Path, c.Origin
+		s.Path, s.Origin, s.Base = c.Path, c.Origin, c.Base
 		out = append(out, s)
 	}
 	return out, rows.Err()
@@ -306,4 +310,92 @@ func readBatch(r *bufio.Reader, oids []string, fn func(string, []byte) error) er
 		}
 	}
 	return nil
+}
+
+// DefaultBranch is the branch a comparison starts from when none is given:
+// what origin/HEAD points at, else main, else master ("" when none exists).
+// A branch that exists locally is named as is; one only on origin keeps its
+// "origin/" prefix so git can still resolve it.
+func DefaultBranch(ctx context.Context, dir string) string {
+	exists := func(ref string) bool {
+		_, err := run(ctx, dir, "rev-parse", "--verify", "--quiet", ref+"^{commit}")
+		return err == nil
+	}
+	// behind: the local branch is an older point of origin's — a clone whose
+	// main was never pulled again (ERP: 8 months, thousands of commits)
+	behind := func(name string) bool {
+		local, err1 := run(ctx, dir, "rev-parse", "refs/heads/"+name)
+		remote, err2 := run(ctx, dir, "rev-parse", "refs/remotes/origin/"+name)
+		if err1 != nil || err2 != nil || strings.TrimSpace(string(local)) == strings.TrimSpace(string(remote)) {
+			return false
+		}
+		_, err := run(ctx, dir, "merge-base", "--is-ancestor", "refs/heads/"+name, "refs/remotes/origin/"+name)
+		return err == nil
+	}
+	pick := func(name string) string {
+		switch {
+		case exists("refs/heads/"+name) && !behind(name):
+			return name
+		case exists("refs/remotes/origin/" + name):
+			return "origin/" + name
+		case exists("refs/heads/" + name):
+			return name
+		}
+		return ""
+	}
+	if out, err := run(ctx, dir, "symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD"); err == nil {
+		if b := pick(strings.TrimPrefix(strings.TrimSpace(string(out)), "origin/")); b != "" {
+			return b
+		}
+	}
+	for _, name := range []string{"main", "master"} {
+		if b := pick(name); b != "" {
+			return b
+		}
+	}
+	return ""
+}
+
+// SetBase stores the branch the source is read from ("" = HEAD's rule).
+// It reports whether the value changed.
+func SetBase(ctx context.Context, db *sql.DB, sourceID, base string) (bool, error) {
+	base = strings.TrimPrefix(strings.TrimSpace(base), "origin/")
+	if base != "" && !ValidBranch(base) {
+		return false, fmt.Errorf("branch %q is not a branch name", base)
+	}
+	var raw string
+	if err := db.QueryRowContext(ctx, `SELECT config_json FROM sources WHERE id = ? AND kind = 'git'`, sourceID).Scan(&raw); err != nil {
+		return false, fmt.Errorf("git source %s: %w", sourceID, err)
+	}
+	var c config
+	if err := json.Unmarshal([]byte(raw), &c); err != nil {
+		return false, fmt.Errorf("source %s config: %w", sourceID, err)
+	}
+	if c.Base == base {
+		return false, nil
+	}
+	c.Base = base
+	cfg, err := json.Marshal(c)
+	if err != nil {
+		return false, err
+	}
+	if _, err := db.ExecContext(ctx, `UPDATE sources SET config_json = ? WHERE id = ?`, string(cfg), sourceID); err != nil {
+		return false, fmt.Errorf("update source: %w", err)
+	}
+	return true, nil
+}
+
+// ValidBranch keeps a branch name to what git allows in a ref and cannot be
+// read as an option or a range ("-x", "a..b").
+func ValidBranch(b string) bool {
+	if b == "" || len(b) > 200 || strings.HasPrefix(b, "-") || strings.HasPrefix(b, "/") || strings.HasSuffix(b, "/") ||
+		strings.Contains(b, "..") || strings.HasSuffix(b, ".lock") || strings.Contains(b, "@{") {
+		return false
+	}
+	for _, r := range b {
+		if r <= ' ' || r == 0x7f || strings.ContainsRune("~^:?*[\\", r) {
+			return false
+		}
+	}
+	return true
 }

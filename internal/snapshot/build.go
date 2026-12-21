@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"log"
 	"path"
 	"strings"
 
@@ -36,6 +37,7 @@ func build(ctx context.Context, db *sql.DB, src git.Source, commit, committedAt 
 		return err
 	}
 	git.Link(subs, src.ID, sources)
+	embeds := embeddable(ctx, src.Path, subs)
 	res.Submodules = subs
 	subsJSON, err := json.Marshal(subs)
 	if err != nil {
@@ -55,10 +57,70 @@ func build(ctx context.Context, db *sql.DB, src git.Source, commit, committedAt 
 	if err != nil {
 		return err
 	}
+	for _, e := range embeds {
+		if err := w.embed(ctx, e); err != nil {
+			return err
+		}
+	}
 	if err := w.flush(ctx); err != nil {
 		return err
 	}
 	return finish(ctx, db, src.ID, res.SnapshotID)
+}
+
+// embedded is a submodule whose files go into the parent's snapshot.
+type embedded struct {
+	dir     string // where git reads its objects
+	sub     git.Submodule
+	entries []git.Entry
+}
+
+// embeddable picks the submodules no registered source holds and whose
+// pointer commit the parent clone has (fetching once when it does not), and
+// marks them Embedded. ERP, 2026-12-10: the request schemas of every desk
+// API live in the internal-erp-utilities submodule, which no source held, so
+// "what does 수금 take" had no schema to answer from. A submodule that
+// cannot be read stays as it was (not linked, not embedded): the answer
+// screen lists it as not seen.
+func embeddable(ctx context.Context, parent string, subs []git.Submodule) []embedded {
+	var out []embedded
+	for i := range subs {
+		subs[i].Embedded = false
+		if subs[i].LinkedSourceID != "" {
+			continue
+		}
+		dir := git.LocalDir(ctx, parent, subs[i])
+		if dir == "" {
+			continue
+		}
+		if !git.HasCommit(ctx, dir, subs[i].Commit) {
+			if err := git.Fetch(ctx, dir); err != nil {
+				log.Printf("snapshot: submodule %s: %v", subs[i].Path, err)
+			}
+			if !git.HasCommit(ctx, dir, subs[i].Commit) {
+				continue
+			}
+		}
+		entries, err := git.Tree(ctx, dir, subs[i].Commit)
+		if err != nil {
+			log.Printf("snapshot: submodule %s tree: %v", subs[i].Path, err)
+			continue
+		}
+		for j := range entries {
+			entries[j].Path = subs[i].Path + "/" + entries[j].Path
+		}
+		subs[i].Embedded = true
+		out = append(out, embedded{dir: dir, sub: subs[i], entries: entries})
+	}
+	return out
+}
+
+// embed stores an embedded submodule's files like the parent's own.
+func (w *writer) embed(ctx context.Context, e embedded) error {
+	byOID, order := w.classify(e.entries)
+	return git.ReadBlobs(ctx, e.dir, order, func(oid string, data []byte) error {
+		return w.addContent(ctx, byOID[oid], data)
+	})
 }
 
 // fileRow is one files row; content is set for stored (not excluded) files.

@@ -3,7 +3,7 @@ import { apiFetch, errorFromText } from "@/src/shared/api/client";
 import type { Grade } from "@/src/shared/api/knowledge";
 import { apiBase } from "@/src/shared/config/runtime";
 
-/** 영향 화면이 쓰는 API(S17) — /v1/workspaces/{ws}/impact*, 심볼 검색은 /symbols. */
+/** 영향 화면이 쓰는 API(S17) — /v1/workspaces/{ws}/impact*. */
 export type InputKind = "symbols" | "diff" | "pr";
 export type Certainty = "static" | "scip" | "string_match" | "file_import" | "name_only" | "related";
 export type RunState = "queued" | "running" | "done" | "failed";
@@ -115,6 +115,7 @@ export interface DiffFile {
   path: string;
   status: string;
   inIndex: boolean;
+  submodule?: boolean;
 }
 
 export interface GraphStats {
@@ -160,6 +161,8 @@ export interface ImpactGraph {
   unseen: { counts: Record<string, number>; items: UnseenItem[]; always: string[] };
   notes: string[];
   diff?: { source: string; base: string; head: string; files: DiffFile[]; pr?: { number: number; title: string; repo: string } };
+  /** 브랜치·PR 이 코드를 하나도 바꾸지 않았을 때(문서·설정·이미지만): 실패가 아니라 이 결과. roles 는 파일 역할별 개수(doc·config·test·generated·asset). */
+  noCodeChange?: { files: number; roles: Record<string, number>; /** 바뀐 코드 중 atlas 가 읽지 않은 파일 수(읽지 않는 경로·마지막 수집 뒤 생긴 파일). 있으면 '지도에 없는 코드 변경'. */ unread?: number };
   truncated: boolean;
   stats: GraphStats;
   prediction?: PredictionDiff;
@@ -195,14 +198,6 @@ export interface ImpactRun {
   stats?: GraphStats;
 }
 
-export interface SymbolHit {
-  id: number;
-  kind: string;
-  name: string;
-  symbolPath: string;
-  file: { id: number; path: string; source: string };
-}
-
 export interface PRItem {
   repo: string;
   number: number;
@@ -217,7 +212,6 @@ const wsPath = (ws: string) => `/workspaces/${encodeURIComponent(ws)}`;
 export const impactKeys = {
   runs: (ws: string) => ["workspaces", ws, "impact", "runs"] as const,
   run: (ws: string, id: string) => ["workspaces", ws, "impact", "run", id] as const,
-  symbols: (ws: string, q: string) => ["workspaces", ws, "symbols", q] as const,
   branches: (ws: string, source: string) => ["workspaces", ws, "impact", "branches", source] as const,
   prs: (ws: string, q: string) => ["workspaces", ws, "impact", "prs", q] as const,
 };
@@ -262,15 +256,6 @@ export function normalizeRun(run: ImpactRun): ImpactRun {
 
 const active = (state: RunState | undefined) => state === "queued" || state === "running";
 
-export function useImpactRuns(ws: string | null) {
-  return useQuery({
-    queryKey: impactKeys.runs(ws ?? ""),
-    queryFn: async () => (await apiFetch<{ runs: ImpactRun[] | null }>(`${wsPath(ws ?? "")}/impact/runs?limit=20`)).runs ?? [],
-    enabled: Boolean(ws),
-    refetchInterval: (query) => ((query.state.data ?? []).some((r) => active(r.state)) ? 2000 : false),
-  });
-}
-
 /** 결과 하나 — 분석 중이면 1초마다 다시 읽는다(분석은 작업 큐에서 돈다). */
 export function useImpactRun(ws: string | null, id: string | null) {
   return useQuery({
@@ -305,18 +290,19 @@ export async function fetchImpactMarkdown(ws: string, id: string): Promise<strin
   return text;
 }
 
-export function useSymbolSearch(ws: string | null, q: string) {
-  return useQuery({
-    queryKey: impactKeys.symbols(ws ?? "", q),
-    queryFn: async () => (await apiFetch<{ symbols: SymbolHit[] | null }>(`${wsPath(ws ?? "")}/symbols?q=${encodeURIComponent(q)}&limit=20`)).symbols ?? [],
-    enabled: Boolean(ws) && q.trim().length >= 2,
-  });
+/** 저장소의 브랜치(최근 커밋 순)와 기본 브랜치(origin/HEAD → main → master, 없으면 ""). 기준을 비우면 서버도 이 기본 브랜치로 비교한다. */
+export interface BranchList {
+  branches: string[];
+  default: string;
 }
 
 export function useBranches(ws: string | null, source: string) {
   return useQuery({
     queryKey: impactKeys.branches(ws ?? "", source),
-    queryFn: async () => (await apiFetch<{ branches: string[] | null }>(`${wsPath(ws ?? "")}/impact/branches?source=${encodeURIComponent(source)}`)).branches ?? [],
+    queryFn: async (): Promise<BranchList> => {
+      const res = await apiFetch<{ branches: string[] | null; default?: string }>(`${wsPath(ws ?? "")}/impact/branches?source=${encodeURIComponent(source)}`);
+      return { branches: res.branches ?? [], default: res.default ?? "" };
+    },
     enabled: Boolean(ws && source),
   });
 }

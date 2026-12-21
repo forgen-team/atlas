@@ -31,13 +31,18 @@ func (s Settings) CostlyPoints() []CostlyPoint {
 	return out
 }
 
+// StartsOn are the Opus points that stay on when a provider is chosen for the
+// first time: L7 (영향 설명) answers the 변경 영향 question, the main input of
+// that screen (2026-12-09 owner). Existing workspaces keep their switches.
+var StartsOn = map[llm.Point]bool{llm.L7: true}
+
 // DisableCostlyExcept switches off every point whose model is Opus unless the
-// caller set it itself (set has the point). It is what the settings screen
-// does when a provider is chosen for the first time, for clients that send a
-// provider without a point list.
+// caller set it itself (set has the point) or it is in StartsOn. It is what
+// the settings screen does when a provider is chosen for the first time, for
+// clients that send a provider without a point list.
 func (s *Settings) DisableCostlyExcept(set map[llm.Point]bool) {
 	for _, p := range llm.Points {
-		if set[p] || !IsCostlyModel(s.Model(p)) {
+		if set[p] || StartsOn[p] || !IsCostlyModel(s.Model(p)) {
 			continue
 		}
 		ps := s.Points[p]

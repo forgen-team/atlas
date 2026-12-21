@@ -20,6 +20,7 @@ type httpRow struct {
 	method, url, client string
 	sym                 int32
 	line                int
+	test                bool // a test's request to the app under test (http_calls.test)
 }
 
 type tableRow struct {
@@ -224,7 +225,7 @@ func (l *linker) routeHandler(fi int, r routeFact) (symRef, error) {
 func (l *linker) linkHTTP(out *linkOutput) {
 	for fi, f := range l.facts {
 		for _, h := range f.http {
-			row := httpRow{file: fi, method: h.method, url: h.url, sym: h.sym, line: h.line}
+			row := httpRow{file: fi, method: h.method, url: h.url, sym: h.sym, line: h.line, test: h.test}
 			if strings.HasPrefix(h.client, basePrefix) {
 				row.client = h.client // the address's env/config name, see matchCall
 			} else if h.viaInstance {

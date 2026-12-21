@@ -86,16 +86,17 @@ describe("ScreenPage 틀 (정책 20 §7 · 점검 A1·A10)", () => {
   }
   const frame = () => screen.getByText("본문").closest(".fg-page")!;
 
-  it("단독판: 패키지 Page 폭 클래스 + 가운데 정렬(in-shell 아님), 제목 h1 은 하나", () => {
+  it("단독판: 패키지 Page 폭 클래스 + 시작선(왼쪽) 정렬(in-shell 아님), 제목 h1 은 하나", () => {
     renderPage({ width: "wide" });
     expect(frame()).toHaveClass("fg-page", "fg-page--wide", "atlas-page");
     expect(frame()).not.toHaveClass("fg-page--in-shell");
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
   });
 
-  it("목록+상세·오늘(split)은 Page 가 1440 으로 막는다", () => {
+  it("목록+상세(split)는 Page 가 상한 없이 앱 자리를 채운다(정책 20 §7 C-8 개정 4)", () => {
     renderPage({ width: "split" });
     expect(frame()).toHaveClass("fg-page--split");
+    expect(frame()).not.toHaveClass("fg-shell-frame");
   });
 
   it("단독판 ← 는 Page back 으로, 배지는 제목과 같은 머리 줄", () => {

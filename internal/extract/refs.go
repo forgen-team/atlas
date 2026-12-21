@@ -129,11 +129,32 @@ func (a *analyzer) onCall(i int) {
 			a.dynamicImport(i, "require")
 			return
 		}
-		a.f.calls = append(a.f.calls, call{owner: a.owner[i], line: line, name: name})
+		// `const { save } = useStore(); save()`: the hook's method save, when it has one
+		a.f.calls = append(a.f.calls, call{owner: a.owner[i], line: line, name: name, recv: a.hookOf(fn, name)})
+		for _, t := range a.aliasOf(fn, name) {
+			a.f.calls = append(a.f.calls, call{owner: a.owner[i], line: line, name: t})
+		}
+		if prop, ok := a.propAlias(fn, name); ok {
+			a.f.calls = append(a.f.calls, call{owner: a.owner[i], line: line, name: prop, prop: true})
+		}
+		if h := a.hookOf(fn, name); h != "" && h != name {
+			// `const { mutate: save } = useSaveMutation(); save()` runs the hook's work
+			a.f.calls = append(a.f.calls, call{owner: a.owner[i], line: line, name: h})
+		}
 	case "member_expression":
 		o, prop, _ := a.memberParts(fn)
 		base := a.baseName(o)
-		a.f.calls = append(a.f.calls, call{owner: a.owner[i], line: line, name: prop, base: base, recv: a.receiverType(o, a.owner[i])})
+		recv := a.receiverType(o, a.owner[i])
+		if recv == "" && base != "" && base != "this" && a.kind(o) == "identifier" {
+			recv = a.hookOf(fn, base) // `const s = useStore(); s.save()`: the hook's method save
+		}
+		a.f.calls = append(a.f.calls, call{owner: a.owner[i], line: line, name: prop, base: base, recv: recv})
+		if base != "" && base != "this" {
+			if h := a.hookOf(fn, base); h != "" {
+				// `const m = useSaveMutation(); m.mutate()` runs the hook's work
+				a.f.calls = append(a.f.calls, call{owner: a.owner[i], line: line, name: h})
+			}
+		}
 		if prop == "component" && !a.test {
 			a.globalComponent(i)
 		}
@@ -150,8 +171,14 @@ func (a *analyzer) onCall(i int) {
 		}
 	}
 	if !a.test {
+		routes, calls := len(a.f.routes), len(a.f.http)
 		a.serverCall(i, fn)
 		a.httpCall(i, fn)
+		if len(a.f.routes) == routes && len(a.f.http) == calls {
+			a.verbPathCall(i)
+		}
+	} else if a.testCode {
+		a.testHTTPCall(i, fn)
 	}
 	a.tableCall(i, fn)
 	a.repoCall(i, fn)
@@ -187,6 +214,60 @@ func (a *analyzer) dynamicImport(i int, kind string) {
 		}
 	}
 	a.f.imports = append(a.f.imports, im)
+}
+
+// callbackOptions are option keys whose function the library calls for the
+// code that declares them: useMutation({ mutationFn: postReceiptV2 }) runs
+// postReceiptV2 when the screen mutates, as if the hook called it.
+var callbackOptions = map[string]bool{"mutationFn": true, "queryFn": true}
+
+// onCallbackOption records `mutationFn: fn` as a call of fn by the owner.
+func (a *analyzer) onCallbackOption(i int) {
+	k, v := a.field(i, "key"), a.field(i, "value")
+	if k < 0 || v < 0 || !callbackOptions[a.text(k)] {
+		return
+	}
+	switch a.kind(v) {
+	case "identifier":
+		a.f.calls = append(a.f.calls, call{owner: a.owner[i], line: a.line(i), name: a.text(v)})
+	case "member_expression":
+		o, prop, ok := a.memberParts(v)
+		if ok {
+			a.f.calls = append(a.f.calls, call{owner: a.owner[i], line: a.line(i), name: prop, base: a.baseName(o), recv: a.receiverType(o, a.owner[i])})
+		}
+	}
+}
+
+// onPropFunction records an object literal property holding a function of
+// the file's scope — `printApiFunction: postX` or shorthand `{ postX }` —
+// so a call of that property elsewhere (schema.printApiFunction()) can reach
+// it. Computed keys and inline functions are not bindings to a name.
+func (a *analyzer) onPropFunction(k, v int) {
+	if a.test || k < 0 || v < 0 || callbackOptions[a.text(k)] {
+		return
+	}
+	if kk := a.kind(k); kk != "property_identifier" && kk != "shorthand_property_identifier" {
+		return
+	}
+	if vk := a.kind(v); vk != "identifier" && vk != "shorthand_property_identifier" {
+		return
+	}
+	name := a.text(v)
+	if !a.imported[name] && !a.topLevel[name] {
+		return
+	}
+	a.f.propFns = append(a.f.propFns, propFn{prop: a.text(k), name: name})
+}
+
+// propAlias: a call of a local that holds an object property
+// (`const send = schema.printApiFunction; send(p)`) calls that property.
+func (a *analyzer) propAlias(fn int, name string) (string, bool) {
+	v, ok := a.locals[ownedName{a.owner[fn], name}]
+	if !ok || a.kind(v) != "member_expression" {
+		return "", false
+	}
+	_, prop, ok := a.memberParts(v)
+	return prop, ok
 }
 
 func (a *analyzer) onNew(i int) {
@@ -321,4 +402,39 @@ func (a *analyzer) onComponentsOption(i int) {
 			a.f.localComps[componentKey(name)] = a.text(val)
 		}
 	}
+}
+
+// aliasOf: the functions a local const called by name stands for — an
+// imported or top-level function it is bound to, itself or as the default
+// of an injected one (const send = deps.send ?? sendMail): a call of the
+// const calls that function.
+func (a *analyzer) aliasOf(fn int, name string) []string {
+	v, ok := a.locals[ownedName{a.owner[fn], name}]
+	if !ok {
+		return nil
+	}
+	var out []string
+	var add func(n, depth int)
+	add = func(n, depth int) {
+		if n <= 0 || depth > 2 {
+			return
+		}
+		switch a.kind(n) {
+		case "identifier":
+			if t := a.text(n); t != name && (a.imported[t] || a.topLevel[t]) {
+				out = append(out, t)
+			}
+		case "binary_expression":
+			if op := a.field(n, "operator"); op >= 0 && (a.text(op) == "??" || a.text(op) == "||") {
+				add(a.field(n, "left"), depth+1)
+				add(a.field(n, "right"), depth+1)
+			}
+		case "parenthesized_expression":
+			if c := a.named(n); len(c) > 0 {
+				add(c[0], depth+1)
+			}
+		}
+	}
+	add(v, 0)
+	return out
 }

@@ -55,6 +55,13 @@ func (p *Pack) Add(ev evidence.Evidence) string {
 	return ref
 }
 
+// Extend adds lines under the quote of ref.
+func (p *Pack) Extend(ref, text string) {
+	if i, ok := p.byRef[NormRef(ref)]; ok {
+		p.items[i].Evidence.Quote += "\n" + text
+	}
+}
+
 // NewPack is a pack of evs referenced E1..En in order.
 func NewPack(evs []evidence.Evidence) *Pack {
 	p := &Pack{}

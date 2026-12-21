@@ -167,3 +167,22 @@ func TestSearchTerms(t *testing.T) {
 	hasNot(2, "file", "파일", "create", "sort")
 	has(3, "출고")
 }
+
+// A route whose path has no resource word (DELETE /:rid of the record
+// router) belongs to the resource its callers mount it under (/record);
+// routes with a word of their own keep it.
+func TestFeatureKeysMountedResource(t *testing.T) {
+	ix := keyIndex("be|DELETE /:rid", "be|GET /records", "be|POST /:rid/save", "be|GET /:id")
+	ix.httpByRt[1] = []httpEdge{{route: 1, method: "DELETE", url: "/record/:param"}}
+	ix.httpByRt[3] = []httpEdge{{route: 3, method: "POST", url: "/record/:param/save"}}
+	got := keysByPath(ix)
+	if got["be|DELETE /:rid"] != "record" {
+		t.Errorf("DELETE /:rid: feature %q, want record", got["be|DELETE /:rid"])
+	}
+	if got["be|POST /:rid/save"] != "save" {
+		t.Errorf("POST /:rid/save: feature %q, want save (its own word)", got["be|POST /:rid/save"])
+	}
+	if got["be|GET /:id"] != "" {
+		t.Errorf("GET /:id with no caller: feature %q", got["be|GET /:id"])
+	}
+}

@@ -4,15 +4,17 @@ import { ErrorState, ListSkeleton } from "@wooo-jin/ui";
 import { AnswerFlow } from "@/src/pages/ask/AnswerFlow";
 import { useJourney, useNarrate } from "@/src/pages/code/flow/journey/api";
 import { describeError } from "@/src/shared/api/client";
+import { formatDateTime } from "@/src/shared/lib/format";
 import { useT } from "@/src/shared/i18n";
 import { cn, focusRing } from "@/src/shared/lib/cn";
+import { fitCols, useWidth } from "@/src/shared/lib/useWidth";
 import { useReadOnly } from "@/src/shared/lib/read-only";
 import { usePageActions, useScreenTitle, useScreenWidth } from "@/src/shared/lib/screen-chrome";
 import { useCurrentWorkspace } from "@/src/shared/lib/workspace";
 import { AI_POINT } from "@/src/pages/settings/api";
 import { AiButton } from "@/src/shared/ui/AiOff";
 import { windowDays } from "@/src/shared/lib/people";
-import { useFeature, useNarrateRules, type FeatureDetail } from "./api";
+import { useExplainFeature, useFeature, useNarrateRules, type FeatureDetail, type FeatureExplanation } from "./api";
 import { fileName, journeyName } from "./nodeNames";
 import { flowLine } from "./FeaturesPage";
 import { ImpactSection } from "./ImpactSection";
@@ -29,13 +31,76 @@ function Section({ id, title, children }: { id: string; title: string; children:
   );
 }
 
-/** ① 어떻게 동작해: 업무 말 한 줄 → (주 API 를 부르는 화면이 있으면) 화면을 따라간 설명 → 코드 호출 흐름도. */
+/** 기능 설명(L12): 묻는 꼴 소제목마다 설명과 그 근거(여정·코드 위치). 요약은 머리말 자리에 둔다(같은 요약을 두 번 보이지 않게). */
+function Explained({ ex, f }: { ex: FeatureExplanation; f: FeatureDetail }) {
+  const t = useT();
+  const named = (id: string) => {
+    const j = f.journeys?.find((x) => x.id === id);
+    return j ? journeyName(j) || fileName(j.file) : null;
+  };
+  return (
+    <div className="flex max-w-3xl flex-col gap-3">
+      {ex.sections.map((s, i) => {
+        const js = [...new Set(s.journeys.map((id) => named(id)).filter((n): n is string => Boolean(n)))];
+        const files = byFile(s.locations);
+        return (
+          <div key={i} className="flex flex-col gap-1">
+            <h3 className="text-sm font-semibold text-fg">{s.q}</h3>
+            <p className="text-sm text-fg-secondary">{s.text}</p>
+            {js.length > 0 || files.length > 0 ? (
+              <p className="flex flex-wrap gap-x-2 text-xs">
+                <span className="text-fg-secondary">{t("features.page.how.explain_from")}</span>
+                {js.map((n, k) => <span key={`j${k}`} className="text-fg">{n}</span>)}
+                {files.map((g) => <span key={g.paths[0]} title={g.paths.join("\n")} className="font-mono text-fg-muted">{g.label}</span>)}
+              </p>
+            ) : null}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** 근거 위치("repo/path:line")를 파일마다 한 덩어리로 — "a.ts:12·40" (전체 경로는 title 로). */
+function byFile(locations: string[]): { label: string; paths: string[] }[] {
+  const out = new Map<string, { file: string; lines: string[]; paths: string[] }>();
+  for (const l of locations) {
+    const cut = l.lastIndexOf(":");
+    const path = cut > 0 ? l.slice(0, cut) : l;
+    const g = out.get(path) ?? { file: fileName(path), lines: [], paths: [] };
+    if (cut > 0) { g.lines.push(l.slice(cut + 1)); }
+    g.paths.push(l);
+    out.set(path, g);
+  }
+  return [...out.values()].map((g) => ({ label: g.lines.length > 0 ? `${g.file}:${[...g.lines].sort((a, b) => Number(a) - Number(b)).join("·")}` : g.file, paths: g.paths }));
+}
+
+/** 보일 만한 기능 설명(소제목이 하나라도 있는 것), 없으면 null */
+function explanationOf(f: FeatureDetail): FeatureExplanation | null {
+  return f.explanation && f.explanation.sections.length > 0 ? f.explanation : null;
+}
+
+/** ① 어떻게 동작해: 업무 말 한 줄 → 기능 설명(있으면), 없으면 주 API 를 부르는 화면을 따라간 설명 → 코드 호출 흐름도. */
 function HowItWorks({ ws, f }: { ws: string; f: FeatureDetail }) {
   const t = useT();
   const readOnly = useReadOnly();
   const journey = f.journeys?.find((j) => j.routes.includes(f.main));
-  const detail = useJourney(ws, journey?.id ?? null);
+  // 기능 설명이 있으면 한 화면 설명은 읽지 않는다(같은 내용을 두 번 보이지 않게)
+  const ex = explanationOf(f);
+  const detail = useJourney(ws, ex ? null : journey?.id ?? null);
   const narrate = useNarrate(ws, journey?.id ?? "", () => undefined);
+  const explain = useExplainFeature(ws, f.id);
+  const status = f.explanationStatus;
+  // 기능 설명을 만들 수 있으면 한 화면 설명 버튼 대신 기능 설명 버튼 하나만 — 같은 자리에 AI 버튼이 둘 생기지 않게
+  const explainable = !readOnly && status?.makeable === true;
+  const explainButton = (
+    <div className="flex flex-wrap items-center gap-2">
+      <AiButton ws={ws} point={AI_POINT.explain} size="sm" variant="secondary" disabled={explain.isPending} onClick={() => explain.mutate()}>
+        {explain.isPending ? t("features.page.how.explain_making") : ex ? t("features.page.how.explain_remake") : t("features.page.how.explain_make")}
+      </AiButton>
+      {explain.error ? <span role="alert" className="text-xs text-danger">{describeError(explain.error)}</span> : null}
+    </div>
+  );
   const story = detail.data?.narration;
   const [all, setAll] = useState(false);
   const chart = all && f.chartFull ? f.chartFull : f.chart;
@@ -56,7 +121,16 @@ function HowItWorks({ ws, f }: { ws: string; f: FeatureDetail }) {
           </ol>
         </div>
       ) : null}
-      {journey ? (
+      {ex ? (
+        <div className="flex flex-col gap-3">
+          <Explained ex={ex} f={f} />
+          <div className="flex flex-wrap items-center gap-2 border-t border-line-subtle pt-2 text-xs text-fg-muted">
+            <span>{t("features.page.how.explain_made", { at: formatDateTime(ex.generatedAt) })}</span>
+            {status?.stale ? <span className="border border-warning px-2 py-1 text-warning">{t("features.page.how.explain_stale")}</span> : null}
+          </div>
+          {explainable ? explainButton : null}
+        </div>
+      ) : journey && !(explainable && !(story && story.steps.length > 0)) ? (
         <div className="flex flex-col gap-1">
           <h3 className="text-xs font-semibold text-fg-secondary">
             {t("features.page.how.story")} · {journeyName(journey) || <span className="font-normal text-fg-muted">{fileName(journey.file)}</span>}
@@ -75,6 +149,7 @@ function HowItWorks({ ws, f }: { ws: string; f: FeatureDetail }) {
           )}
         </div>
       ) : null}
+      {!ex && explainable ? explainButton : null}
       <AnswerFlow flow={chart} wide={false} title={t("features.page.how.chart")} onMore={f.chartFull && !all ? () => setAll(true) : undefined} />
     </Section>
   );
@@ -146,13 +221,19 @@ function WatchOut({ ws, f, onSent }: { ws: string; f: FeatureDetail; onSent: () 
   );
 }
 
+/** 코드 위치 한 칸(API·파일·표)의 최소 폭 */
+const CODE_COL = 240;
+const CODE_GRID: Record<number, string> = { 1: "grid-cols-1", 2: "grid-cols-2", 3: "grid-cols-3" };
+
 /** ④ 코드 위치: 펼치면 API · 파일 · 표. */
 function CodePlaces({ f }: { f: FeatureDetail }) {
   const t = useT();
+  // API · 파일 · 표를 몇 칸으로 놓을지는 이 구역의 실제 폭으로(창 폭이 아니라 — Witems 셸 안은 본문이 좁다)
+  const [measure, width] = useWidth();
   return (
     <details id="feature-code" className={cn(sectionClass, "scroll-mt-16")}>
       <summary className={cn("cursor-pointer text-lg font-semibold text-fg", focusRing)}>{t("features.page.code")}</summary>
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+      <div ref={measure} className={cn("grid gap-4", CODE_GRID[fitCols(width, CODE_COL, 16, 3)])}>
         <div className="flex min-w-0 flex-col gap-1">
           <h3 className="text-xs font-semibold text-fg-secondary">{t("features.page.code.routes", { count: f.routes.length })}</h3>
           <ul className="flex flex-col gap-0.5">
@@ -208,7 +289,10 @@ export function FeaturePage() {
     <ShownRunProvider key={f.id}>
     <div className="flex flex-col gap-4">
       <header className="flex flex-col gap-1">
-        {f.line ? <p className="text-base text-fg">{f.line}</p> : null}
+        {(() => {
+          const line = explanationOf(f)?.summary || f.line;
+          return line ? <p className="text-base text-fg">{line}</p> : null;
+        })()}
         <p className="flex flex-wrap gap-x-3 text-xs text-fg-muted">
           <span>{t("features.stat.changes", { days: windowDays(f.window) ?? 0, count: f.changes })}</span>
           <span>{t("features.stat.rules", { count: f.rules.length })}</span>

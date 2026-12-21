@@ -30,9 +30,9 @@ func TestCostlyPoints(t *testing.T) {
 
 func TestDisableCostlyExcept(t *testing.T) {
 	s := Defaults()
-	s.DisableCostlyExcept(map[llm.Point]bool{llm.L7: true})
+	s.DisableCostlyExcept(map[llm.Point]bool{})
 	for _, p := range llm.Points {
-		want := p != llm.L6 // L6 is Opus and the caller did not set it; L7 was set by the caller
+		want := p != llm.L6 // L6 is Opus and the caller did not set it; L7 (영향 설명) starts on
 		if s.Points[p].Enabled != want {
 			t.Errorf("%s enabled = %v, want %v", p, s.Points[p].Enabled, want)
 		}

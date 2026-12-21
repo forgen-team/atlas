@@ -101,7 +101,9 @@ Only in the in-house build (tag `witems`); see [HOST-MODE.md](HOST-MODE.md).
 | `STANDALONE_ONLY` | 403 | The host does not collect or judge golden sets; do that on the Mac. |
 | `READ_ONLY` | 409 | A read-only workspace received as a summary. |
 | `FULL_COPY_READ_ONLY` | 403 | A full copy uploaded by a Mac is not changed on the server. |
-| `NO_REPOSITORY` | 403 | The server holds no repository, so diff and PR input are not possible. |
+| `NO_REPOSITORY` | 403 | The server holds no repository, so diff and PR input are not possible; in Witems ask the Mac with `POST /v1/impact-requests`. |
+| `NOT_FULL_COPY` | 409 | Impact request (`POST /v1/impact-requests`, Witems only): the workspace is not a full copy from the Mac. |
+| `REQUEST_OVER` | 409 | The impact request is already over (the Mac sent a stage or result again). |
 | `PAUSED` | 409 | The workspace is paused. |
 | `INVALID_PLAN` | 400 | The collection plan input is wrong. |
 | `INVALID_BUNDLE` | 400 | The summary bundle is wrong. |

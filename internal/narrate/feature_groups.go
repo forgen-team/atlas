@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -24,12 +25,24 @@ import (
 // 기능은 settings 에 따로 두어 다시 만들어도 남는다.
 const (
 	FeatureGroupsTarget        = "feature-groups"
-	FeatureGroupsPromptVersion = "feature-groups-1"
+	FeatureGroupsPromptVersion = "feature-groups-2"
 	featureGroupsMaxTokens     = 12000
-	featureGroupNameRunes      = 16
-	featureGroupLineRunes      = 60
-	featureGroupsMin           = 6
-	featureGroupsMax           = 10
+	// featureGroupsOneCall: up to this many features one call makes and fills the
+	// groups; past it the groups are made first (names only) and the features
+	// handed out featureGroupsBatch at a time, so the model does not drop them.
+	featureGroupsOneCall = 120
+	featureGroupsBatch   = 80
+	// a group holding more than featureGroupSkew of the features (when there
+	// are at least featureGroupSkewMin) is split by the model.
+	featureGroupSkew    = 0.4
+	featureGroupSkewMin = 30
+	// UnsortedGroupID is the group of features no group took and that share
+	// neither a code area nor a repository with one ("미분류").
+	UnsortedGroupID       = "unsorted"
+	featureGroupNameRunes = 16
+	featureGroupLineRunes = 60
+	featureGroupsMin      = 6
+	featureGroupsMax      = 10
 	// KeyFeatureGroupEdits is the settings key of people's edits (names, moves).
 	KeyFeatureGroupEdits = "features.groups.edits"
 )
@@ -90,35 +103,45 @@ func (in featureGroupsInput) hash(model string) string {
 func buildFeatureGroupsInput(lang outlang.Lang, list []flow.Feature) featureGroupsInput {
 	in := featureGroupsInput{lang: lang, refs: map[string]string{}}
 	var b strings.Builder
-	b.WriteString("업무 기능 (id · 이름 · 코드 영역 · 한 줄 / 씀: 표 / 화면):\n")
+	b.WriteString(featureListHead)
 	for i, f := range list {
 		ref := fmt.Sprintf("F%d", i+1)
 		in.refs[ref] = f.ID
-		area := f.AreaName
-		if area == "" {
-			area = "-"
-		}
-		fmt.Fprintf(&b, "%s · %s · %s · %s\n", ref, f.Name, area, f.Line)
-		var w []string
-		for _, t := range f.Tables {
-			if t.Write && len(w) < 4 {
-				w = append(w, t.Name)
-			}
-		}
-		var screens []string
-		for _, j := range f.Journeys[:min(len(f.Journeys), 3)] {
-			if j.Screen != "" {
-				screens = append(screens, j.Screen)
-			} else {
-				screens = append(screens, j.Name)
-			}
-		}
-		if len(w) > 0 || len(screens) > 0 {
-			fmt.Fprintf(&b, "  씀: %s / 화면: %s\n", strings.Join(w, ", "), strings.Join(screens, ", "))
-		}
+		writeGroupFeature(&b, ref, f)
 	}
 	in.text = b.String()
 	return in
+}
+
+const featureListHead = "업무 기능 (id · 이름 · 코드 영역 · 한 줄 / 씀: 표 / 화면):\n"
+
+// writeGroupFeature is one feature line of a grouping prompt (and its tables and screens).
+func writeGroupFeature(b *strings.Builder, ref string, f flow.Feature) {
+	fmt.Fprintf(b, "%s · %s · %s · %s\n", ref, f.Name, areaOf(f), f.Line)
+	var w []string
+	for _, t := range f.Tables {
+		if t.Write && len(w) < 4 {
+			w = append(w, t.Name)
+		}
+	}
+	var screens []string
+	for _, j := range f.Journeys[:min(len(f.Journeys), 3)] {
+		if j.Screen != "" {
+			screens = append(screens, j.Screen)
+		} else {
+			screens = append(screens, j.Name)
+		}
+	}
+	if len(w) > 0 || len(screens) > 0 {
+		fmt.Fprintf(b, "  씀: %s / 화면: %s\n", strings.Join(w, ", "), strings.Join(screens, ", "))
+	}
+}
+
+func areaOf(f flow.Feature) string {
+	if f.AreaName == "" {
+		return "-"
+	}
+	return f.AreaName
 }
 
 type featureGroupsOutput struct {
@@ -131,7 +154,9 @@ type featureGroupsOutput struct {
 }
 
 // GroupFeatures asks the model for the business groups (the same input is not
-// sent again: the stored result comes back).
+// sent again: the stored result comes back). Past featureGroupsOneCall features
+// the groups are made first and the features handed out in batches; a group
+// that ends up with most of the features is split.
 func GroupFeatures(ctx context.Context, db *sql.DB, client *egress.Client, list []flow.Feature) (FeatureGroupsDraft, error) {
 	lang, err := outlang.Load(ctx, db)
 	if err != nil {
@@ -150,32 +175,43 @@ func GroupFeatures(ctx context.Context, db *sql.DB, client *egress.Client, list 
 		}
 		return FeatureGroupsDraft{}, err
 	}
-	req := egress.Request{Request: llm.Request{Point: AreaDraftPoint, System: lang.Fill(featureGroupsSystem, featureGroupsFrags...), User: in.text, JSON: true, MaxTokens: featureGroupsMaxTokens}}
-	var callIDs []string
-	for attempt := 0; ; attempt++ {
-		res, err := client.Complete(ctx, req)
-		if res.Call.ID != "" {
-			callIDs = append(callIDs, res.Call.ID)
-		}
-		if err != nil {
-			return FeatureGroupsDraft{}, err
-		}
-		out, perr := llm.DecodeJSON[featureGroupsOutput](res.Text)
-		if perr == nil && len(out.Groups) >= featureGroupsMin-2 && len(out.Groups) <= featureGroupsMax+2 {
-			d := groupsFromOutput(out, in.refs, list)
-			d.GeneratedAt, d.Model = id.Now(), model
-			return d, saveFeatureGroups(ctx, db, hash, model, callIDs, d)
-		}
-		if attempt == 1 {
-			return FeatureGroupsDraft{}, fmt.Errorf("feature groups: %w", errSchema)
-		}
-		req.User = in.text + "\n\n이전 출력이 스키마에 맞지 않았다(groups 가 6~10개가 아니거나 JSON 이 아님). 지시한 JSON 스키마의 객체 하나만 다시 출력하라."
+	e, err := LoadFeatureGroupEdits(ctx, db)
+	if err != nil {
+		return FeatureGroupsDraft{}, err
 	}
+	g := grouper{client: client, lang: lang, byID: featuresByID(list)}
+	var d FeatureGroupsDraft
+	if len(list) <= featureGroupsOneCall {
+		out, err := askJSON(ctx, &g, llm.Request{Point: AreaDraftPoint, System: lang.Fill(featureGroupsSystem, featureGroupsFrags...), User: in.text, JSON: true, MaxTokens: featureGroupsMaxTokens},
+			func(o featureGroupsOutput) bool {
+				return len(o.Groups) >= featureGroupsMin-2 && len(o.Groups) <= featureGroupsMax+2
+			},
+			"이전 출력이 스키마에 맞지 않았다(groups 가 6~10개가 아니거나 JSON 이 아님). 지시한 JSON 스키마의 객체 하나만 다시 출력하라.")
+		if err != nil {
+			return FeatureGroupsDraft{}, fmt.Errorf("feature groups: %w", err)
+		}
+		d = groupsFromOutput(out, in.refs, list, lang)
+	} else {
+		if d, err = g.define(ctx, list); err != nil {
+			return FeatureGroupsDraft{}, fmt.Errorf("feature groups: %w", err)
+		}
+		if err := g.assign(ctx, &d, list); err != nil {
+			return FeatureGroupsDraft{}, fmt.Errorf("feature groups: %w", err)
+		}
+	}
+	if len(d.Groups) == 0 {
+		return FeatureGroupsDraft{}, fmt.Errorf("feature groups: %w", errSchema)
+	}
+	if err := g.splitSkewed(ctx, &d, e); err != nil {
+		return FeatureGroupsDraft{}, fmt.Errorf("feature groups: %w", err)
+	}
+	d.GeneratedAt, d.Model = id.Now(), model
+	return d, saveFeatureGroups(ctx, db, hash, model, g.calls, d)
 }
 
 // groupsFromOutput keeps each feature once (first group wins) and puts the
-// ones the model left out into the group most features of their area went to.
-func groupsFromOutput(out featureGroupsOutput, refs map[string]string, list []flow.Feature) FeatureGroupsDraft {
+// ones the model left out where homeOf says (never "the last group").
+func groupsFromOutput(out featureGroupsOutput, refs map[string]string, list []flow.Feature, lang outlang.Lang) FeatureGroupsDraft {
 	var d FeatureGroupsDraft
 	seen := map[string]bool{}
 	take := func(ref string) (string, bool) {
@@ -207,19 +243,33 @@ func groupsFromOutput(out featureGroupsOutput, refs map[string]string, list []fl
 	if len(d.Groups) == 0 {
 		return d
 	}
-	area := map[string]string{}
+	var left []flow.Feature
 	for _, f := range list {
-		area[f.ID] = f.AreaName
-	}
-	for _, f := range list {
-		if seen[f.ID] {
-			continue
+		if !seen[f.ID] {
+			left = append(left, f)
 		}
-		best, n := len(d.Groups)-1, 0
-		for gi, g := range d.Groups {
+	}
+	placeLeftOut(&d, left, featuresByID(list), lang)
+	return d
+}
+
+// UnsortedGroupName is the name of the unsorted group.
+func UnsortedGroupName(lang outlang.Lang) string { return lang.Pick("Unsorted", "미분류") }
+
+// homeOf is the group a feature no group took belongs to: the group holding
+// most features of its code area; else the group holding at least half of its
+// repository's features; else -1 (the unsorted group). members are each
+// group's feature ids; skip marks groups that take no one (the unsorted group).
+func homeOf(f flow.Feature, members [][]string, skip func(int) bool, byID map[string]flow.Feature) int {
+	if f.AreaName != "" {
+		best, n := -1, 0
+		for gi, ids := range members {
+			if skip(gi) {
+				continue
+			}
 			c := 0
-			for _, fid := range append(append([]string{}, g.Order...), g.Other...) {
-				if area[fid] == f.AreaName {
+			for _, fid := range ids {
+				if byID[fid].AreaName == f.AreaName {
 					c++
 				}
 			}
@@ -227,9 +277,76 @@ func groupsFromOutput(out featureGroupsOutput, refs map[string]string, list []fl
 				best, n = gi, c
 			}
 		}
-		d.Groups[best].Other = append(d.Groups[best].Other, f.ID)
+		if best >= 0 {
+			return best
+		}
 	}
-	return d
+	repo := repoOf(f)
+	if repo == "" {
+		return -1
+	}
+	best, n, all := -1, 0, 0
+	for gi, ids := range members {
+		c := 0
+		for _, fid := range ids {
+			if g, ok := byID[fid]; ok && repoOf(g) == repo {
+				c++
+			}
+		}
+		all += c
+		if !skip(gi) && c > n {
+			best, n = gi, c
+		}
+	}
+	if best >= 0 && 2*n >= all {
+		return best
+	}
+	return -1
+}
+
+// repoOf is the repository a feature's APIs live in (its first source).
+func repoOf(f flow.Feature) string {
+	if len(f.Sources) == 0 {
+		return ""
+	}
+	return f.Sources[0]
+}
+
+func featuresByID(list []flow.Feature) map[string]flow.Feature {
+	byID := make(map[string]flow.Feature, len(list))
+	for _, f := range list {
+		byID[f.ID] = f
+	}
+	return byID
+}
+
+// placeLeftOut puts features no group took into their homeOf group's "other"
+// part, or into the unsorted group (made when needed). Homes are read from the
+// groups as they were before any of left was placed.
+func placeLeftOut(d *FeatureGroupsDraft, left []flow.Feature, byID map[string]flow.Feature, lang outlang.Lang) {
+	if len(left) == 0 {
+		return
+	}
+	members := make([][]string, len(d.Groups))
+	for gi, g := range d.Groups {
+		members[gi] = append(append([]string{}, g.Order...), g.Other...)
+	}
+	skip := func(gi int) bool { return d.Groups[gi].ID == UnsortedGroupID }
+	homes := make([]int, len(left))
+	for i, f := range left {
+		homes[i] = homeOf(f, members, skip, byID)
+	}
+	for i, f := range left {
+		gi := homes[i]
+		if gi < 0 {
+			gi = slices.IndexFunc(d.Groups, func(g draftGroup) bool { return g.ID == UnsortedGroupID })
+			if gi < 0 {
+				d.Groups = append(d.Groups, draftGroup{ID: UnsortedGroupID, Name: UnsortedGroupName(lang), Order: []string{}, Other: []string{}})
+				gi = len(d.Groups) - 1
+			}
+		}
+		d.Groups[gi].Other = append(d.Groups[gi].Other, f.ID)
+	}
 }
 
 func loadFeatureGroups(ctx context.Context, db *sql.DB) (*FeatureGroupsDraft, string, error) {
@@ -341,6 +458,9 @@ func hasGroup(ctx context.Context, db *sql.DB, group string) error {
 	if err != nil {
 		return err
 	}
+	if d != nil && group == UnsortedGroupID {
+		return nil
+	}
 	if d != nil {
 		for _, g := range d.Groups {
 			if g.ID == group {
@@ -362,15 +482,19 @@ func FeatureGroups(ctx context.Context, db *sql.DB, list []flow.Feature) ([]flow
 	if err != nil {
 		return nil, "", err
 	}
-	return applyGroups(*d, e, list), d.GeneratedAt, nil
+	lang, err := outlang.Load(ctx, db)
+	if err != nil {
+		return nil, "", err
+	}
+	return applyGroups(*d, e, list, lang), d.GeneratedAt, nil
 }
 
-func applyGroups(d FeatureGroupsDraft, e FeatureGroupEdits, list []flow.Feature) []flow.FeatureGroup {
-	byID := make(map[string]flow.Feature, len(list))
-	for _, f := range list {
-		byID[f.ID] = f
-	}
-	ids := map[string]bool{}
+// applyGroups lays people's edits over the stored groups. A feature in no
+// group (found after the grouping was made and not handed out yet) goes where
+// homeOf says, else to the unsorted group — never into the last group.
+func applyGroups(d FeatureGroupsDraft, e FeatureGroupEdits, list []flow.Feature, lang outlang.Lang) []flow.FeatureGroup {
+	byID := featuresByID(list)
+	ids := map[string]bool{UnsortedGroupID: true}
 	for _, g := range d.Groups {
 		ids[g.ID] = true
 	}
@@ -379,7 +503,7 @@ func applyGroups(d FeatureGroupsDraft, e FeatureGroupEdits, list []flow.Feature)
 		return ok && ids[to] && to != gid
 	}
 	placed := map[string]bool{}
-	out := make([]flow.FeatureGroup, 0, len(d.Groups))
+	out := make([]flow.FeatureGroup, 0, len(d.Groups)+1)
 	for _, g := range d.Groups {
 		fg := flow.FeatureGroup{ID: g.ID, Name: g.Name, Line: g.Line, Other: []string{}}
 		if n, ok := e.Names[g.ID]; ok {
@@ -401,21 +525,54 @@ func applyGroups(d FeatureGroupsDraft, e FeatureGroupEdits, list []flow.Feature)
 		}
 		out = append(out, fg)
 	}
-	// moved in, and features found after the grouping was made: "other" of their group
-	for gi := range out {
-		for _, f := range list {
-			if to, ok := e.Moves[f.ID]; ok && to == out[gi].ID && !placed[f.ID] {
-				out[gi].Other = append(out[gi].Other, f.ID)
-				placed[f.ID] = true
+	unsorted := func() int {
+		if i := slices.IndexFunc(out, func(g flow.FeatureGroup) bool { return g.ID == UnsortedGroupID }); i >= 0 {
+			return i
+		}
+		fg := flow.FeatureGroup{ID: UnsortedGroupID, Name: UnsortedGroupName(lang), Steps: []flow.GroupStep{}, Other: []string{}}
+		if n, ok := e.Names[UnsortedGroupID]; ok {
+			fg.Name, fg.Renamed = n, true
+		}
+		out = append(out, fg)
+		return len(out) - 1
+	}
+	// moved in: "other" of their group
+	for _, f := range list {
+		if to, ok := e.Moves[f.ID]; ok && ids[to] && !placed[f.ID] {
+			gi := slices.IndexFunc(out, func(g flow.FeatureGroup) bool { return g.ID == to })
+			if gi < 0 {
+				gi = unsorted()
 			}
+			out[gi].Other = append(out[gi].Other, f.ID)
+			placed[f.ID] = true
 		}
 	}
-	if len(out) > 0 {
-		for _, f := range list {
-			if !placed[f.ID] {
-				out[len(out)-1].Other = append(out[len(out)-1].Other, f.ID)
-			}
+	if len(out) == 0 {
+		return out
+	}
+	// found after the grouping was made: where their area's (or repository's) features are
+	members := make([][]string, len(out))
+	for gi, g := range out {
+		for _, s := range g.Steps {
+			members[gi] = append(members[gi], s.ID)
 		}
+		members[gi] = append(members[gi], g.Other...)
+	}
+	skip := func(gi int) bool { return out[gi].ID == UnsortedGroupID }
+	var homes []int
+	var left []string
+	for _, f := range list {
+		if !placed[f.ID] {
+			left = append(left, f.ID)
+			homes = append(homes, homeOf(f, members, skip, byID))
+		}
+	}
+	for i, fid := range left {
+		gi := homes[i]
+		if gi < 0 {
+			gi = unsorted()
+		}
+		out[gi].Other = append(out[gi].Other, fid)
 	}
 	return out
 }

@@ -79,6 +79,27 @@ export function useTestSource(ws: string) {
   });
 }
 
+/** 맥 화면의 기준 브랜치 고르기: 그 저장소 폴더의 브랜치(origin/ 을 뗀 이름)·기본 브랜치·지금 기준. */
+export interface SourceBranches { branches: string[]; default: string; base: string }
+
+export function useSourceBranches(ws: string, id: string | null) {
+  return useQuery({
+    queryKey: [...queryKeys.sources(ws), id ?? "", "branches"] as const,
+    queryFn: () => apiFetch<SourceBranches>(`${wsPath(ws)}/sources/${encodeURIComponent(id ?? "")}/branches`),
+    enabled: Boolean(ws && id),
+  });
+}
+
+/** 저장소의 기준 브랜치 저장("" = 지정 안 함: 변경 기록을 남기지 않는다). */
+export function useSetSourceBase(ws: string) {
+  const refresh = useRefreshWorkspace(ws);
+  return useMutation({
+    mutationFn: ({ id, base }: { id: string; base: string }) =>
+      apiFetch<{ base: string }>(`${wsPath(ws)}/sources/${encodeURIComponent(id)}/base`, { method: "PUT", json: { base } }),
+    onSuccess: refresh,
+  });
+}
+
 export function usePullSource(ws: string) {
   const refresh = useRefreshWorkspace(ws);
   return useMutation({

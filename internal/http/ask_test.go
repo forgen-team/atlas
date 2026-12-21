@@ -14,6 +14,8 @@ import (
 
 	"github.com/forgen-team/atlas/internal/ask/asktest"
 	"github.com/forgen-team/atlas/internal/egress"
+	"github.com/forgen-team/atlas/internal/i18n"
+	"github.com/forgen-team/atlas/internal/id"
 	"github.com/forgen-team/atlas/internal/secrets"
 	"github.com/forgen-team/atlas/internal/store"
 	"github.com/forgen-team/atlas/internal/workspace"
@@ -173,6 +175,71 @@ func TestAskAPI(t *testing.T) {
 		t.Errorf("unknown thread: %d", code)
 	}
 	threadAPI(t, srv, base, threadID, turnID)
+
+	// A busy model (429 queue_full through the retries): the error event has
+	// a screen line, not the raw error; asking again with retryOf replaces
+	// the failed turn.
+	fake.Delay = 0
+	fake.Busy.Store(1000)
+	_, events = postSSE(t, srv, base+"/ask", `{"question":"인증 토큰은 어디서 만들어지나"}`)
+	if e := eventNamed(t, events, "error").data; e["code"] != "GEN_BUSY" || e["message"] != i18n.T("srv.llm.fail.busy") {
+		t.Fatalf("busy error event: %v", e)
+	}
+	done := eventNamed(t, events, "done").data
+	busyThread, busyTurn := done["threadId"].(string), done["turnId"].(string)
+	fake.Busy.Store(0)
+	_, events = postSSE(t, srv, base+"/ask", `{"threadId":"`+busyThread+`","question":"인증 토큰은 어디서 만들어지나","retryOf":"`+busyTurn+`"}`)
+	if a := eventNamed(t, events, "verified").data["answer"].(map[string]any); a["mode"] != "llm" {
+		t.Fatalf("retry answer: %v", a)
+	}
+	var th struct {
+		Turns []struct{ ID string } `json:"turns"`
+	}
+	if code := send(t, srv.Config.Handler, "GET", base+"/ask/threads/"+busyThread, "", &th); code != 200 || len(th.Turns) != 1 || th.Turns[0].ID == busyTurn {
+		t.Fatalf("thread after retry %d %+v", code, th)
+	}
+
+	// The account hit its weekly limit: sent once, the
+	// error event says when it can be used again, in Korea's time; the saved
+	// turn is a failed one (mode error) with the same line, not an empty answer.
+	fake.Limit.Store(true)
+	hits := fake.Hits.Load()
+	_, events = postSSE(t, srv, base+"/ask", `{"question":"인증 토큰은 어디서 만들어지나"}`)
+	e := eventNamed(t, events, "error").data
+	msg, _ := e["message"].(string)
+	if e["code"] != "GEN_LIMIT" || !strings.Contains(msg, "AI 사용 한도에 걸려") || !strings.Contains(msg, "한국 시각") || !strings.Contains(msg, "오후 9시") || strings.Contains(msg, "HTTP") {
+		t.Fatalf("limit error event: %v", e)
+	}
+	if n := fake.Hits.Load() - hits; n != 1 {
+		t.Errorf("a usage limit was sent %d times, want once", n)
+	}
+	done = eventNamed(t, events, "done").data
+	limitThread, limitTurn := done["threadId"].(string), done["turnId"].(string)
+	var saved struct {
+		Turns []struct {
+			Answer struct{ Mode, Reason string } `json:"answer"`
+		} `json:"turns"`
+	}
+	if code := send(t, srv.Config.Handler, "GET", base+"/ask/threads/"+limitThread, "", &saved); code != 200 || len(saved.Turns) != 1 || saved.Turns[0].Answer.Mode != "error" || saved.Turns[0].Answer.Reason != msg {
+		t.Fatalf("saved limit turn %d %+v", code, saved)
+	}
+	fake.Limit.Store(false)
+
+	// Another window is already asking that turn again: 409 with a line.
+	if _, err := ws.DB().ExecContext(context.Background(), `UPDATE ask_turns SET answer_json = json_set(answer_json, '$.retrying', ?) WHERE id = ?`, id.Now(), limitTurn); err != nil {
+		t.Fatal(err)
+	}
+	req, _ := http.NewRequest(http.MethodPost, srv.URL+base+"/ask", strings.NewReader(`{"threadId":"`+limitThread+`","question":"인증 토큰은 어디서 만들어지나","retryOf":"`+limitTurn+`"}`))
+	res, err := srv.Client().Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var body struct{ Error struct{ Message string } }
+	_ = json.NewDecoder(res.Body).Decode(&body)
+	res.Body.Close()
+	if res.StatusCode != http.StatusConflict || body.Error.Message != i18n.T("srv.ask.retrying") {
+		t.Fatalf("second retry: %d %+v", res.StatusCode, body)
+	}
 }
 
 func threadAPI(t *testing.T, srv *httptest.Server, base, threadID, turnID string) {

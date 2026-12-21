@@ -1,4 +1,6 @@
+import { useEffect } from "react";
 import { ErrorState, List, ListRow, ListSkeleton, Section } from "@wooo-jin/ui";
+import { useLocation } from "react-router-dom";
 import { describeError } from "@/src/shared/api/client";
 import { useT } from "@/src/shared/i18n";
 import { useReadOnly, WITEMS_REASON } from "@/src/shared/lib/read-only";
@@ -43,9 +45,28 @@ function WitemsOutputLanguage({ ws }: { ws: string }) {
   return s ? <OutputLanguageReadOnly value={s.outputLanguage} /> : null;
 }
 
+/** 주소의 `#ai-…`(변경 영향의 "설정에서 바꾸기")로 그 항목까지 내린다 — 설정을 읽어 그려질 때까지 잠깐 기다린다. */
+function useScrollToHash() {
+  const { hash } = useLocation();
+  useEffect(() => {
+    const id = hash.slice(1);
+    if (!id) { return; }
+    const go = () => {
+      const el = document.getElementById(id);
+      el?.scrollIntoView?.({ block: "start" });
+      return Boolean(el);
+    };
+    if (go()) { return; }
+    const timer = setInterval(() => { if (go()) { clearInterval(timer); } }, 100);
+    const stop = setTimeout(() => clearInterval(timer), 3000);
+    return () => { clearInterval(timer); clearTimeout(stop); };
+  }, [hash]);
+}
+
 /** ⑯ AI·외부 전송 `/settings/ai`: S = AI 공급자 / W = Witems AI 계정 행 → 외부로 나가는 것 → 전송 기록. */
 export function AiPage() {
   usePageActions(null);
+  useScrollToHash();
   // 표 두 개(외부로 나가는 것·전송 기록)가 있는 설정 — 표는 wide(정책 20 §7, 점검 A6)
   const readOnly = useReadOnly();
   const { workspace, isLoading, error, refetch } = useCurrentWorkspace();
@@ -54,8 +75,12 @@ export function AiPage() {
   if (!workspace) { return <SetupEmpty />; }
   return (
     <div className="flex w-full min-w-0 flex-col gap-8">
-      {__WITEMS__ && readOnly ? <><WitemsAccount /><WitemsJourneyAuto ws={workspace.id} /><WitemsOutputLanguage ws={workspace.id} /></> : <LlmSection ws={workspace.id} />}
-      <EgressSection ws={workspace.id} readOnly={readOnly} />
+      <div id="ai-provider" className="flex scroll-mt-4 flex-col gap-8">
+        {__WITEMS__ && readOnly ? <><WitemsAccount /><WitemsJourneyAuto ws={workspace.id} /><WitemsOutputLanguage ws={workspace.id} /></> : <LlmSection ws={workspace.id} />}
+      </div>
+      <div id="ai-consent" className="scroll-mt-4">
+        <EgressSection ws={workspace.id} readOnly={readOnly} />
+      </div>
       <EgressLog ws={workspace.id} />
     </div>
   );

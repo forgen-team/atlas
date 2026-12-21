@@ -6,10 +6,14 @@ import "github.com/forgen-team/atlas/internal/i18n"
 func init() {
 	i18n.Register(map[string]i18n.Msg{
 		"usage.narrate": {
-			En: "  atlas [--data-dir DIR] narrate <workspace> [--points L2,L4] [--limit N] [--preview] [--runs]\n" +
-				"      (LLM narration L1~L5·L8 — --preview sends nothing and shows the target count, estimated tokens and expected cost; --runs shows the measured totals so far)",
-			Ko: "  atlas [--data-dir DIR] narrate <작업공간> [--points L2,L4] [--limit N] [--preview] [--runs]\n" +
-				"      (LLM 서술 L1~L5·L8 — --preview 는 보내지 않고 대상 수·추정 토큰·예상 비용, --runs 는 지금까지 실측 합계)"},
+			En: "  atlas [--data-dir DIR] narrate <workspace> [--points L2,L4] [--limit N] [--preview] [--runs] [--journeys]\n" +
+				"      (LLM narration L1~L5·L8 — --preview sends nothing and shows the target count, estimated tokens and expected cost; --runs shows the measured totals so far;\n" +
+				"       --journeys narrates the pending user journeys, all of them or --limit N, instead of the per-collection cap)",
+			Ko: "  atlas [--data-dir DIR] narrate <작업공간> [--points L2,L4] [--limit N] [--preview] [--runs] [--journeys]\n" +
+				"      (LLM 서술 L1~L5·L8 — --preview 는 보내지 않고 대상 수·추정 토큰·예상 비용, --runs 는 지금까지 실측 합계;\n" +
+				"       --journeys 는 수집마다의 한도 대신 설명이 없거나 낡은 사용자 여정을 전부(또는 --limit N 개) 서술)"},
+		"narrate.journeys_done":  {En: "journeys: %d pending, %d done, %d failed, %d skipped after repeated failures%s\n", Ko: "여정: 대기 %d · 완료 %d · 실패 %d · 반복 실패로 건너뜀 %d%s\n"},
+		"narrate.journeys_skip":  {En: "journeys not narrated (%s)\n", Ko: "여정 서술 안 함 (%s)\n"},
 		"narrate.failed":         {En: "narration failed: %s", Ko: "서술 실패: %s"},
 		"narrate.header":         {En: "Point\tTargets\tSkipped\tReapplied\tDone\tFailed\tKept claims\tDropped by checks\tQuestion cards\tCalls\tInput tokens\tOutput tokens\tCost (USD)", Ko: "지점\t대상\t건너뜀\t다시 붙임\t완료\t실패\t통과 문장\t검증 제거\t질문 카드\t호출\t입력 토큰\t출력 토큰\t비용(USD)"},
 		"narrate.off":            {En: "%s\t(off — provider none or the point is off)\n", Ko: "%s\t(꺼짐 — 공급자 none 또는 지점 꺼짐)\n"},
@@ -28,5 +32,6 @@ func init() {
 		"narrate.point.L8":       {En: "Question polish", Ko: "질문 다듬기"},
 		"narrate.point.L9":       {En: "User journeys", Ko: "사용자 여정 설명"},
 		"narrate.point.L10":      {En: "Business area draft", Ko: "업무 영역 초안"},
+		"narrate.point.L11":      {En: "Flow start pick", Ko: "시작점 고르기"},
 	})
 }

@@ -174,3 +174,73 @@ func lastTouch(ctx context.Context, db *sql.DB, subjects []string, people []AskP
 	}
 	return nil
 }
+
+// FileOwners are the owners of each subject ("<source id>:<path>") on its
+// own, the biggest share first (at most limit): one batched read per window
+// for every subject at once, each subject taking the first window (recent
+// first) where it has any owner. The affected-places list of the impact
+// question screen puts them beside every place (2026-12-11 owner: "누구누구랑
+// 얘길 해봐야 하지?").
+func FileOwners(ctx context.Context, db *sql.DB, subjects []string, limit int) (map[string][]AskPerson, error) {
+	out := map[string][]AskPerson{}
+	left := append([]string{}, subjects...)
+	for _, window := range peopleWindows {
+		if len(left) == 0 {
+			break
+		}
+		found := map[string][]AskPerson{}
+		for start := 0; start < len(left); start += inChunk {
+			chunk := left[start:min(start+inChunk, len(left))]
+			args := []any{window}
+			for _, s := range chunk {
+				args = append(args, s)
+			}
+			rows, err := db.QueryContext(ctx, `SELECT m.subject_id, json_extract(m.params_json, '$.identity'), m.value, COALESCE(i.display_name, '')
+				FROM metrics m LEFT JOIN identities i ON i.id = json_extract(m.params_json, '$.identity')
+				WHERE m.name = 'ownership' AND m.window = ? AND m.subject_id IN (`+strings.TrimSuffix(strings.Repeat("?,", len(chunk)), ",")+`)`, args...)
+			if err != nil {
+				return nil, fmt.Errorf("ownership of affected places: %w", err)
+			}
+			if err := scanFileOwners(rows, found, window); err != nil {
+				return nil, err
+			}
+		}
+		var next []string
+		for _, s := range left {
+			people := found[s]
+			if len(people) == 0 {
+				next = append(next, s)
+				continue
+			}
+			sort.SliceStable(people, func(i, j int) bool {
+				if people[i].Share != people[j].Share {
+					return people[i].Share > people[j].Share
+				}
+				return people[i].IdentityID < people[j].IdentityID
+			})
+			out[s] = people[:min(limit, len(people))]
+		}
+		left = next
+	}
+	return out, nil
+}
+
+func scanFileOwners(rows *sql.Rows, found map[string][]AskPerson, window string) error {
+	defer rows.Close()
+	for rows.Next() {
+		var subject, name string
+		var identity sql.NullString
+		var share float64
+		if err := rows.Scan(&subject, &identity, &share, &name); err != nil {
+			return err
+		}
+		if !identity.Valid || identity.String == "" {
+			continue
+		}
+		if name == "" {
+			name = identity.String
+		}
+		found[subject] = append(found[subject], AskPerson{IdentityID: identity.String, DisplayName: name, Share: share, Files: 1, Window: window})
+	}
+	return rows.Err()
+}

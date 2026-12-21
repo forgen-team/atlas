@@ -38,8 +38,9 @@ var rankWeights = struct {
 	// Reached by the walk: directly (depth 1) by a static import or call,
 	// an HTTP call matched by string, a call matched by name only, or a
 	// shared DB table; Indirect is depth 2 or more only (callers of callers —
-	// the fan-out that floods a result).
-	Static, HTTP, NameOnly, SharedTable, Indirect float64
+	// the fan-out that floods a result). Field: names a column the change
+	// is about (columns.go) [추정 — a static link's weight].
+	Static, HTTP, NameOnly, SharedTable, Indirect, Field float64
 	// PerNode is per ln(1 + nodes of the file in the walk).
 	PerNode float64
 	// What the changed code itself imports, calls or queries.
@@ -59,7 +60,7 @@ var rankWeights = struct {
 	NotCode, OtherSource float64
 }{
 	Base:   -4.5,
-	Static: 0.9, HTTP: 0.6, NameOnly: 0.3, SharedTable: -0.3, Indirect: -1.0,
+	Static: 0.9, HTTP: 0.6, NameOnly: 0.3, SharedTable: -0.3, Indirect: -1.0, Field: 0.9,
 	PerNode:   0.5,
 	UseImport: 1.0, UseCall: 0.6, UseDB: 1.8,
 	Related: map[string]float64{relSibling: -0.9, relCoDep: -0.4, relTest: 0},
@@ -78,6 +79,7 @@ var reasonOrder = map[string]int{"node": 0, "use": 1, "coupled": 2, "related:" +
 type rankFile struct {
 	r                                               Ranked
 	static, http, nameOnly, sharedTable, direct     bool
+	field                                           bool
 	nodes                                           int
 	useImport, useCall, useDB, testReached, coupled bool
 	related                                         string
@@ -175,6 +177,8 @@ func (f *rankFile) addNode(n Node) {
 	switch {
 	case n.Via.Kind == "db_shared":
 		f.sharedTable = true
+	case n.Via.Kind == "field":
+		f.field = true
 	case n.Via.Kind == "http":
 		f.http = true
 	case n.Via.Certainty == "name_only" || n.Via.Certainty == CertaintyFileImport: // a link not sure to use the change
@@ -197,6 +201,7 @@ func (f *rankFile) logit(g Graph) float64 {
 	add(f.http, w.HTTP)
 	add(f.nameOnly, w.NameOnly)
 	add(f.sharedTable, w.SharedTable)
+	add(f.field, w.Field)
 	add(f.nodes > 0 && !f.direct, w.Indirect)
 	s += w.PerNode * math.Log1p(float64(f.nodes))
 	add(f.useImport, w.UseImport)

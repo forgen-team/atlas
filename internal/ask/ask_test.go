@@ -127,7 +127,8 @@ func TestVerificationRemovesUnsupported(t *testing.T) {
 	if n := count(t, d, `SELECT COUNT(*) FROM llm_outputs WHERE llm_call_id = ? AND verify_log_json LIKE '%E99%'`, a.CallID); n != 1 {
 		t.Errorf("verify log not stored")
 	}
-	if got := types(events); !reflect.DeepEqual(got, []string{"status", "pack", "status", "status", "delta", "delta", "verified"}) {
+	// the answer left a question open: its first form goes out (draft, reading) before code is read for it
+	if got := types(events); !reflect.DeepEqual(got, []string{"status", "pack", "status", "status", "draft", "status", "delta", "delta", "verified"}) {
 		t.Errorf("event order %v", got)
 	}
 }

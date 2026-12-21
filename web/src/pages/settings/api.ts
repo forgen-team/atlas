@@ -162,7 +162,7 @@ export function useLlmSettings(ws: string) {
 }
 
 /** AI 버튼이 쓰는 지점(서버 internal/narrate 의 Point) */
-export const AI_POINT = { rules: "L2", story: "L9", features: "L10" } as const;
+export const AI_POINT = { rules: "L2", story: "L9", features: "L10", explain: "L12" } as const;
 
 /**
  * 이 AI 지점이 꺼져 있나 — 판단은 서버(지점의 `sends`)가 하고 화면은 그대로 따른다.

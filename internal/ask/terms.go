@@ -79,3 +79,16 @@ func ftsQuery(terms []string) string {
 	}
 	return strings.Join(parts, " OR ")
 }
+
+// Where a concept's terms came from (Concept.From).
+const (
+	fromGloss = terms.FromGloss
+	fromDict  = terms.FromDict
+	fromLoan  = terms.FromLoan
+	fromCard  = terms.FromCard
+	fromCode  = terms.FromCode
+)
+
+// isAbbrev: a known initialism (terms.IsAbbrev), for code where terms is a
+// variable's name.
+var isAbbrev = terms.IsAbbrev

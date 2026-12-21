@@ -180,10 +180,10 @@ func TestCollectorRequests(t *testing.T) {
 func TestPendingRequestsOlderServer(t *testing.T) {
 	for _, status := range []int{http.StatusNotFound, http.StatusInternalServerError} {
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(status) }))
-		got := pendingRequests(context.Background(), &collector.Client{Config: collector.Config{Target: srv.URL, Token: "atc_x"}})
+		got, impactReqs := pendingRequests(context.Background(), &collector.Client{Config: collector.Config{Target: srv.URL, Token: "atc_x"}})
 		srv.Close()
-		if got != nil {
-			t.Fatalf("%d: %v", status, got)
+		if got != nil || impactReqs != nil {
+			t.Fatalf("%d: %v %v", status, got, impactReqs)
 		}
 	}
 }

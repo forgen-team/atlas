@@ -62,6 +62,9 @@ func (ix *index) stepSpan(ctx context.Context, db *sql.DB, s Step) (StepSpan, bo
 	if err != nil || f == nil {
 		return StepSpan{}, false, err
 	}
+	if strings.HasPrefix(s.Ref, "f") {
+		start = ix.callStart(fileID, s.Sub, start)
+	}
 	text, err := ix.content(ctx, db, fileID)
 	if err != nil || text == "" {
 		return StepSpan{}, false, err
@@ -75,6 +78,30 @@ func (ix *index) stepSpan(ctx context.Context, db *sql.DB, s Step) (StepSpan, bo
 	}
 	return StepSpan{Node: s.ID, Source: ix.sourceName(f.sourceID), Path: f.path, Start: start, End: end, Commit: commit,
 		Text: strings.Join(lines[start-1:end], "\n")}, true, nil
+}
+
+// callStart: a screen or file step whose Sub names the line it calls from
+// ("apps/erp/src/apis/desk.ts:413") reads from the function holding that line
+// (postReceiptV2), not the file's imports.
+func (ix *index) callStart(fileID int64, sub string, start int) int {
+	i := strings.LastIndex(sub, ":")
+	if i < 0 {
+		return start
+	}
+	line, err := strconv.Atoi(sub[i+1:])
+	if err != nil || line < 1 {
+		return start
+	}
+	best := 0
+	for _, id := range ix.fileSyms[fileID] {
+		if sym := ix.symbols[id]; sym != nil && sym.line <= line && sym.line > best {
+			best = sym.line
+		}
+	}
+	if best == 0 || line-best >= spanLines {
+		return max(line-3, 1)
+	}
+	return best
 }
 
 // stepStart is the file and first line of a step's span (file 0 = none).
@@ -120,4 +147,57 @@ func (ix *index) routeStart(ctx context.Context, db *sql.DB, id int64) (int64, i
 		return r.fileID, sp.start, nil
 	}
 	return r.fileID, 1, nil
+}
+
+// RouteSpan reads a route's registration lines (`instance.patch('/:id', …)`)
+// by its key "<source>:<METHOD> <path>": where it is told apart from the other
+// routes its handler plugin registers. ok is false when the route or its
+// registration is not found.
+func RouteSpan(ctx context.Context, db *sql.DB, key string) (StepSpan, bool, error) {
+	ix, err := load(ctx, db)
+	if err != nil {
+		return StepSpan{}, false, err
+	}
+	r := ix.findRoute(key)
+	if r == nil || ix.files[r.fileID] == nil {
+		return StepSpan{}, false, nil
+	}
+	f := ix.files[r.fileID]
+	text, err := ix.content(ctx, db, r.fileID)
+	if err != nil || text == "" {
+		return StepSpan{}, false, err
+	}
+	lines := strings.Split(strings.TrimSuffix(text, "\n"), "\n")
+	sp, ok := ix.matchSpans(r.fileID, text)[r.id]
+	if h := ix.symbols[r.handler]; !ok && h != nil && h.fileID == r.fileID && h.line > 0 {
+		// a route the file's path makes (Next.js route.ts exporting POST)
+		// has no registration literal: its handler is where it starts
+		sp, ok = span{start: h.line, end: ix.nextSymLine(r.fileID, h.line)}, true
+	}
+	if !ok {
+		return StepSpan{}, false, nil
+	}
+	start := min(max(sp.start, 1), len(lines))
+	end := min(start+spanLines-1, len(lines))
+	if sp.end > start {
+		end = min(end, sp.end-1)
+	}
+	commit, err := ix.commit(ctx, db, f.sourceID)
+	if err != nil {
+		return StepSpan{}, false, err
+	}
+	return StepSpan{Source: ix.sourceName(f.sourceID), Path: f.path, Start: start, End: end, Commit: commit,
+		Text: strings.Join(lines[start-1:end], "\n")}, true, nil
+}
+
+// nextSymLine is the start line of the file's first symbol after line (0
+// when none): where the function starting at line ends at the latest.
+func (ix *index) nextSymLine(fileID int64, line int) int {
+	next := 0
+	for _, sym := range ix.fileSyms[fileID] {
+		if l := ix.symbols[sym].line; l > line && (next == 0 || l < next) {
+			next = l
+		}
+	}
+	return next
 }

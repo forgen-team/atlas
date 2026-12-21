@@ -12,6 +12,8 @@ export interface SourceDraft {
 export interface PlanDraft {
   name: string;
   repos: string[];
+  /** 저장소 경로 → 기준 브랜치("" 나 없음 = 지정 안 함, 변경 기록 없음) */
+  repoBases: Record<string, string>;
   sources: Record<PlanKind, SourceDraft>;
 }
 
@@ -33,7 +35,7 @@ export function draftFrom(ws: PlanWorkspace): PlanDraft {
     const chosen = ws.sources.find((s) => s.kind === kind);
     sources[kind] = chosen ? { on: true, ...fieldsFromConfig(kind, chosen.config) } : { on: false, fields: {}, rest: {} };
   }
-  return { name: ws.name, repos: [...ws.repos], sources };
+  return { name: ws.name, repos: [...ws.repos], repoBases: { ...ws.repoBases }, sources };
 }
 
 /** 켠 종류의 필드 검증(extForm 규칙 그대로). 키는 `kind.field`, 이름은 `name`. */
@@ -59,7 +61,13 @@ export function toPlanInput(draft: PlanDraft): PlanInput {
     const { config } = toExternalInput({ ...emptyExtForm(kind), name: kind, fields: s.fields });
     sources.push({ kind, config: { ...s.rest, ...config } });
   }
-  return { name: draft.name.trim(), repos: [...draft.repos].sort(), sources };
+  // 고르지 않은 저장소·비운 값은 버린다
+  const repoBases: Record<string, string> = {};
+  for (const path of draft.repos) {
+    const branch = draft.repoBases[path]?.trim();
+    if (branch) { repoBases[path] = branch; }
+  }
+  return { name: draft.name.trim(), repos: [...draft.repos].sort(), repoBases, sources };
 }
 
 export interface RepoGroup {
@@ -129,6 +137,16 @@ export function orderRepos(repos: InventoryRepo[], roots: string[], chosen: stri
     meta: [g.label, r.branch].filter(Boolean).join(" · "),
   })));
   return rows.sort((a, b) => Number(picked.has(b.path)) - Number(picked.has(a.path)) || a.name.localeCompare(b.name));
+}
+
+/** 기준 브랜치 고르기 목록: 기본 브랜치 먼저, 그다음 받은 브랜치(origin/ 을 떼고 중복 없이). 고른 값이 목록에 없으면 그것도 둔다. */
+export function baseBranchOptions(repo: Pick<InventoryRepo, "branches" | "defaultBranch"> | undefined, current = ""): string[] {
+  const names = (repo?.branches ?? []).map((b) => b.replace(/^origin\//, "").trim()).filter((b) => b && b !== "HEAD");
+  const first = repo?.defaultBranch?.replace(/^origin\//, "").trim();
+  // 기본 브랜치 다음은 흔히 기준이 되는 이름(develop·main·master·release/*), 그다음 받은 순서(최근순) 그대로
+  const common = (b: string) => (/^(develop|main|master)$/.test(b) ? 0 : b.startsWith("release/") ? 1 : 2);
+  const rest = names.map((b, i) => ({ b, i })).sort((x, y) => common(x.b) - common(y.b) || x.i - y.i).map((x) => x.b);
+  return [...new Set([...(first ? [first] : []), ...rest, ...(current ? [current] : [])])];
 }
 
 /** 외부 소스 행의 한 줄 요약 — 채운 필드 값들(예: "PM, ERP · 2026-08-26"). */

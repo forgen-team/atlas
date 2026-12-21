@@ -39,12 +39,12 @@
 }
 ```
 
-- `schema` — 팩 형식 판. 이 빌드는 `1`·`2`·`3` 을 읽고, 더 새 판은 "atlas 를
+- `schema` — 팩 형식 판. 이 빌드는 `1`~`4` 를 읽고, 더 새 판은 "atlas 를
   올리라"는 메시지로 거절합니다. 판 2 에서 `tableRefs`·`relationalQueries`
   가 생겼습니다. 판 1 팩은 예전 그대로 읽습니다(이 두 묶음은 못 쓰고, 내장
   팩을 바꾸는 판 1 팩은 내장 팩의 두 묶음을 이어받습니다 — 판 1 에서는 drizzle
   쿼리 종류가 추출기 코드에 있었기 때문). 판 3 에서 `httpWrappers`·
-  `httpClients.clientHooks` 가 생겼습니다.
+  `httpClients.clientHooks` 가, 판 4 에서 `testClients` 가 생겼습니다.
 - `name` — 영문 소문자·숫자·`.`·`_`·`-`. 앞서 읽은 같은 이름의 팩을 바꿉니다.
 - `version` — 팩 자체의 판. 추출할 때마다 기록됩니다(`Result.packs`, `"이름@판"`).
 - `language` — `javascript`(TS/TSX/JS/JSX/MJS/CJS 와 Vue `<script>`). 지금
@@ -64,6 +64,7 @@
 | `clientRoutes` | 화면 라우트 `{ path, component, children }` | `frameworks`(`markerKeys`), `pathKey`, `childrenKey`, `routeKeys`, `componentKeys` |
 | `httpClients` | 밖으로 나가는 HTTP 호출 | `modules`(모듈·import·`role`: `axios`/`ky`/`fetch`·`factories`), `globals`, `functions`, `verbs`, `heuristicReceiver`, `clientHooks`(판 3: `const { get } = useApi()` — 이름이 맞는 훅이 돌려준 클라이언트와 그 동사) |
 | `httpWrappers`(판 3) | 다른 파일에서 import 한 프로젝트 요청 함수 `request('/x', { method })`·`useUpdateQuery('/x')` | `function`(export 이름, 기본 export 는 `default`), `modules`(`"*/request"` = `/request` 로 끝나는 모든 경로, 비우면 아무 import), `urlArg`(객체면 설정 객체로 읽음), `configArg`·`methodArg`·`method`(기본 GET), `prefix`(`/` 로 시작하는 URL 앞에 붙임, 예: `/api`) |
+| `testClients`(판 4) | 서버 테스트가 자기 앱에 보내는 요청 `app.inject({ method, url })`·`app.inject().post('/x')`·supertest `request(app).post('/x')` — 러너가 돌리는 테스트 파일에서만 읽고 테스트 HTTP 호출(`http_calls.test = 1`)로 따로 둠: http 간선·기능 사슬·라우트 사용자 수에 안 섞이고, 같은 저장소 라우트에만(앞 한두 마디 접두어를 떼고도) 대조해 `test_http_links` 에 남김, 변경 영향은 이것으로 라우트를 부르는 테스트를 찾음 | `methods`(URL·설정 객체를 받거나 인자 없이 동사 사슬을 여는 앱 메서드, 예: `inject`), `modules`(`module`·`imports`: 앱과 함께 불러 동사 사슬을 여는 함수, 예: supertest `default`) |
 | `tables` | 표 정의 `pgTable('t', { … })` | `functions`, `schemaFunctions`·`schemaMethod`, `nameArg`·`columnsArg`, `columns` |
 | `tableStrings` | 문자열로 표를 부르는 쿼리 `db.selectFrom('t')` | `ops`(속성→op), `tableArg` |
 | `tableRefs`(판 2) | 표 정의(바인딩)를 인자로 받는 쿼리 `db.select().from(users)`·`db.insert(users)` | `ops`(속성→op), `tableArg` |

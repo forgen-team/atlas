@@ -1,6 +1,8 @@
 package impact
 
 import (
+	"database/sql"
+	"errors"
 	"fmt"
 	"math"
 	"strings"
@@ -84,6 +86,7 @@ func (w *walker) fold(depth int) error {
 	for id := range w.nodes {
 		w.main[id] = true
 	}
+	w.reserve = 0
 	frontier := append([]string{}, w.held...)
 	for _, p := range w.pending {
 		if r := w.reach(p.node, p.parent, p.via); r != nil {
@@ -91,5 +94,48 @@ func (w *walker) fold(depth int) error {
 		}
 	}
 	w.pending, w.held = nil, nil
+	return w.walkFrom(frontier, depth, false)
+}
+
+// hints walks the hint symbols (Input.HintSymbolIDs) after fold: they and
+// every node first reached from them are outside the main set, so they go
+// under "더 보기"; nodes the main walk already has stay as they are. The room
+// left in MaxNodes is theirs, and running out of it does not mark the main
+// result truncated. A hint not in the latest snapshots is skipped.
+func (w *walker) hints(ids []int64, depth int) error {
+	if len(ids) == 0 {
+		return nil
+	}
+	if w.main == nil {
+		w.main = make(map[string]bool, len(w.nodes))
+		for id := range w.nodes {
+			w.main[id] = true
+		}
+	}
+	trunc := w.trunc
+	defer func() { w.trunc = trunc }()
+	var frontier []string
+	for _, id := range ids {
+		var fileID int64
+		err := w.db.QueryRowContext(w.ctx, `SELECT s.file_id FROM symbols s JOIN files f ON f.id = s.file_id WHERE s.id = ? AND f.snapshot_id IN (`+w.in+`)`,
+			append([]any{id}, w.snaps...)...).Scan(&fileID)
+		if errors.Is(err, sql.ErrNoRows) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		n, err := w.makeNode(fileID, id)
+		if err != nil {
+			return err
+		}
+		if _, ok := w.nodes[n.ID]; ok || len(w.nodes) >= w.maxLen {
+			continue
+		}
+		n.Score, n.Hint = 1, true
+		w.nodes[n.ID] = &n
+		w.order = append(w.order, n.ID)
+		frontier = append(frontier, n.ID)
+	}
 	return w.walkFrom(frontier, depth, false)
 }

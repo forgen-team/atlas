@@ -61,8 +61,8 @@ func (w *walker) related(uses []Node) ([]Node, error) {
 		cands[file] = &relCand{file: file, kind: kind, via: via, from: from, support: 1}
 	}
 	for _, id := range w.order {
-		if !w.seeds[id] {
-			continue
+		if !w.seeds[id] || w.leaf[id] {
+			continue // a column target's table: its file's neighbours are other tables
 		}
 		if err := w.relatedOf(w.nodes[id], add); err != nil {
 			return nil, err

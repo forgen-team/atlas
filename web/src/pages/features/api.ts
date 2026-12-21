@@ -58,12 +58,19 @@ export interface FeatureImpact { data: DataUse[] | null; screens: ImpactScreen[]
 export interface GroupStep { id: string; weak?: boolean; after?: string; table?: string }
 export interface FeatureGroup { id: string; name: string; line?: string; renamed?: boolean; steps: GroupStep[]; other: string[] }
 
+/** 기능 설명(L12): 사람들이 묻는 꼴의 질문마다 여정 설명을 엮은 글 */
+export interface FeatureExplanationSection { q: string; text: string; journeys: string[]; locations: string[] }
+export interface FeatureExplanation { summary: string; sections: FeatureExplanationSection[]; generatedAt: string }
+
 export interface FeatureDetail extends Feature {
   chart: PackFlow | null;
   /** 흐름도가 숨긴 단계까지 다 든 사슬(chart.more > 0 일 때만) — 같은 자리에서 펼친다 */
   chartFull?: PackFlow | null;
   impact?: FeatureImpact | null;
   rules: FeatureRule[];
+  explanation?: FeatureExplanation | null;
+  /** 지금 입력으로 설명을 (다시) 만들 수 있나 · 저장된 설명이 지금 코드와 다른 입력에서 나왔나 */
+  explanationStatus?: { makeable: boolean; stale: boolean };
 }
 
 const base = (ws: string) => `/workspaces/${encodeURIComponent(ws)}/features`;
@@ -94,6 +101,15 @@ export function useFeature(ws: string | null, id: string, poll = false) {
     enabled: Boolean(ws && id),
     // 규칙을 문장으로 바꾸는 동안만 — 코드로만 적힌 규칙이 다 바뀌면 멈춘다
     refetchInterval: (query) => (poll && (query.state.data?.rules ?? []).some((r) => !r.readable) ? 4000 : false),
+  });
+}
+
+/** 기능 설명 만들기·다시 만들기(모델, 한 번 부르고 끝날 때까지 기다린다) — 끝나면 기능을 다시 읽는다. */
+export function useExplainFeature(ws: string, id: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: () => apiFetch<{ done: number }>(`${base(ws)}/${encodeURIComponent(id)}/explain`, { method: "POST", json: {} }),
+    onSettled: () => client.invalidateQueries({ queryKey: featureKeys.detail(ws, id) }),
   });
 }
 
@@ -167,4 +183,31 @@ export function verbOf(label: string): "save" | "read" | "change" | "remove" | "
   if (m === "PATCH" || m === "PUT") { return "change"; }
   if (m === "DELETE") { return "remove"; }
   return "other";
+}
+
+/** 기능 지도(internal/flow FeatureMap): 업무 묶음과, 코드가 보여 주는 기능 사이 연결만. */
+export type MapLinkKind = "table" | "screen" | "event";
+export interface MapGroup { id: string; name: string; count: number }
+/**
+ * 연결 하나: table = from 이 쓴 표(via)를 to 가 읽음(쓰지 않고), screen = from 의 화면(via 파일, viaName 화면 이름)이 to 의 API 를 부름,
+ * event = from 이 보낸 이벤트(via)를 배포 설정이 toFile 핸들러로 받음 — 이벤트 양 끝은 기능이 아닐 수 있다(""; 그때는 파일).
+ */
+export interface MapLink {
+  kind: MapLinkKind; from: string; to?: string; fromGroup: string; toGroup: string;
+  via: string; viaName?: string; fromFile?: string; toFile?: string;
+}
+/** 여러 묶음이 함께 읽는 표 — 모두를 모두와 잇기만 해서 선에서 뺐다. */
+export interface SharedTable { name: string; groups: number }
+export interface FeatureMap { groups: MapGroup[]; links: MapLink[]; shared: SharedTable[] }
+
+export function useFeatureMap(ws: string | null) {
+  return useQuery({
+    queryKey: ["workspaces", ws ?? "", "feature-map"] as const,
+    queryFn: async () => {
+      const body = await apiFetch<Partial<FeatureMap>>(`/workspaces/${encodeURIComponent(ws ?? "")}/feature-map`);
+      return { groups: body.groups ?? [], links: body.links ?? [], shared: body.shared ?? [] } satisfies FeatureMap;
+    },
+    enabled: Boolean(ws),
+    staleTime: 5 * 60_000,
+  });
 }

@@ -1,9 +1,11 @@
-import { List, ListRow, Menu } from "@wooo-jin/ui";
+import { useState } from "react";
+import { Button, List, ListRow, Menu, Sheet } from "@wooo-jin/ui";
 import { describeError } from "@/src/shared/api/client";
 import { usePullSource, useTestSource } from "@/src/shared/api/atlas";
 import type { Source, SourceScope } from "@/src/shared/api/types";
 import { t, useT } from "@/src/shared/i18n";
 import { notify } from "@/src/shared/lib/notice";
+import { BaseBranchForm } from "./BaseBranchForm";
 import { EXTERNAL_KINDS, kindName } from "./extForm";
 import { ago, StatusDot, type Health } from "./parts";
 
@@ -29,6 +31,7 @@ function SourceMeta({ source }: { source: Source }) {
   return (
     <>
       {isGit(source) ? `${source.path ?? ""} · ` : `${kindLabel(source)} · `}
+      {isGit(source) && source.base ? `${tr("settings.collect.base_branch_meta", { branch: source.base })} · ` : null}
       {source.lastOkAt ? tr("settings.collect.last_ok", { ago: ago(source.lastOkAt) }) : tr("settings.collect.never_collected")}
       {cursorLabel(source.cursor)}
       {source.enabled ? null : ` · ${tr("settings.collect.off")}`}
@@ -58,13 +61,24 @@ function ExternalRow({ source, workspaceId }: { source: Source; workspaceId: str
   );
 }
 
-/** 저장소(git 폴더) 또는 외부 소스 목록(S). */
-export function SourceList({ sources, workspaceId, label }: { sources: Source[]; workspaceId: string; label: string }) {
+/**
+ * 저장소(git 폴더) 또는 외부 소스 목록(S). baseEditable 이면 저장소 줄 끝 `기준 브랜치` 가 시트를 연다
+ * (Witems 계획을 따르는 맥은 계획이 기준을 정하니 보기만).
+ */
+export function SourceList({ sources, workspaceId, label, baseEditable }: { sources: Source[]; workspaceId: string; label: string; baseEditable?: boolean }) {
+  const tr = useT();
+  const [editing, setEditing] = useState<Source | null>(null);
   return (
-    <List aria-label={label}>
-      {sources.map((s) => (isGit(s)
-        ? <ListRow key={s.id} leading={<StatusDot health={health(s)} />} title={s.name} meta={<SourceMeta source={s} />} metaLines={2} />
-        : <ExternalRow key={s.id} source={s} workspaceId={workspaceId} />))}
-    </List>
+    <>
+      <List aria-label={label}>
+        {sources.map((s) => (isGit(s)
+          ? <ListRow key={s.id} leading={<StatusDot health={health(s)} />} title={s.name} meta={<SourceMeta source={s} />} metaLines={2}
+              trailing={baseEditable ? <Button size="sm" variant="ghost" aria-label={tr("settings.collect.base_branch_aria", { name: s.name, action: tr(s.base ? "settings.collect.base_branch_change" : "settings.collect.base_branch_set") })} onClick={() => setEditing(s)}>{tr(s.base ? "settings.collect.base_branch_change" : "settings.collect.base_branch_set")}</Button> : undefined} />
+          : <ExternalRow key={s.id} source={s} workspaceId={workspaceId} />))}
+      </List>
+      <Sheet open={editing !== null} onOpenChange={(open) => { if (!open) { setEditing(null); } }} title={editing ? tr("settings.collect.base_branch_of", { name: editing.name }) : tr("settings.collect.base_branch")} desktop="dialog">
+        {editing ? <BaseBranchForm key={editing.id} workspaceId={workspaceId} source={editing} onDone={() => setEditing(null)} /> : null}
+      </Sheet>
+    </>
   );
 }

@@ -86,6 +86,10 @@ func (m *Manager) appDB() (*sql.DB, error) {
 	return m.app.DB(), nil
 }
 
+// AppDB is the app database (atlas.db): what lives across a workspace's
+// replacement, such as the change-impact conversations (impactask).
+func (m *Manager) AppDB() (*sql.DB, error) { return m.appDB() }
+
 func (m *Manager) dir() string { return filepath.Join(m.dataDir, "workspaces") }
 
 // Create adds a workspace and creates its database file. Names must be unique.
@@ -282,6 +286,19 @@ const PrevSuffix = ".prev"
 // name (an earlier summary import) is deleted first. The replaced database is
 // kept as <file>.prev — one copy only.
 func (m *Manager) Replace(ctx context.Context, wsID, name, src string) (*Workspace, error) {
+	return m.ReplaceKeeping(ctx, wsID, name, src, nil)
+}
+
+// KeepFunc copies what must outlive a replace from the database being
+// replaced (old, closed by then) into the one moving in (src).
+type KeepFunc func(ctx context.Context, old, src string) error
+
+// ReplaceKeeping is Replace with keep run between closing the current
+// database and moving src in, under the manager lock, so nothing written to
+// the current database in between is lost. keep is skipped when there is no
+// current database; an error from it stops the replace (the current database
+// stays).
+func (m *Manager) ReplaceKeeping(ctx context.Context, wsID, name, src string, keep KeepFunc) (*Workspace, error) {
 	name = strings.TrimSpace(name)
 	if wsID == "" || name == "" {
 		return nil, errors.New("replace: workspace id and name are required")
@@ -306,7 +323,7 @@ func (m *Manager) Replace(ctx context.Context, wsID, name, src string) (*Workspa
 	if err != nil {
 		return nil, err
 	}
-	if err := m.swap(info, src); err != nil {
+	if err := m.swap(ctx, info, src, keep); err != nil {
 		return nil, err
 	}
 	return m.Open(ctx, info.ID)
@@ -314,7 +331,7 @@ func (m *Manager) Replace(ctx context.Context, wsID, name, src string) (*Workspa
 
 // swap closes the opened workspace and moves src into place under the lock,
 // so no request reopens the old file in between.
-func (m *Manager) swap(info Info, src string) error {
+func (m *Manager) swap(ctx context.Context, info Info, src string, keep KeepFunc) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if w, ok := m.open[info.ID]; ok {
@@ -326,6 +343,15 @@ func (m *Manager) swap(info Info, src string) error {
 	base := m.Path(info)
 	if err := os.MkdirAll(filepath.Dir(base), 0o700); err != nil {
 		return err
+	}
+	if keep != nil {
+		if _, err := os.Stat(base); err == nil {
+			if err := keep(ctx, base, src); err != nil {
+				return fmt.Errorf("replace: keep rows of the current database: %w", err)
+			}
+		} else if !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
 	}
 	if err := os.Remove(base + PrevSuffix); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return fmt.Errorf("replace: remove the older copy: %w", err)
@@ -365,5 +391,27 @@ func (m *Manager) Close() error {
 
 func closeWorkspace(w *Workspace) error {
 	w.Jobs.Stop()
-	return w.Store.Close()
+	db := w.DB()
+	err := w.Store.Close()
+	closeHooks.Lock()
+	hooks := closeHooks.f
+	closeHooks.Unlock()
+	for _, f := range hooks {
+		f(db)
+	}
+	return err
+}
+
+var closeHooks struct {
+	sync.Mutex
+	f []func(*sql.DB)
+}
+
+// OnClose runs f with a workspace database once it is closed (a replaced
+// copy, a deleted workspace, the manager closing), so what is kept per
+// database — a code index, a term index — is let go with it.
+func OnClose(f func(*sql.DB)) {
+	closeHooks.Lock()
+	defer closeHooks.Unlock()
+	closeHooks.f = append(closeHooks.f, f)
 }

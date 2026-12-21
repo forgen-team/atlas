@@ -46,6 +46,10 @@ var multipliers = map[string]float64{"천": 1e3, "만": 1e4, "억": 1e8}
 // snake_case, SCREAMING_CASE, issue keys) and quoted strings of a claim:
 // backtick code first, then quoted strings, identifiers and numbers.
 // Text inside backticks or quotes is not searched again for numbers or names.
+// reEnumMark is a sentence's own list marker ("(2):", "(3) "), not a number
+// the evidence has to hold.
+var reEnumMark = regexp.MustCompile(`\(\d{1,2}\)\s*:`)
+
 func ExtractLiterals(claim string) []Literal {
 	var out []Literal
 	for _, m := range reBacktick.FindAllStringSubmatch(claim, -1) {
@@ -62,6 +66,7 @@ func ExtractLiterals(claim string) []Literal {
 		out = append(out, Literal{Kind: LitString, Text: showApostrophes(m[0]), Norm: collapse(showApostrophes(inner))})
 	}
 	rest = showApostrophes(reQuoted.ReplaceAllString(rest, " "))
+	rest = reEnumMark.ReplaceAllString(rest, " ")
 	out = append(out, identifiers(&rest)...)
 	out = append(out, ExtractNumbers(rest)...)
 	return dedupe(out)

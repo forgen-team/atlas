@@ -63,6 +63,8 @@ export interface PlanWorkspace {
   /** 맥이 적용·수집하지 않음(데이터는 그대로) */
   paused?: boolean;
   repos: string[];
+  /** 저장소 경로 → 기준 브랜치(변경 기록을 쌓는 브랜치). 없는 저장소는 변경 기록을 남기지 않는다 */
+  repoBases?: Record<string, string>;
   sources: PlanSource[];
   createdAt: string;
   updatedAt: string;
@@ -76,6 +78,9 @@ export interface InventoryRepo {
   path: string;
   origin?: string;
   branch?: string;
+  /** 이 저장소의 브랜치(원격은 origin/ 이 붙어 올 수 있다)와 기본 브랜치 */
+  branches?: string[];
+  defaultBranch?: string;
   lastCommitAt?: string;
 }
 
@@ -96,6 +101,7 @@ export interface CollectionState {
 export interface PlanInput {
   name: string;
   repos: string[];
+  repoBases: Record<string, string>;
   sources: PlanSource[];
 }
 
@@ -136,13 +142,13 @@ export function useCreatePlanWorkspace() {
 }
 
 /** 만든 구성에 저장소·외부 소스를 더해 저장한다. 같은 이름 사본이 있으면 서버가 그 소스를 이어받아 두고, 같은 종류는 고른 값이 이긴다. */
-async function createWith(input: { name: string; repos: string[]; sources?: PlanSource[] }): Promise<PlanWorkspace> {
+async function createWith(input: { name: string; repos: string[]; repoBases?: Record<string, string>; sources?: PlanSource[] }): Promise<PlanWorkspace> {
   const ws = await apiFetch<PlanWorkspace>("/collection/workspaces", { method: "POST", json: { name: input.name } });
   const picked = input.sources ?? [];
   const kinds = new Set(picked.map((s) => s.kind));
   const sources = [...ws.sources.filter((s) => !kinds.has(s.kind)), ...picked];
   const repos = [...new Set([...ws.repos, ...input.repos])].sort();
-  return apiFetch<PlanWorkspace>(`/collection/workspaces/${encodeURIComponent(ws.id)}`, { method: "PUT", json: { name: ws.name, repos, sources } });
+  return apiFetch<PlanWorkspace>(`/collection/workspaces/${encodeURIComponent(ws.id)}`, { method: "PUT", json: { name: ws.name, repos, repoBases: { ...ws.repoBases, ...input.repoBases }, sources } });
 }
 
 /** 이름·저장소(·외부 소스)로 한 번에 만든다(만들기 → 저장) — 설정 › 수집 › 새 작업 공간. */
@@ -157,7 +163,7 @@ export function useCreatePlanWorkspaceWithRepos() {
 /** 구성에서 뺀 것을 되돌린다(토스트 [되돌리기]): 같은 이름·저장소·소스로 다시 만들고, 멈춰 있었으면 다시 멈춘다. 화면이 내려간 뒤에도 돈다. */
 export async function restorePlanWorkspace(client: QueryClient, ws: PlanWorkspace): Promise<PlanWorkspace> {
   try {
-    const made = await createWith({ name: ws.name, repos: ws.repos, sources: ws.sources });
+    const made = await createWith({ name: ws.name, repos: ws.repos, repoBases: ws.repoBases, sources: ws.sources });
     if (!ws.paused) { return made; }
     return await apiFetch<PlanWorkspace>(`/collection/workspaces/${encodeURIComponent(made.id)}/paused`, { method: "PUT", json: { paused: true } });
   } finally {

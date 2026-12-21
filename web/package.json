@@ -14,7 +14,7 @@
   "dependencies": {
     "@wooo-jin/tailwind-preset": "file:vendor/wooo-jin-tailwind-preset-0.1.0-beta.0.tgz",
     "@wooo-jin/tokens": "file:vendor/wooo-jin-tokens-0.1.0-beta.5.tgz",
-    "@wooo-jin/ui": "file:vendor/wooo-jin-ui-0.1.0-beta.46.tgz",
+    "@wooo-jin/ui": "file:vendor/wooo-jin-ui-0.1.0-beta.50.tgz",
     "@tanstack/react-query": "^5.108.4",
     "@xyflow/react": "^12.12.1",
     "elkjs": "^0.12.2",

@@ -16,6 +16,7 @@ import (
 // link chain (PR ─merged_as→ commit), with the files it changed.
 type pullRequest struct {
 	rawID, externalID, createdAt string
+	title                        string
 	author                       string
 	approvers                    []string
 	issueKeys                    []string
@@ -43,14 +44,14 @@ type prMeta struct {
 func loadPRs(ctx context.Context, db *sql.DB, g Git) (*prIndex, error) {
 	idx := &prIndex{assignees: map[string]string{}}
 	byID := map[string]*pullRequest{}
-	rows, err := db.QueryContext(ctx, `SELECT id, external_id, COALESCE(created_at,''), COALESCE(author,''), meta_json FROM raw_items WHERE kind = 'pr'`)
+	rows, err := db.QueryContext(ctx, `SELECT id, external_id, COALESCE(created_at,''), COALESCE(title,''), COALESCE(author,''), meta_json FROM raw_items WHERE kind = 'pr'`)
 	if err != nil {
 		return nil, fmt.Errorf("load PRs: %w", err)
 	}
 	for rows.Next() {
 		var p pullRequest
 		var meta string
-		if err := rows.Scan(&p.rawID, &p.externalID, &p.createdAt, &p.author, &meta); err != nil {
+		if err := rows.Scan(&p.rawID, &p.externalID, &p.createdAt, &p.title, &p.author, &meta); err != nil {
 			rows.Close()
 			return nil, err
 		}

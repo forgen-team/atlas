@@ -11,16 +11,11 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/forgen-team/atlas/internal/crossrepo"
 	"github.com/forgen-team/atlas/internal/extract"
 	"github.com/forgen-team/atlas/internal/filerole"
 	"github.com/forgen-team/atlas/internal/terms"
 )
-
-// latestSnapshots are the latest done snapshot of each source with a current
-// code index (the same set the extract queries read).
-const latestSnapshots = `SELECT s.id FROM snapshots s JOIN extract_runs r ON r.snapshot_id = s.id
-	WHERE s.status = 'done' AND r.version = '` + extract.Version + `' AND s.id = (SELECT s2.id FROM snapshots s2
-	WHERE s2.source_id = s.source_id AND s2.status = 'done' ORDER BY s2.taken_at DESC, s2.id DESC LIMIT 1)`
 
 // maxTerms bounds the search words of one query (the query and its synonyms).
 const maxTerms = 16
@@ -232,7 +227,7 @@ func findFiles(ctx context.Context, db *sql.DB, terms []string) ([]fileHit, erro
 		conds, args = append(conds, "instr(lower(f.path), ?) > 0"), append(args, t)
 	}
 	rows, err := db.QueryContext(ctx, `SELECT f.path, src.name FROM files f JOIN snapshots sn ON sn.id = f.snapshot_id JOIN sources src ON src.id = sn.source_id
-		WHERE f.snapshot_id IN (`+latestSnapshots+`) AND (`+strings.Join(conds, " OR ")+`) ORDER BY length(f.path), f.path LIMIT 2000`, args...)
+		WHERE f.snapshot_id IN (`+crossrepo.LatestSnapshots+`) AND (`+strings.Join(conds, " OR ")+`) ORDER BY length(f.path), f.path LIMIT 2000`, args...)
 	if err != nil {
 		return nil, fmt.Errorf("find files: %w", err)
 	}
@@ -272,8 +267,20 @@ func findSymbols(ctx context.Context, db *sql.DB, terms []string) ([]symbolHit, 
 			}
 		}
 	}
+	// The name that was asked for comes before names only one of its words is in.
+	asked := func(s extract.SymbolInfo) int {
+		switch n := strings.ToLower(s.Name); {
+		case len(terms) == 0:
+			return 2
+		case n == terms[0]:
+			return 0
+		case strings.Contains(strings.ToLower(s.SymbolPath), terms[0]):
+			return 1
+		}
+		return 2
+	}
 	slices.SortStableFunc(found, func(a, b extract.SymbolInfo) int {
-		return cmp.Or(cmp.Compare(boolInt(filerole.Noise(filerole.Of(a.File.Path))), boolInt(filerole.Noise(filerole.Of(b.File.Path)))),
+		return cmp.Or(cmp.Compare(asked(a), asked(b)), cmp.Compare(boolInt(filerole.Noise(filerole.Of(a.File.Path))), boolInt(filerole.Noise(filerole.Of(b.File.Path)))),
 			cmp.Compare(boolInt(!a.Exported), boolInt(!b.Exported)), cmp.Compare(len(a.Name), len(b.Name)), cmp.Compare(a.SymbolPath, b.SymbolPath))
 	})
 	out := make([]symbolHit, len(found))

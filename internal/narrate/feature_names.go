@@ -79,40 +79,44 @@ func buildFeatureNamesInput(lang outlang.Lang, list []flow.Feature) featureNames
 	for i, f := range list[:min(len(list), featureNamesMax)] {
 		ref := fmt.Sprintf("F%d", i+1)
 		in.refs[ref] = f.ID
-		fmt.Fprintf(&b, "%s · %s · %s\n", ref, f.ID, f.Name)
-		var apis []string
-		for _, r := range f.Routes[:min(len(f.Routes), 5)] {
-			apis = append(apis, r.Label)
-		}
-		fmt.Fprintf(&b, "  API: %s\n", strings.Join(apis, ", "))
-		var tables []string
-		for _, t := range f.Tables[:min(len(f.Tables), 6)] {
-			if t.Write {
-				tables = append(tables, t.Name+"(씀)")
-			} else {
-				tables = append(tables, t.Name)
-			}
-		}
-		if len(tables) > 0 {
-			fmt.Fprintf(&b, "  표: %s\n", strings.Join(tables, ", "))
-		}
-		var screens []string
-		for _, j := range f.Journeys[:min(len(f.Journeys), 5)] {
-			s := j.Name
-			if j.Screen != "" && !strings.Contains(s, j.Screen) {
-				s = j.Screen + " › " + s
-			}
-			screens = append(screens, s)
-		}
-		if len(screens) > 0 {
-			fmt.Fprintf(&b, "  화면: %s\n", strings.Join(screens, " / "))
-		}
-		if len(f.Words) > 0 {
-			fmt.Fprintf(&b, "  화면 낱말: %s\n", strings.Join(f.Words, ", "))
-		}
+		writeFeatureEvidence(&b, ref, f)
 	}
 	in.text = b.String()
 	return in
+}
+
+func writeFeatureEvidence(b *strings.Builder, ref string, f flow.Feature) {
+	fmt.Fprintf(b, "%s · %s · %s\n", ref, f.ID, f.Name)
+	var apis []string
+	for _, r := range f.Routes[:min(len(f.Routes), 5)] {
+		apis = append(apis, r.Label)
+	}
+	fmt.Fprintf(b, "  API: %s\n", strings.Join(apis, ", "))
+	var tables []string
+	for _, t := range f.Tables[:min(len(f.Tables), 6)] {
+		if t.Write {
+			tables = append(tables, t.Name+"(씀)")
+		} else {
+			tables = append(tables, t.Name)
+		}
+	}
+	if len(tables) > 0 {
+		fmt.Fprintf(b, "  표: %s\n", strings.Join(tables, ", "))
+	}
+	var screens []string
+	for _, j := range f.Journeys[:min(len(f.Journeys), 5)] {
+		s := j.Name
+		if j.Screen != "" && !strings.Contains(s, j.Screen) {
+			s = j.Screen + " › " + s
+		}
+		screens = append(screens, s)
+	}
+	if len(screens) > 0 {
+		fmt.Fprintf(b, "  화면: %s\n", strings.Join(screens, " / "))
+	}
+	if len(f.Words) > 0 {
+		fmt.Fprintf(b, "  화면 낱말: %s\n", strings.Join(f.Words, ", "))
+	}
 }
 
 type featureNamesOutput struct {
@@ -210,6 +214,10 @@ func loadFeatureNames(ctx context.Context, db *sql.DB) (*FeatureNames, string, e
 }
 
 func saveFeatureNames(ctx context.Context, db *sql.DB, hash, model string, callIDs []string, fn FeatureNames) error {
+	return saveNamesAt(ctx, db, FeatureNamesTarget, hash, model, callIDs, fn)
+}
+
+func saveNamesAt(ctx context.Context, db *sql.DB, target, hash, model string, callIDs []string, fn FeatureNames) error {
 	calls, err := json.Marshal(nonNilList(callIDs))
 	if err != nil {
 		return err
@@ -221,7 +229,7 @@ func saveFeatureNames(ctx context.Context, db *sql.DB, hash, model string, callI
 	_, err = db.ExecContext(ctx, `INSERT INTO narrate_outputs (point, target_id, input_hash, model, state, result_json, call_ids_json, kept, updated_at)
 		VALUES (?, ?, ?, ?, 'done', ?, ?, ?, ?) ON CONFLICT (point, target_id) DO UPDATE SET input_hash = excluded.input_hash, model = excluded.model,
 		state = 'done', result_json = excluded.result_json, call_ids_json = excluded.call_ids_json, kept = excluded.kept, error = NULL, updated_at = excluded.updated_at`,
-		string(AreaDraftPoint), FeatureNamesTarget, hash, model, string(result), string(calls), len(fn.Names), id.Now())
+		string(AreaDraftPoint), target, hash, model, string(result), string(calls), len(fn.Names), id.Now())
 	if err != nil {
 		return fmt.Errorf("save feature names: %w", err)
 	}
@@ -231,6 +239,32 @@ func saveFeatureNames(ctx context.Context, db *sql.DB, hash, model string, callI
 // Features are the workspace's business features with the stored model
 // names laid over the names read from tables and screens.
 func Features(ctx context.Context, db *sql.DB) ([]flow.Feature, FeatureNames, error) {
+	out, fn, err := featuresNamed(ctx, db)
+	if err != nil {
+		return nil, fn, err
+	}
+	shared, err := loadSharedNames(ctx, db)
+	if err != nil {
+		return nil, fn, err
+	}
+	layNames(out, shared)
+	byPath, _, err := pathStage.load(ctx, db)
+	if err != nil {
+		return nil, fn, err
+	}
+	for i := range out {
+		// a path or screen word name only: a feature named from its tables since keeps that
+		if n, ok := byPath[out[i].ID]; ok && (out[i].NameBy == "path" || out[i].NameBy == "screen") {
+			layName(&out[i], n)
+		}
+	}
+	flow.DistinctNames(out)
+	return out, fn, nil
+}
+
+// featuresNamed are the features with the stored model names (of the most
+// used) laid over the names read from tables and screens.
+func featuresNamed(ctx context.Context, db *sql.DB) ([]flow.Feature, FeatureNames, error) {
 	list, err := featuresRaw(ctx, db)
 	if err != nil {
 		return nil, FeatureNames{}, err
@@ -243,7 +277,7 @@ func Features(ctx context.Context, db *sql.DB) ([]flow.Feature, FeatureNames, er
 	copy(out, list)
 	for i := range out {
 		if n, ok := fn.Names[out[i].ID]; ok {
-			out[i].Name, out[i].Named, out[i].NameBy, out[i].Line = n.Name, true, "ai", n.Line
+			layName(&out[i], n)
 		}
 	}
 	return out, fn, nil

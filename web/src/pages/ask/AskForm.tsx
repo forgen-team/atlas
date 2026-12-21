@@ -38,7 +38,7 @@ export function AskForm({ busy, followUp, onAsk }: { busy: boolean; followUp?: b
   }
 
   return (
-    <form aria-label={followUp ? t("ask.form.follow_up") : t("ask.form.label")} onSubmit={submit} className="flex items-end gap-2">
+    <form aria-label={followUp ? t("ask.form.follow_up") : t("ask.form.label")} onSubmit={submit} className="atlas-oneline flex w-full items-end gap-2">
       <textarea value={question} aria-label={label} placeholder={label} maxLength={MAX}
         rows={Math.min(MAX_ROWS, question.split("\n").length)}
         onChange={(e) => setQuestion(e.target.value.slice(0, MAX))} onKeyDown={onKeyDown}

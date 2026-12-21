@@ -17,14 +17,15 @@ import (
 	"github.com/forgen-team/atlas/internal/id"
 )
 
-// pendingRequests asks for the requests. A server without the path (an older
-// Witems app) or a failed check counts as none: the daily rule still runs.
-func pendingRequests(ctx context.Context, client *collector.Client) []collector.Request {
+// pendingRequests asks for the 지금 모으기 requests and the 영향 분석 요청
+// (collector_impact.go). A server without the path (an older Witems app) or
+// a failed check counts as none: the daily rule still runs.
+func pendingRequests(ctx context.Context, client *collector.Client) ([]collector.Request, []collector.ImpactRequest) {
 	got, err := client.FetchRequests(ctx)
 	if err != nil {
-		return nil
+		return nil, nil
 	}
-	return got.Requests
+	return got.Requests, got.Impact
 }
 
 // requestRun tells the stages of one request; nil (not requested) does nothing.

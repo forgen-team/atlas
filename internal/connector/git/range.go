@@ -1,0 +1,40 @@
+package git
+
+import (
+	"context"
+	"strconv"
+	"strings"
+)
+
+// Commit is one commit of a range (newest first).
+type Commit struct {
+	SHA     string `json:"sha"`
+	Subject string `json:"subject"`
+	Author  string `json:"author"`
+	At      string `json:"at"`
+}
+
+// Commits lists the commits reachable from to and not from from (from..to),
+// newest first, at most max, and how many there are in all. Merge commits
+// are kept: on a base branch they are how work arrives.
+func Commits(ctx context.Context, dir, from, to string, max int) ([]Commit, int, error) {
+	rng := from + ".." + to
+	out, err := run(ctx, dir, "rev-list", "--count", rng)
+	if err != nil {
+		return nil, 0, err
+	}
+	total, _ := strconv.Atoi(strings.TrimSpace(string(out)))
+	out, err = run(ctx, dir, "log", "--no-color", "--format=%H%x00%s%x00%an%x00%cI", "-n", strconv.Itoa(max), rng)
+	if err != nil {
+		return nil, 0, err
+	}
+	list := []Commit{}
+	for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
+		f := strings.Split(line, "\x00")
+		if len(f) != 4 {
+			continue
+		}
+		list = append(list, Commit{SHA: f[0], Subject: f[1], Author: f[2], At: f[3]})
+	}
+	return list, total, nil
+}

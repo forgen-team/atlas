@@ -40,13 +40,15 @@ const words = (tr: Translate, key: MessageKey) => tr(key).split(",").map((w) => 
 type Translate = (key: MessageKey, params?: Params) => string;
 
 /**
- * ⌘K 명령(시안 v2: 기능 · 묻기 두 구역) — 단독판 AppFrame 팔레트와 Witems 셸 ctx.setCommands 가 같이 쓴다(app/chrome useAppCommands).
+ * ⌘K 명령(시안 v2: 기능 · 변경 영향 · 변경 기록 세 섹션 — 묻기는 기능 화면 안) — 단독판 AppFrame 팔레트와 Witems 셸 ctx.setCommands 가 같이 쓴다(app/chrome useAppCommands).
  * 이동은 href(앱 경로), '지금 모으기'는 onSelect — 작업 공간이 있고 쓸 수 있을 때만 넣는다.
  * 뒤에 지금 작업 공간의 기능(group `기능`, 기능 페이지로)을 붙인다. 전체 최대 50개.
  */
 export function buildCommands(syncNow: (() => void) | undefined, features: FeatureCommand[] = [], tr: Translate = t): ShellCommand[] {
   const list: ShellCommand[] = [
     { id: "features", label: tr("witems.cmd.features"), keywords: words(tr, "witems.cmd.kw_features"), href: "/" },
+    { id: "impact", label: tr("witems.cmd.impact"), keywords: words(tr, "witems.cmd.kw_impact"), href: "/impact" },
+    { id: "changes", label: tr("witems.cmd.changes"), keywords: words(tr, "witems.cmd.kw_changes"), href: "/changes" },
     { id: "collect", label: tr("witems.cmd.collect"), keywords: words(tr, "witems.cmd.kw_collect"), href: "/settings/collect" },
     { id: "settings", label: tr("witems.cmd.settings"), keywords: words(tr, "witems.cmd.kw_settings"), href: "/settings" },
   ];

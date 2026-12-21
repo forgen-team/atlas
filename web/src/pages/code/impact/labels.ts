@@ -23,6 +23,9 @@ const EDGE_KIND: Record<string, MessageKey> = {
   sibling: "code.ek.sibling",
   co_dependency: "code.ek.co_dependency",
   test_pair: "code.ek.test_pair",
+  field: "code.ek.field",
+  same_target: "code.ek.same_target",
+  helper: "code.ek.helper",
 };
 export const edgeKindText = (kind: string) => (EDGE_KIND[kind] ? t(EDGE_KIND[kind]) : kind);
 

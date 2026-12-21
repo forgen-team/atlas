@@ -28,10 +28,15 @@ const (
 	L9 Point = "L9" // 사용자 여정 설명 — standard (atlas.md §3-7-5)
 	// L10 업무 영역 초안 — standard (재설계 atlas.md §8-7, 결정 18): 영역 이름·역할 한 줄·띠·핵심 흐름 줄 순서 제안.
 	L10 Point = "L10"
+	// L11 시작점 고르기 — fast: 질문의 흐름이 시작하는 API 를 검색 후보 중에서 고른다.
+	L11 Point = "L11"
+	// L12 기능 설명 — standard: 한 기능(업무 이름이 붙은 API·화면 묶음)을 사용자가 묻는 꼴(무엇·누가·규칙·예외)로,
+	// 그 기능 여정들의 설명(L9)을 모아 쓴다.
+	L12 Point = "L12"
 )
 
 // Points lists every usage point in order.
-var Points = []Point{L1, L2, L3, L4, L5, L6, L7, L8, L9, L10}
+var Points = []Point{L1, L2, L3, L4, L5, L6, L7, L8, L9, L10, L11, L12}
 
 // Provider names.
 const (
@@ -50,6 +55,9 @@ var (
 	// ErrUnavailable: the provider is missing, not logged in, or rejected the
 	// credentials. Callers map it to HTTP 503. Other failures are plain errors.
 	ErrUnavailable = errors.New("llm: provider unavailable")
+	// ErrBusy: the provider stayed busy (HTTP 429, e.g. the gateway queue is
+	// full) after the retries. Trying again a little later may work.
+	ErrBusy = errors.New("llm: provider busy")
 	// ErrGatewayRefused: the configuration names the gateway provider but this
 	// build has none (GatewayInBuild). Nothing was sent; the text says what to
 	// set instead, in the server language.

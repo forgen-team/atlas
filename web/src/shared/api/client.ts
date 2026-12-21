@@ -70,7 +70,7 @@ export async function apiFetch<T>(path: string, init: ApiInit = {}): Promise<T> 
 
 /** Server error codes with their own screen text (dictionary keys common.error.code.<CODE>, docs/API-ERRORS.md). */
 const CODE_KEYS = new Set([
-  "STANDALONE_ONLY", "READ_ONLY", "FULL_COPY_READ_ONLY", "NO_REPOSITORY", "PAUSED", "COLLECT_BUSY", "PUBLISH_BUSY",
+  "STANDALONE_ONLY", "READ_ONLY", "FULL_COPY_READ_ONLY", "NO_REPOSITORY", "NOT_FULL_COPY", "PAUSED", "COLLECT_BUSY", "PUBLISH_BUSY",
   "MAC_LINK_MISSING", "COLLECTOR_TOKEN", "LLM_REQUIRED", "EXPORT_NO_TARGET", "EXPORT_NOT_ELIGIBLE", "HINT_DISMISS_ONLY",
   "INVALID_ITEMS", "GEN_NO_STEPS", "DISK_FULL", "NOT_GIT_REPO", "ENV_VAR_EMPTY", "LLM_DISABLED", "CORE_FLOW_FULL",
 ]);

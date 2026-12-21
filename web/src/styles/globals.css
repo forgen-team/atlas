@@ -79,4 +79,21 @@
 @layer components {
   .atlas-page > .fg-page__head > .fg-page__title { flex: 0 1 auto; }
   .atlas-page > .fg-page__head > .fg-page__actions { flex: 1 1 auto; min-width: 0; }
+  /*
+   * 한 줄 검색·묻기 칸은 split 화면에서도 768(정책 20 §7 개정 5 — 키트 `.fg-page [role="search"]` 와 같은 값).
+   * 칸을 감싼 상자(드롭다운이 inset-x-0 로 기대는 자리)와 role="search" 가 아닌 묻기 폼에 단다.
+   */
+  .atlas-oneline { max-width: var(--fg-page-default, 768px); }
 }
+
+/*
+ * 답 대화 화면(/answers/:id)은 맨 아래가 「이 대화에 이어서 묻기」 입력 칸이라 프레임의 아래 여백(48px)을 줄인다 —
+ * 기본 상태의 답이 몇 px 차이로 세로 스크롤을 만들지 않게. 다른 화면은 그대로. ui 의 styles.css 가 층 밖이라 이 규칙도 층 밖에 둔다.
+ */
+.fg-frame__main:has([data-answer-thread]) { padding-bottom: calc(var(--space-4) + var(--safe-bottom)); }
+
+/*
+ * 폰 하단 Sheet(seed bottom-sheet)는 flex 항목이라 min-width:auto 가 기본값이다 — 근거 원문의 긴 코드 줄이 내용 폭을 480px 까지 밀어
+ * 390 폭 화면에서 시트 양옆이 잘렸다. 화면 폭 안으로 줄게 하고 긴 줄은 원문 상자 안에서 가로로 넘긴다.
+ */
+.fg-sheet.seed-bottom-sheet__content { min-width: 0; }

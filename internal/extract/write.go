@@ -21,8 +21,11 @@ func write(ctx context.Context, db *sql.DB, snap snapInfo, files []fileRef, fa [
 	defer func() { _ = tx.Rollback() }()
 	for _, q := range []string{
 		`DELETE FROM edges WHERE from_file IN ` + snapshotFiles,
+		`DELETE FROM test_http_links WHERE route_id IN (SELECT id FROM routes WHERE file_id IN ` + snapshotFiles + `)`,
+		`DELETE FROM test_http_links WHERE call_id IN (SELECT id FROM http_calls WHERE file_id IN ` + snapshotFiles + `)`,
 		`DELETE FROM routes WHERE file_id IN ` + snapshotFiles,
 		`DELETE FROM http_calls WHERE file_id IN ` + snapshotFiles,
+		`DELETE FROM external_targets WHERE file_id IN ` + snapshotFiles,
 		`DELETE FROM db_tables WHERE file_id IN ` + snapshotFiles,
 		`DELETE FROM ui_labels WHERE file_id IN ` + snapshotFiles,
 		`DELETE FROM ui_actions WHERE file_id IN ` + snapshotFiles,
@@ -126,9 +129,15 @@ func (w *rowWriter) facts(out *linkOutput) error {
 		if h.client != "" {
 			client = h.client
 		}
-		if _, err := w.tx.ExecContext(w.ctx, `INSERT INTO http_calls (file_id, method, url_pattern, symbol, line, client) VALUES (?, ?, ?, ?, ?, ?)`,
-			w.files[h.file].id, h.method, h.url, w.local(h.file, h.sym), h.line, client); err != nil {
+		if _, err := w.tx.ExecContext(w.ctx, `INSERT INTO http_calls (file_id, method, url_pattern, symbol, line, client, test) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+			w.files[h.file].id, h.method, h.url, w.local(h.file, h.sym), h.line, client, h.test); err != nil {
 			return fmt.Errorf("insert http call: %w", err)
+		}
+	}
+	for _, t := range out.targets {
+		if _, err := w.tx.ExecContext(w.ctx, `INSERT INTO external_targets (file_id, symbol, line, key, via) VALUES (?, ?, ?, ?, ?)`,
+			w.files[t.file].id, w.local(t.file, t.sym), t.line, t.key, t.via); err != nil {
+			return fmt.Errorf("insert external target: %w", err)
 		}
 	}
 	for _, t := range out.tables {

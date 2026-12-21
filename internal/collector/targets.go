@@ -25,6 +25,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/forgen-team/atlas/internal/connector/git"
 	"github.com/forgen-team/atlas/internal/i18n"
 )
 
@@ -63,12 +64,15 @@ type TargetSource struct {
 // the Mac workspace it was applied to (as last reported; "" before that). A
 // paused target is neither applied nor collected (its data stays).
 type Target struct {
-	ID          string         `json:"id"`
-	Name        string         `json:"name"`
-	WorkspaceID string         `json:"workspaceId,omitempty"`
-	Paused      bool           `json:"paused,omitempty"`
-	Repos       []string       `json:"repos"`
-	Sources     []TargetSource `json:"sources"`
+	ID          string   `json:"id"`
+	Name        string   `json:"name"`
+	WorkspaceID string   `json:"workspaceId,omitempty"`
+	Paused      bool     `json:"paused,omitempty"`
+	Repos       []string `json:"repos"`
+	// RepoBases is the base branch per repository path (only of Repos;
+	// absent = HEAD's rule). The Mac stores it on the git source (base).
+	RepoBases map[string]string `json:"repoBases,omitempty"`
+	Sources   []TargetSource    `json:"sources"`
 }
 
 // Targets is GET /v1/collect/targets.
@@ -154,11 +158,7 @@ func (c *Client) do(ctx context.Context, method, path string, in, out any) error
 	if in != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
-	client := c.HTTP
-	if client == nil {
-		client = &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-	}
-	resp, err := client.Do(req)
+	resp, err := c.httpClient().Do(req)
 	if err != nil {
 		return fmt.Errorf("%s %s: %w", method, path, err)
 	}
@@ -178,6 +178,38 @@ func (c *Client) do(ctx context.Context, method, path string, in, out any) error
 		return fmt.Errorf("%s %s: %w", method, path, err)
 	}
 	return nil
+}
+
+// httpClient never follows a redirect (the token must not go to another address).
+func (c *Client) httpClient() *http.Client {
+	if c.HTTP != nil {
+		return c.HTTP
+	}
+	return &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+}
+
+// AddBranches fills each folder's newest branches (the Witems branch picker
+// reads them) while the folder list stays within half the body limit; the
+// folders past that go up without branches.
+func AddBranches(ctx context.Context, repos []Repo) {
+	budget := MaxBody / 2
+	for _, r := range repos {
+		raw, _ := json.Marshal(r)
+		budget -= len(raw) + 1
+	}
+	for i := range repos {
+		list := Branches(ctx, repos[i].Path, InventoryBranches)
+		def := git.DefaultBranch(ctx, repos[i].Path)
+		size := 16 + len(def) + 20
+		for _, b := range list {
+			size += len(b) + 3
+		}
+		if size > budget {
+			return
+		}
+		budget -= size
+		repos[i].Branches, repos[i].DefaultBranch = list, def
+	}
 }
 
 // SendInventory posts the folder list.

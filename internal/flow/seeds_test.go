@@ -100,7 +100,7 @@ func TestSeedsIgnoreActionWordsAlone(t *testing.T) {
 	if len(got) != 0 {
 		t.Fatalf("action words alone picked %q", seedsOf(got))
 	}
-	for _, w := range []string{"바꾸기", "수정", "변경", "규칙", "조건", "처리"} {
+	for _, w := range []string{"바꾸기", "수정", "변경", "규칙", "조건", "처리", "지정", "선택"} {
 		if !flow.IsActionWord(w) {
 			t.Errorf("%s is an action word", w)
 		}

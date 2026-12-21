@@ -2,7 +2,7 @@
 
 [한국어](MCP.ko.md)
 
-Local to this Mac, stdio, read-only. Setup: [README](../README.md#use-from-claude-code-mcp).
+Local to this Mac, stdio, read-only. Setup: [README](../README.md#use-from-claude-code).
 
 ## Common behavior
 
@@ -65,6 +65,36 @@ Output: `seeds`, `seedFrom: files|task`, `startedFrom[{seed, kind: api|table|ser
 `taskCards` (cards that ground the sentence, for `task`), `people[{name, share, files}]` (candidates to ask),
 `tests{files, untested}`, `changedTogether[{file, with, confidence}]` (files that often changed together although static analysis does not link them),
 `unseen{counts, items[{kind, where, note}], always}` (what was not visible), `stats{reached, files, sources, truncated}`.
+
+### `other_repos` — code of other repositories tied to a change
+
+| Input | |
+| --- | --- |
+| `files` (required) | the changed files with their changed lines on the new side: `path:12-40`, `repo:path:12-40`, `path#symbol`, or `path` for the whole file |
+| `repo` | absolute folder of your checkout of the changed repository (your lines are then matched to the indexed commit with git), or its name |
+
+Follows the code graph from the changed lines to an HTTP route or request, crosses to the other side and returns the code there. No AI.
+Output: `changed` (the functions and files the lines belong to), `links[{kind: called_by|calls|same_table, what, here, steps, there{at, in, code}, op, readers[{at, in, code}]}]`. `readers` are the places that use the answer of the request.
+Ties through queues, shared packages or names built at run time are not found; `notes` says so when nothing is.
+
+### `search_code` — find exact text
+
+| Input | |
+| --- | --- |
+| `text` (required) | exact text, 3 letters or more, case matters |
+| `repo` · `path` | only this repository · only paths that contain this text |
+| `tests` | also test and generated files |
+
+Output: `files[{file, count, lines[{line, text}]}]` (3 lines per file), `partial` when more files match than were scanned.
+
+### `read_code` — read lines of an indexed file
+
+| Input | |
+| --- | --- |
+| `file` (required) | `repo:path`, `repo:path:120` or `repo:path:120-180` |
+| `start` · `end` | first and last line; at most 200 lines are returned |
+
+Returns numbered lines as text, with the commit they come from. The text is the indexed commit, not your checkout. Files atlas excludes are not there, and anything that looks like a secret is masked. Paths on the do-not-send list of the workspace are held back in `other_repos`, `search_code` and `read_code`.
 
 ### `business_rules` — business rules
 

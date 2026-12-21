@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/forgen-team/atlas/internal/evidence"
+	"github.com/forgen-team/atlas/internal/id"
 	"github.com/forgen-team/atlas/internal/llm"
 	"github.com/forgen-team/atlas/internal/redact"
 	"github.com/forgen-team/atlas/internal/store"
@@ -376,4 +377,34 @@ func TestSmokeRealClaudeCLI(t *testing.T) {
 		t.Fatalf("rows=%+v err=%v", rows, err)
 	}
 	t.Logf("egress_log: %+v", rows[0])
+}
+
+// The gateway runs a Claude subscription: its estimated cost does not use up
+// the dollar cap (the call cap still counts it); a per-call billed provider's
+// cost does. The production stop (2026-12-14): $20.78 of gateway estimates
+// refused every question under a $20 cap.
+func TestDailyDollarCapSkipsGatewayEstimates(t *testing.T) {
+	db := newDB(t)
+	f := newFakeAnthropic(t)
+	consented(t, db, func(s *Settings) { s.MaxCallsPerDay, s.MaxUSDPerDay = 300, 20 })
+	c := anthropicClient(db, f)
+	add := func(callID, provider string, cost float64) {
+		t.Helper()
+		if _, err := db.Exec(`INSERT INTO llm_calls (id, point, provider, model, input_tokens, output_tokens, cache_read_tokens, cost_usd, ok, error, at)
+			VALUES (?, 'L6', ?, 'claude-opus-5-5', 1, 1, 0, ?, 1, '', ?)`, callID, provider, cost, id.Time(time.Now())); err != nil {
+			t.Fatal(err)
+		}
+	}
+	add("g1", llm.ProviderGateway, 25)
+	req := Request{Request: llm.Request{Point: llm.L8, User: "say ok"}}
+	if _, err := c.Complete(ctx, req); err != nil {
+		t.Fatalf("gateway estimates used up the dollar cap: %v", err)
+	}
+	if calls, cost, err := Today(ctx, db, time.Now()); err != nil || calls != 2 || cost >= 20 {
+		t.Fatalf("today calls=%d cost=%v err=%v", calls, cost, err)
+	}
+	add("a1", llm.ProviderAnthropic, 25)
+	if _, err := c.Complete(ctx, req); !errors.Is(err, llm.ErrBudget) {
+		t.Fatalf("billed cost over the cap: %v", err)
+	}
 }

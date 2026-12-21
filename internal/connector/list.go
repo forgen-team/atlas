@@ -19,6 +19,7 @@ type Listed struct {
 	Enabled     bool            `json:"enabled"`
 	Path        string          `json:"path,omitempty"`
 	Origin      string          `json:"origin,omitempty"`
+	Base        string          `json:"base,omitempty"` // git: the base branch (변경 기록)
 	Config      json.RawMessage `json:"config"`
 	Cursor      *string         `json:"cursor"`
 	LastOkAt    *string         `json:"lastOkAt"`
@@ -52,11 +53,11 @@ func ListAll(ctx context.Context, db *sql.DB) ([]Listed, error) {
 			l.LastError = &shown
 		}
 		if l.Kind == "git" {
-			var c struct{ Path, Origin string }
+			var c struct{ Path, Origin, Base string }
 			if err := json.Unmarshal(l.Config, &c); err != nil {
 				return nil, fmt.Errorf("source %s config: %w", l.ID, err)
 			}
-			l.Path, l.Origin = c.Path, c.Origin
+			l.Path, l.Origin, l.Base = c.Path, c.Origin, c.Base
 		}
 		out = append(out, l)
 	}

@@ -37,6 +37,32 @@ function DiffNote({ graph }: { graph: ImpactGraph }) {
   );
 }
 
+const ROLE_ORDER = ["code", "doc", "config", "data", "test", "generated", "asset", "submodule"] as const;
+const NO_CODE_FILES_SHOWN = 20;
+
+/** 코드가 바뀌지 않은 브랜치·PR(문서·설정만): 실패가 아니라 "코드 변경 없음"과 바뀐 파일. */
+export function NoCodeResult({ graph }: { graph: ImpactGraph }) {
+  const t = useT();
+  const nc = graph.noCodeChange;
+  if (!nc) { return null; }
+  const roles = ROLE_ORDER.filter((r) => nc.roles[r]).map((r) => `${t(`code.role.${r}`)} ${nc.roles[r]}`).join(" · ");
+  const files = graph.diff?.files ?? [];
+  const title = nc.unread ? t("code.impact.unread") : t("code.impact.no_code");
+  return (
+    <section aria-label={title} className="flex min-w-0 flex-col gap-2 border border-line p-4">
+      <h3 className="text-base font-medium text-fg">{title}</h3>
+      <p className="text-sm text-fg-secondary">{t("code.impact.no_code_files", { count: nc.files, roles })}</p>
+      <p className="text-sm text-fg-muted">{nc.unread ? t("code.impact.unread_note", { count: nc.unread }) : t("code.impact.no_code_note")}</p>
+      {files.length > 0 ? (
+        <ul className="flex min-w-0 flex-col gap-1 text-xs text-fg-secondary">
+          {files.slice(0, NO_CODE_FILES_SHOWN).map((f) => <li key={f.path} className="break-all">{f.status} {f.path}</li>)}
+          {files.length > NO_CODE_FILES_SHOWN ? <li>…</li> : null}
+        </ul>
+      ) : null}
+    </section>
+  );
+}
+
 /** 접어 둔 노드 — 여러 곳이 쓰는 공용 표, 둘 다 읽기만 하는 표 이웃, 점수가 낮은 꼬리. 펼치면 그대로 보인다. */
 function MoreNodes({ nodes }: { nodes: ImpactNode[] }) {
   const t = useT();
@@ -237,6 +263,15 @@ function CompactResult({ ws, run, names }: { ws: string; run: ImpactRun; names: 
   );
 }
 
+/** 머리줄 `이름 · 시각` — 이름이 비면 시각만(앞에 구분점이 홀로 남지 않게). */
+function HeadLine({ name, at }: { name: string; at: string }) {
+  return (
+    <p className="break-all text-sm text-fg-secondary">
+      {name ? `${name} · ` : ""}<span className="whitespace-nowrap">{formatTime(at)}</span>
+    </p>
+  );
+}
+
 /** compact: 기능 페이지 안 짧은 보기 — 코드 이름 대신 그 페이지가 준 이름을 쓴다. */
 export function ResultView({ ws, runId, compact }: { ws: string; runId: string; compact?: CompactNames }) {
   const q = useImpactRun(ws, runId);
@@ -248,12 +283,13 @@ export function ResultView({ ws, runId, compact }: { ws: string; runId: string; 
   return (
     <div className="flex min-w-0 flex-col gap-3">
       {/* 긴 대상 목록은 아무 데서나 줄바꿈해도 되지만 날짜·시각은 한 덩이로(QA-30 "26. 11. 3" / "0. 오후 7:09"). */}
-      <p className="break-all text-sm text-fg-secondary">{compact ? compact.title(run) : run.label} · <span className="whitespace-nowrap">{formatTime(run.createdAt)}</span></p>
+      <HeadLine name={compact ? compact.title(run) : run.label} at={run.createdAt} />
       {run.state === "queued" || run.state === "running" ? (
         <div role="status" className="flex flex-col gap-2"><p className="text-sm text-fg">{t("code.impact.analyzing")}</p><ListSkeleton rows={3} /></div>
       ) : run.state === "failed" ? (
         <FailedRun run={run} />
-      ) : compact ? <CompactResult ws={ws} run={run} names={compact} /> : <ImpactResultViews run={run} list={<Result ws={ws} run={run} />} />}
+      ) : run.graph?.noCodeChange ? <NoCodeResult graph={run.graph} />
+        : compact ? <CompactResult ws={ws} run={run} names={compact} /> : <ImpactResultViews run={run} list={<Result ws={ws} run={run} />} />}
     </div>
   );
 }
