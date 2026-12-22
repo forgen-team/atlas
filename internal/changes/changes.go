@@ -47,6 +47,13 @@ type Feature struct {
 	// Reaches are places outside the change that use those symbols (MoreReaches: left out).
 	Reaches     []Reach `json:"reaches,omitempty"`
 	MoreReaches int     `json:"moreReaches,omitempty"`
+	// Parts: an added feature's screens, routes, functions and tables now, a
+	// removed one's before (MoreParts: left out); Users: of a removed one,
+	// the places that used its removed parts (MoreUsers: left out).
+	Parts     []Part `json:"parts,omitempty"`
+	MoreParts int    `json:"moreParts,omitempty"`
+	Users     []User `json:"users,omitempty"`
+	MoreUsers int    `json:"moreUsers,omitempty"`
 }
 
 // diffVersion is the Diff a row records now: 1 added Renamed and Breaking,
@@ -68,6 +75,12 @@ type Diff struct {
 	Breaking   []Break `json:"breaking"`
 	BreaksMore int     `json:"breaksMore,omitempty"`
 	V          int     `json:"v,omitempty"`
+	// Releases are the release branches and version tags the commits brought
+	// in (at most ReleasesKept; MoreReleases: the rest); ReleasesRead: they
+	// were worked out (the repository had both commits).
+	Releases     []git.Release `json:"releases,omitempty"`
+	MoreReleases int           `json:"moreReleases,omitempty"`
+	ReleasesRead bool          `json:"releasesRead,omitempty"`
 }
 
 // Summary is a row of the list.
@@ -90,6 +103,9 @@ type Summary struct {
 	Affected    int    `json:"affected"`
 	ImpactRunID string `json:"impactRunId,omitempty"`
 	Error       string `json:"error,omitempty"`
+	// Releases: the release branches and version tags it brought in.
+	Releases     []git.Release `json:"releases"`
+	MoreReleases int           `json:"moreReleases,omitempty"`
 }
 
 // Change is one row in full.
@@ -97,6 +113,8 @@ type Change struct {
 	Summary
 	Commits  []git.Commit `json:"commits"`
 	Features Diff         `json:"features"`
+	// Files is how many files the commits changed (from the impact run; Get only).
+	Files int `json:"files,omitempty"`
 
 	snapshotID string
 	features   []Feature // the features of this row (features_json)
@@ -138,6 +156,10 @@ func (c *Change) count() {
 	d := c.Features
 	c.Added, c.Removed, c.Changed, c.Renamed = len(d.Added), len(d.Removed), len(d.Changed), len(d.Renamed)
 	c.Breaking = len(d.Breaking) + d.BreaksMore
+	c.Releases, c.MoreReleases = d.Releases, d.MoreReleases
+	if c.Releases == nil {
+		c.Releases = []git.Release{}
+	}
 }
 
 func (d Diff) nonNil() Diff {
@@ -208,6 +230,11 @@ func Get(ctx context.Context, db *sql.DB, changeID string) (Change, error) {
 	if err := complete(ctx, db, &c, structures{}); err != nil {
 		return c, err
 	}
+	one := []Change{c}
+	if err := withReleases(ctx, db, one); err != nil {
+		return c, err
+	}
+	c = one[0]
 	return c, detail(ctx, db, &c)
 }
 
@@ -262,6 +289,8 @@ func complete(ctx context.Context, db *sql.DB, c *Change, seen structures) error
 		completed.m[c.ID] = d
 		completed.Unlock()
 	}
+	// the releases may have been stored after the row was completed
+	d.Releases, d.MoreReleases, d.ReleasesRead = c.Features.Releases, c.Features.MoreReleases, c.Features.ReleasesRead
 	c.Features = d.nonNil()
 	c.count()
 	return nil
@@ -353,6 +382,9 @@ func Record(ctx context.Context, db *sql.DB, workspaceID string, features Featur
 	for _, src := range sources {
 		if !src.Enabled || src.Base == "" {
 			continue
+		}
+		if err := storeReleases(ctx, db, src); err != nil {
+			errs = append(errs, err)
 		}
 		snap, ok, err := newestSnapshot(ctx, db, src.ID)
 		if err != nil || !ok {
@@ -482,6 +514,9 @@ func record(ctx context.Context, db *sql.DB, workspaceID string, src git.Source,
 		}
 		c.Features.Breaking, c.Features.BreaksMore = keepBreaks(breaks)
 		c.Features.V = diffVersion
+		if rel, more, ok := releasesOf(ctx, src.Path, last.commit, snap.commit); ok {
+			c.Features.Releases, c.Features.MoreReleases, c.Features.ReleasesRead = rel, more, true
+		}
 	}
 	if c.Commits == nil {
 		c.Commits = []git.Commit{}

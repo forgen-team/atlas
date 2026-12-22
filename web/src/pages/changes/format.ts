@@ -1,6 +1,5 @@
 import { getLang, t as defaultT, type MessageKey, type Params } from "@/src/shared/i18n";
-import { formatTime } from "@/src/shared/lib/format";
-import type { ChangeBreak, ChangedFeature, ChangeReach, ChangeSummary, ChangeWeek } from "./api";
+import type { ChangeBreak, ChangedFeature, ChangeReach, ChangeSummary, ChangeUser, ChangeWeek } from "./api";
 
 type Translate = (key: MessageKey, params?: Params) => string;
 
@@ -9,24 +8,6 @@ export const shortSha = (sha: string) => sha.slice(0, 7);
 /** 목록 행 제목·화면 제목: "저장소 · 브랜치 짧은커밋" */
 export function changeTitle(c: Pick<ChangeSummary, "repo" | "branch" | "commit">): string {
   return `${[c.repo, c.branch].filter(Boolean).join(" · ")} ${shortSha(c.commit)}`.trim();
-}
-
-/**
- * 목록 행 보조 줄: 커밋 n · 깨지는 변경 n · 기능 추가 n · 기능 삭제 n · 이름 변경 n · 기능 개선 n · 영향 기능 n · 시각
- * (분류 순서는 상세·주 머리와 같고, 커밋 수 말고는 0인 것을 뺀다). 첫 기록(start)은 "기준 시작…" · 시각.
- */
-export function changeMeta(c: ChangeSummary, t: Translate = defaultT): string {
-  const time = formatTime(c.committedAt || c.recordedAt);
-  const parts = c.kind === "start" ? [t("changes.meta.start")] : [
-    t("changes.meta.commits", { count: c.commitCount }),
-    c.breaking > 0 ? t("changes.meta.breaking", { count: c.breaking }) : "",
-    c.added > 0 ? t("changes.meta.added", { count: c.added }) : "",
-    c.removed > 0 ? t("changes.meta.removed", { count: c.removed }) : "",
-    c.renamed > 0 ? t("changes.meta.renamed", { count: c.renamed }) : "",
-    c.changed > 0 ? t("changes.meta.changed", { count: c.changed }) : "",
-    c.affected > 0 ? t("changes.meta.affected", { count: c.affected }) : "",
-  ];
-  return [...parts, time].filter(Boolean).join(" · ");
 }
 
 /** 경로의 파일 이름만 */
@@ -93,32 +74,31 @@ export function weekRange(w: Pick<ChangeWeek, "start" | "end">, t: Translate = d
   return t("changes.week.range", { start: day(w.start), end: day(w.end) });
 }
 
-/** 주 머리의 분류 한 줄: 이름 · 그 주 수 · 앞 몇 개(title: 코드 위치) · 이름이 안 실린 나머지 수 */
-export interface WeekLine { label: string; count: number; items: { text: string; title?: string }[]; rest: number }
-
-/**
- * 주 머리의 분류 줄들 — 깨지는 변경 → 추가 → 삭제 → 이름 변경 → 개선(상세와 같은 순서), 0인 분류는 뺀다.
- * 서버는 분류마다 앞 몇 개만 이름을 실어 보내므로 나머지는 rest 로 센다.
- */
-export function weekLines(w: ChangeWeek, t: Translate = defaultT): WeekLine[] {
-  const h = w.highlights;
-  const line = (label: MessageKey, count: number, items: WeekLine["items"]): WeekLine => ({ label: t(label), count, items, rest: Math.max(0, count - items.length) });
-  const names = (list: string[] | null) => (list ?? []).map((text) => ({ text }));
-  return [
-    line("changes.breaking.title", w.breaking, (h.breaking ?? []).map((b) => ({ text: `${breakLabel(b, t)} ${b.to ? `${b.name} → ${b.to}` : b.name}`, title: b.line ? `${b.file}:${b.line}` : b.file }))),
-    line("changes.features.added", w.added, names(h.added)),
-    line("changes.features.removed", w.removed, names(h.removed)),
-    line("changes.features.renamed", w.renamed, (h.renamed ?? []).map((r) => ({ text: r.prevName === r.name ? r.name : `${r.prevName} → ${r.name}` }))),
-    line("changes.features.changed", w.changed, names(h.changed)),
-  ].filter((l) => l.count > 0);
+/** 목록 행의 때: "12/21 14:43"(커밋 시각, 없으면 기록 시각 — 24시간제) */
+export function rowTime(c: Pick<ChangeSummary, "committedAt" | "recordedAt">): string {
+  const d = new Date(c.committedAt || c.recordedAt);
+  if (Number.isNaN(d.getTime())) { return ""; }
+  const two = (n: number) => String(n).padStart(2, "0");
+  return `${d.getMonth() + 1}/${d.getDate()} ${two(d.getHours())}:${two(d.getMinutes())}`;
 }
 
-/** 분류 줄의 글: "추가 6: A, B, C, D, E 외 1" (이름이 없으면 "추가 6") */
-export function weekLineText(l: WeekLine, t: Translate = defaultT): string {
-  const head = t("changes.week.line", { label: l.label, count: l.count });
-  if (l.items.length === 0) { return head; }
-  const rest = l.rest > 0 ? ` ${t("changes.week.rest", { count: l.rest })}` : "";
-  return `${head}: ${l.items.map((i) => i.text).join(", ")}${rest}`;
+/** 깨지는 변경의 판정: 아직 쓰는 곳이 있으면 fix(고쳐야 함), 찾아봤는데 아직 쓰는 곳이 없으면 none(영향 없음), 못 찾아봤으면 unchecked */
+export type BreakVerdict = "fix" | "none" | "unchecked";
+
+export function breakVerdict(b: ChangeBreak): BreakVerdict {
+  if ((b.still ?? 0) > 0) { return "fix"; }
+  return b.checked ? "none" : "unchecked";
+}
+
+/**
+ * 아직 쓰는 곳 한 줄의 결과 — 코드 줄(text)이 있을 때만: 라우트는 없는(바뀐) 경로를 부름, 내보낸 이름은 import 면 빌드가 깨짐·호출이면 없는 이름을 부름,
+ * 표·칼럼은 그걸 쓰는 쿼리가 실패.
+ */
+export function userResult(b: ChangeBreak, u: ChangeUser, t: Translate = defaultT): string {
+  if (!u.still || !u.text) { return ""; }
+  if (b.kind === "route") { return t(b.change === "renamed" ? "changes.result.route_moved" : "changes.result.route"); }
+  if (b.kind === "export") { return t(u.via === "import" ? "changes.result.import" : "changes.result.call"); }
+  return t(b.kind === "column" ? "changes.result.column" : "changes.result.table");
 }
 
 const BREAK_KIND: Record<ChangeBreak["kind"], MessageKey> = {
@@ -149,3 +129,8 @@ export function reachHow(r: ChangeReach, t: Translate = defaultT): string {
   return `${viaLabel(r.via, t)} · ${uses}`;
 }
 
+
+/** 목록 행의 릴리즈 이름: 브랜치는 마지막 조각만(release/20261221 → 20261221), 태그는 그대로. 전체 이름은 title·상세 머리에 */
+export function releaseShort(name: string): string {
+  return name.slice(name.lastIndexOf("/") + 1) || name;
+}

@@ -24,10 +24,26 @@ export interface ChangeSummary {
   affected: number;
   impactRunId: string;
   error: string;
+  /** 이 범위(prevCommit..commit)에 새로 들어온 릴리즈 브랜치(release/*)·버전 태그, 최근 것 먼저(나머지는 moreReleases) */
+  releases?: ChangeRelease[] | null;
+  moreReleases?: number;
 }
 
+export interface ChangeRelease { name: string; kind: "branch" | "tag" }
+
 /** 추가·삭제된 기능: 파일은 "저장소:경로" 앞 몇 개 */
-export interface ChangeFeature { id: string; name: string; files?: string[] | null }
+export interface ChangeFeature {
+  id: string;
+  name: string;
+  files?: string[] | null;
+  /** 추가는 지금, 삭제는 이전 스냅샷 기준 구성 요소(화면·API 라우트·함수·표)와 그 코드 줄(나머지는 moreParts) — 상세에서만 */
+  parts?: ChangePart[] | null;
+  moreParts?: number;
+  /** 삭제된 기능: 없어진 구성 요소를 쓰던 곳(아직 쓰는 곳 먼저, 나머지는 moreUsers) — 상세에서만 */
+  users?: ChangeUser[] | null;
+  moreUsers?: number;
+}
+export interface ChangePart { kind: "screen" | "route" | "function" | "table"; name: string; file: string; line?: number; text?: string }
 /** 바뀐 줄: - 는 이전(old 줄 번호), + 는 지금(new 줄 번호). gap: 앞 줄과 이 줄 사이에 바뀌지 않은(또는 뺀) 줄이 있다 */
 export interface ChangeLine { op: "-" | "+"; old?: number; new?: number; text: string; gap?: boolean }
 /** 개선된 기능의 바뀐 함수·핸들러(심볼 밖 변경이면 파일) */
@@ -56,12 +72,18 @@ export interface ChangeBreak {
   still?: number;
   /** 쓰던 곳을 찾아봤다(두 스냅샷이 다 있었다). 라우트는 모든 저장소, 나머지는 바뀐 저장소 안에서 찾는다 */
   checked?: boolean;
+  /** 변경 전 코드(- 줄, 이전 줄 번호. 나머지는 wasMore), 이름이 바뀐 것은 지금 코드(+ 줄) — 상세에서만 */
+  was?: ChangeLine[] | null;
+  wasMore?: number;
+  is?: ChangeLine[] | null;
 }
-/** 깨지는 변경을 쓰던 곳: via = http · import · call_resolved · call_name_only · db. still: 변경 뒤에도 씀 */
-export interface ChangeUser { file: string; line?: number; symbol?: string; via: string; still?: boolean }
+/** 깨지는 변경을 쓰던 곳: via = http · import · call_resolved · call_name_only · db. still: 변경 뒤에도 씀. text: line 의 코드(still 이면 지금, 아니면 이전) */
+export interface ChangeUser { file: string; line?: number; symbol?: string; via: string; still?: boolean; text?: string }
 export interface ChangeCommit { sha: string; subject: string; author: string; at: string }
 
 export interface Change extends ChangeSummary {
+  /** 커밋이 바꾼 파일 수(영향 분석 기준) */
+  files?: number;
   commits: ChangeCommit[] | null;
   features: {
     added: ChangeFeature[] | null;

@@ -64,18 +64,6 @@ func detail(ctx context.Context, db *sql.DB, c *Change) error {
 	// copies: the row's diff may be shared (completed)
 	d := &c.Features
 	d.Added, d.Removed, d.Changed, d.Breaking = slices.Clone(d.Added), slices.Clone(d.Removed), slices.Clone(d.Changed), slices.Clone(d.Breaking)
-	is := byID(c.features)
-	for i, f := range c.Features.Added {
-		c.Features.Added[i].Files = firstFiles(is[f.ID])
-	}
-	before, err := featuresAt(ctx, db, c.SourceID, c.PrevCommit)
-	if err != nil {
-		return err
-	}
-	was := byID(before)
-	for i, f := range c.Features.Removed {
-		c.Features.Removed[i].Files = firstFiles(was[f.ID])
-	}
 	prev, err := snapshotAt(ctx, db, c.SourceID, c.PrevCommit)
 	if err != nil {
 		return err
@@ -90,6 +78,32 @@ func detail(ctx context.Context, db *sql.DB, c *Change) error {
 			return err
 		}
 	}
+	is := byID(c.features)
+	for i, f := range c.Features.Added {
+		x := &c.Features.Added[i]
+		x.Files = firstFiles(is[f.ID])
+		if x.Parts, x.MoreParts, err = t.parts(ctx, c.snapshotID, c.Repo, is[f.ID]); err != nil {
+			return err
+		}
+	}
+	before, err := featuresAt(ctx, db, c.SourceID, c.PrevCommit)
+	if err != nil {
+		return err
+	}
+	was := byID(before)
+	for i, f := range c.Features.Removed {
+		x := &c.Features.Removed[i]
+		x.Files = firstFiles(was[f.ID])
+		if x.Parts, x.MoreParts, err = t.parts(ctx, prev, c.Repo, was[f.ID]); err != nil {
+			return err
+		}
+		x.Users, x.MoreUsers = usersOfRemoved(was[f.ID], c.Features.Breaking)
+	}
+	touched, err := touchedOfRun(ctx, db, c.Repo, c.ImpactRunID)
+	if err != nil {
+		return err
+	}
+	c.Files = len(touched)
 	if c.ImpactRunID == "" || len(c.Features.Changed) == 0 {
 		return nil
 	}

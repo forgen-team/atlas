@@ -33,9 +33,9 @@ export function sectionOf(pathname: string): Section | null {
   return SECTIONS.find((s) => s.path !== "/" && underPath(pathname, s.path)) ?? null;
 }
 
-/** 섹션의 처음 화면인가 — 작업 공간 배지는 여기에만 둔다(시안 v2: 기능·묻기). */
+/** 섹션의 처음 화면인가 — 작업 공간 배지는 여기에만 둔다(시안 v2: 기능·묻기). 변경 기록 하나 `/changes/:id` 는 목록 옆에서 고른 것이라 같은 화면이다. */
 export function isSectionRoot(pathname: string): boolean {
-  return SECTIONS.some((s) => s.path === pathname);
+  return SECTIONS.some((s) => s.path === pathname) || pathname.startsWith("/changes/");
 }
 
 /** 설정 허브 "/settings" 는 정확히 그 경로일 때만 — 없는 하위 경로(공개판 /settings/export 등)는 "찾을 수 없음"(r4 B3 S26) */
@@ -69,7 +69,7 @@ export interface BackLink {
   label: string;
 }
 
-/** 경로의 위 단계: 설정 하위 → 설정, 작업 공간 → 수집, 기능 페이지·기능 지도·답 → 기능, 질문에서 연 영향 결과 → 그 질문, 영향 결과·질문 → 변경 영향, 변경 기록 하나 → 변경 기록, 평가 실행 → 평가. 섹션 처음 화면·설정 허브는 없음. */
+/** 경로의 위 단계: 설정 하위 → 설정, 작업 공간 → 수집, 기능 페이지·기능 지도·답 → 기능, 질문에서 연 영향 결과 → 그 질문, 영향 결과·질문 → 변경 영향, 평가 실행 → 평가. 섹션 처음 화면(변경 기록 하나 포함)·설정 허브는 없음. */
 export function backFor(pathname: string, search = ""): BackLink | null {
   if (pathname.startsWith("/settings/collect/")) { return { href: "/settings/collect", label: t("app.title.collect") }; }
   if (pathname.startsWith("/settings/")) { return { href: "/settings", label: t("app.title.settings") }; }
@@ -78,7 +78,6 @@ export function backFor(pathname: string, search = ""): BackLink | null {
   const thread = pathname.startsWith("/impact/runs/") ? new URLSearchParams(search).get("thread") : null;
   if (thread) { return { href: `/impact/threads/${encodeURIComponent(thread)}`, label: t("app.back.impact_thread") }; }
   if (pathname.startsWith("/impact/")) { return { href: "/impact", label: t("app.section.impact") }; }
-  if (pathname.startsWith("/changes/")) { return { href: "/changes", label: t("app.section.changes") }; }
   if (__WITEMS__ && pathname === "/ops/eval" && new URLSearchParams(search).has("run")) { return { href: "/ops/eval", label: t("app.title.eval") }; }
   return null;
 }

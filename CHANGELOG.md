@@ -2,6 +2,13 @@
 
 All notable changes to atlas are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow the `v*` tags. atlas is pre-1.0: anything may change between minor versions.
 
+## 0.6.2 — 2026-12-22
+
+### Changed
+- The change record opens on the latest change, with a list of changes by week on the left; picking one shows it on the right without leaving the page, and `/changes/:id` links open with that change picked. On narrow screens the list folds above the change.
+- Each change shows the releases it brought in: `release/*` remote branches and version tags (`v1.2.3`) that the range merged. Deploy tags such as `dev-` or `stg-` are left out. Run a collect once after upgrading to fill the releases of earlier changes.
+- Breaking changes show the removed code lines and, for every place that used them, its code line and what happens now ("calls a route that no longer exists", "this import no longer builds", "a query that reads this column fails"), with a verdict: must fix, no effect or not checked. Added and removed features list their screens, API routes, server functions and tables with code lines. The head of a change counts commits, changed files, contributors, releases and breaking changes that must be fixed.
+
 ## 0.6.1 — 2026-12-22
 
 ### Added

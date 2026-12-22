@@ -1,18 +1,18 @@
 import { fireEvent, screen, within } from "@testing-library/react";
+import { useLocation } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 import { mockApi, renderApp } from "@/src/test/api";
 import { tIn } from "@/src/shared/i18n/core";
-import { formatTime } from "@/src/shared/lib/format";
 import type { ImpactRun } from "@/src/pages/code/impact/api";
 import type { Change, ChangeSummary, ChangeWeek } from "../api";
-import { breakLabel, changeMeta, changeTitle, fileName, groupChanged, reachHow, shortPaths, weekLines, weekLineText, weekRange } from "../format";
+import { breakLabel, breakVerdict, changeTitle, fileName, groupChanged, reachHow, releaseShort, rowTime, shortPaths, userResult, weekRange } from "../format";
 
 const SUMMARY: ChangeSummary = {
   id: "c2", sourceId: "src1", repo: "shop-backend", branch: "develop", kind: "change", prevCommit: "aaaaaaa1111", commit: "bbbbbbb2222",
   committedAt: "2026-12-17T01:00:00Z", recordedAt: "2026-12-17T01:05:00Z", commitCount: 3, added: 1, removed: 1, changed: 2, renamed: 0, breaking: 0, affected: 4, impactRunId: "", error: "",
 };
 const START: ChangeSummary = { ...SUMMARY, id: "c1", kind: "start", prevCommit: "", commit: "aaaaaaa1111", commitCount: 0, added: 0, removed: 0, changed: 0, affected: 0 };
-const OTHER: ChangeSummary = { ...SUMMARY, id: "c3", repo: "shop-frontend", branch: "main", error: "git log failed" };
+const OTHER: ChangeSummary = { ...SUMMARY, id: "c3", repo: "shop-frontend", branch: "main", error: "git log failed", breaking: 2, releases: [{ name: "release/20261216", kind: "branch" }, { name: "v1.4.0", kind: "tag" }] };
 const commits = Array.from({ length: 12 }, (_, i) => ({ sha: `sha${String(i).padStart(4, "0")}xyz`, subject: `커밋 ${i}`, author: "kim", at: "2026-12-17T00:00:00Z" }));
 const DETAIL: Change = {
   ...SUMMARY,
@@ -62,6 +62,7 @@ function api(extra: Record<string, unknown> = {}) {
     "GET /v1/workspaces/ws1/changes/weeks": { weeks: [WEEK, EARLIER], repos: ["shop-backend", "shop-frontend"] },
     "GET /v1/workspaces/ws1/changes/c2": DETAIL,
     "GET /v1/workspaces/ws1/changes/c1": { ...START, commits: [], features: null },
+    "GET /v1/workspaces/ws1/changes/c3": { ...OTHER, commits: [], features: { added: [], removed: [], changed: [] } },
     "GET /v1/workspaces/ws1/features": { features: [] },
     ...extra,
   });
@@ -70,18 +71,32 @@ function api(extra: Record<string, unknown> = {}) {
 const ko = (k: Parameters<typeof tIn>[1], p?: Parameters<typeof tIn>[2]) => tIn("ko", k, p);
 const en = (k: Parameters<typeof tIn>[1], p?: Parameters<typeof tIn>[2]) => tIn("en", k, p);
 
-describe("변경 기록 목록 문구", () => {
-  it("제목은 저장소 · 브랜치 짧은커밋, 보조 줄은 커밋 · 깨지는 변경 · 추가 · 삭제 · 이름 변경 · 개선(상세와 같은 순서) · 영향 기능 수 · 시각, 커밋 수 말고는 0인 것을 뺀다", () => {
+describe("변경 기록 문구", () => {
+  it("제목은 저장소 · 브랜치 짧은커밋, 목록 행의 때는 월/일 시:분, 깨지는 변경 판정과 결과 한 줄", () => {
     expect(changeTitle(SUMMARY)).toBe("shop-backend · develop bbbbbbb");
-    expect(changeMeta(SUMMARY, ko)).toBe(`커밋 3 · 기능 추가 1 · 기능 삭제 1 · 기능 개선 2 · 영향 기능 4 · ${formatTime(SUMMARY.committedAt)}`);
-    expect(changeMeta({ ...SUMMARY, added: 0, removed: 0, renamed: 1, breaking: 5 }, ko)).toBe(`커밋 3 · 깨지는 변경 5 · 이름 변경 1 · 기능 개선 2 · 영향 기능 4 · ${formatTime(SUMMARY.committedAt)}`);
-    expect(changeMeta({ ...SUMMARY, added: 0, removed: 0, changed: 0, affected: 0, commitCount: 0 }, ko)).toBe(`커밋 0 · ${formatTime(SUMMARY.committedAt)}`);
-    expect(changeMeta(START, ko)).toBe(`기준 시작(비교할 이전 기록 없음) · ${formatTime(START.committedAt)}`);
-    expect(changeMeta({ ...SUMMARY, committedAt: "", recordedAt: "" }, en)).toBe("Commits 3 · Added 1 · Removed 1 · Improved 2 · Affected features 4");
-    expect(fileName("src/a/one.ts")).toBe("one.ts");
+    const at = new Date(SUMMARY.committedAt);
+    expect(rowTime(SUMMARY)).toBe(`${at.getMonth() + 1}/${at.getDate()} ${String(at.getHours()).padStart(2, "0")}:${String(at.getMinutes()).padStart(2, "0")}`);
+    expect(breakLabel({ kind: "column", change: "renamed", name: "orders.status", to: "orders.state", file: "be:db.sql" }, ko)).toBe("칼럼 이름 바뀜");
+    expect(reachHow({ file: "be:a.ts", via: "call_resolved", from: "createOrder", depth: 1 }, ko)).toBe("호출 · createOrder 사용");
+    expect(reachHow({ file: "fe:b.ts", via: "http", from: "createOrder", through: "api", depth: 2 }, ko)).toBe("API 호출 · api 거쳐 createOrder 사용");
+    const route = { kind: "route" as const, change: "removed" as const, name: "GET /a", file: "be:a.ts" };
+    expect(breakVerdict({ ...route, checked: true, still: 1 })).toBe("fix");
+    expect(breakVerdict({ ...route, checked: true })).toBe("none");
+    expect(breakVerdict(route)).toBe("unchecked");
+    const still = { file: "fe:a.ts", via: "http", still: true, text: "fetch('/a')" };
+    expect(userResult(route, still, ko)).toBe("이 호출은 이제 없는 라우트를 부름");
+    expect(userResult({ ...route, change: "renamed" }, still, ko)).toBe("이 호출은 옛 경로를 부름");
+    expect(userResult({ ...route, kind: "export" }, { ...still, via: "import" }, ko)).toBe("이 import 는 빌드가 깨짐");
+    expect(userResult({ ...route, kind: "column" }, still, ko)).toBe("이 칼럼을 읽는 쿼리가 실패");
+    // 코드 줄이 없거나 이제 안 쓰면 결과 문구도 없다
+    expect(userResult(route, { ...still, text: "" }, ko)).toBe("");
+    expect(userResult(route, { ...still, still: false }, ko)).toBe("");
+    expect(releaseShort("release/20261221")).toBe("20261221");
+    expect(releaseShort("v1.4.0")).toBe("v1.4.0");
   });
 
   it("함께 보이는 파일 이름이 겹치면 갈리는 데까지 위 폴더를 붙인다", () => {
+    expect(fileName("src/a/one.ts")).toBe("one.ts");
     expect(shortPaths(["be:src/a/routes/x.ts", "be:src/b/routes/x.ts", "be:src/y.ts"])).toEqual(["a/routes/x.ts", "b/routes/x.ts", "y.ts"]);
     expect(shortPaths(["be:src/x.ts", "fe:src/x.ts"])).toEqual(["be/src/x.ts", "fe/src/x.ts"]);
     expect(shortPaths(["be:src/x.ts", "be:src/x.ts"])).toEqual(["x.ts", "x.ts"]);
@@ -100,43 +115,59 @@ describe("변경 기록 목록 문구", () => {
     expect(groups[0]!.files).toEqual(["be:src/rules.ts", "be:src/a.ts", "be:src/b.ts"]);
   });
 
-  it("주 머리는 기간, 분류마다 한 줄(깨지는 변경 → 추가 → 삭제 → 이름 변경 → 개선): 수와 이름, 이름이 안 실린 나머지는 「외 n」, 0인 분류는 뺀다", () => {
+  it("주 기간 머리는 월 일 – 월 일", () => {
     expect(weekRange(WEEK, ko)).toBe("12월 14일 – 12월 20일");
-    expect(weekLines(WEEK, ko).map((l) => weekLineText(l, ko))).toEqual([
-      "깨지는 변경 2: 라우트 삭제 GET /coupons 외 1", "추가 2: 환불, 포인트", "삭제 1: 쿠폰", "이름 변경 1: 쿠폰함 → 할인", "개선 4: 주문, 결제 외 2",
-    ]);
-    expect(weekLines(WEEK, ko)[0]!.items[0]!.title).toBe("shop-backend:src/coupons.ts:3");
-    // 이름이 하나도 안 실린 분류는 수만
-    expect(weekLines({ ...WEEK, highlights: { ...WEEK.highlights, changed: [] } }, en).map((l) => weekLineText(l, en)).at(-1)).toBe("Improved 4");
-    expect(weekLineText(weekLines({ ...WEEK, added: 6, highlights: { ...WEEK.highlights, added: ["A", "B", "C", "D", "E"] } }, ko)[1]!, ko)).toBe("추가 6: A, B, C, D, E 외 1");
-    expect(weekLines(EARLIER, ko)).toEqual([]);
-    expect(breakLabel({ kind: "column", change: "renamed", name: "orders.status", to: "orders.state", file: "be:db.sql" }, ko)).toBe("칼럼 이름 바뀜");
-    expect(reachHow({ file: "be:a.ts", via: "call_resolved", from: "createOrder", depth: 1 }, ko)).toBe("호출 · createOrder 사용");
-    expect(reachHow({ file: "fe:b.ts", via: "http", from: "createOrder", through: "api", depth: 2 }, ko)).toBe("API 호출 · api 거쳐 createOrder 사용");
+    expect(weekRange(WEEK, en)).not.toBe("");
   });
 });
 
+function Where() {
+  return <span data-testid="where">{useLocation().pathname}</span>;
+}
+
 describe("변경 기록 /changes", () => {
-  it("주마다 묶어 최근 주 먼저: 기간 머리 · 분류 줄(수와 이름, 위치는 title) · 그 주의 기록 행(실패한 기록은 위험 표시), 저장소가 둘 이상이면 저장소 고르기", async () => {
+  it("왼쪽은 주마다 묶은 날짜 목록(때 · 저장소 · 릴리즈 · 깨짐 수), 오른쪽은 가장 최근 기록 — 고르면 그 자리에서 바뀌고 주소도 바뀐다", async () => {
     api();
-    renderApp("/changes");
-    const week = within(await screen.findByRole("region", { name: "12월 14일 – 12월 20일" }));
-    expect(week.getByRole("heading", { name: "12월 14일 – 12월 20일" })).toBeInTheDocument();
-    const lines = week.getAllByRole("listitem").slice(0, 5).map((li) => li.textContent);
-    expect(lines).toEqual(["깨지는 변경 2: 라우트 삭제 GET /coupons 외 1", "추가 2: 환불, 포인트", "삭제 1: 쿠폰", "이름 변경 1: 쿠폰함 → 할인", "개선 4: 주문, 결제 외 2"]);
-    expect(week.getByText("라우트 삭제 GET /coupons")).toHaveAttribute("title", "shop-backend:src/coupons.ts:3");
-    // 요약 줄은 분류 줄과 겹쳐 없앴다
-    expect(week.queryByText(/^기능 추가 2 ·/)).toBeNull();
-    const list = within(week.getByRole("list", { name: "12월 14일 – 12월 20일" }));
-    expect(list.getAllByRole("link").map((l) => l.getAttribute("href"))).toEqual(["/changes/c2", "/changes/c1", "/changes/c3"]);
-    expect(list.getByText("shop-backend · develop bbbbbbb")).toBeInTheDocument();
-    expect(list.getByText(/^기준 시작\(비교할 이전 기록 없음\)/)).toBeInTheDocument();
-    const earlier = within(screen.getByRole("region", { name: "12월 7일 – 12월 13일" }));
-    expect(earlier.getByText("기능 변화 없음")).toBeInTheDocument();
-    expect(earlier.getByRole("link")).toHaveAttribute("href", "/changes/c0");
-    const regions = screen.getAllByRole("region").map((r) => r.getAttribute("aria-label"));
-    expect(regions.indexOf("12월 14일 – 12월 20일")).toBeLessThan(regions.indexOf("12월 7일 – 12월 13일"));
+    renderApp("/changes", <Where />);
+    const nav = within(await screen.findByRole("navigation", { name: "변경 기록" }));
+    // 기본: 가장 최근 기록이 열려 있고 목록에서 골라져 있다
+    expect(await screen.findByRole("heading", { level: 2, name: "shop-backend · develop bbbbbbb" })).toBeInTheDocument();
+    const week = within(nav.getByRole("list", { name: "12월 14일 – 12월 20일" }));
+    expect(week.getAllByRole("link").map((l) => l.getAttribute("href"))).toEqual(["/changes/c2", "/changes/c1", "/changes/c3"]);
+    expect(week.getAllByRole("link")[0]).toHaveAttribute("aria-current", "page");
+    expect(nav.getByRole("heading", { name: "12월 7일 – 12월 13일" })).toBeInTheDocument();
+    // 행: 첫 기록은 「기준」, 릴리즈 배지(첫 것 + 나머지 수), 깨지는 변경 수, 실패한 기록은 위험 점
+    const other = week.getAllByRole("link")[2]!;
+    expect(other).toHaveTextContent("shop-frontend");
+    // 버전 태그가 있으면 태그를 먼저, 전체 목록은 title
+    expect(within(other).getByText("v1.4.0")).toBeInTheDocument();
+    expect(within(other).getByTitle(/^release\/20261216\s+v1\.4\.0$/)).toBeInTheDocument();
+    expect(within(other).getByText("+1")).toBeInTheDocument();
+    expect(within(other).getByText("깨짐 2")).toHaveAttribute("title", "깨지는 변경 2");
+    expect(within(other).getByRole("img", { name: "기록 실패" })).toBeInTheDocument();
+    expect(within(week.getAllByRole("link")[1]!).getByText("기준")).toBeInTheDocument();
+    // 주 분류 줄은 없다(상세 머리가 말한다)
+    expect(screen.queryByText(/^추가 2:/)).toBeNull();
+    fireEvent.click(other);
+    expect(await screen.findByRole("heading", { level: 2, name: "shop-frontend · main bbbbbbb" })).toBeInTheDocument();
+    expect(screen.getByTestId("where")).toHaveTextContent("/changes/c3");
+    expect(week.getAllByRole("link")[2]).toHaveAttribute("aria-current", "page");
+    // 상세 머리: 릴리즈 배지 · 깨지는 변경 수
+    const head = within(screen.getByRole("banner", { name: "요약" }));
+    expect(head.getByText("release/20261216")).toBeInTheDocument();
+    expect(head.getByText("v1.4.0")).toBeInTheDocument();
+    // 고쳐야 할 것이 없으면 위험색 없이 「고쳐야 함 0」
+    expect(head.getByText(/깨지는 변경 2\(고쳐야 함 0\)/)).not.toHaveClass("text-danger");
+    expect(screen.getByText("git log failed")).toBeInTheDocument();
     expect(screen.getByText("저장소")).toBeInTheDocument();
+  });
+
+  it("링크로 들어오면 그 기록이 골라진 채 열린다", async () => {
+    api();
+    renderApp("/changes/c1");
+    expect(await screen.findByText("이 저장소의 첫 기록이라 비교할 이전 기록이 없어요. 다음 커밋부터 변화가 보여요.")).toBeInTheDocument();
+    const nav = within(screen.getByRole("navigation", { name: "변경 기록" }));
+    expect(nav.getByRole("link", { current: "page" })).toHaveAttribute("href", "/changes/c1");
   });
 
   it("기록이 없으면 수집 설정으로 보내는 빈 상태", async () => {
@@ -152,9 +183,14 @@ describe("변경 기록 하나 /changes/:id", () => {
   it("요약 → 바뀐 기능(추가·삭제·개선, 파일 셋 + n개 더) → 영향 없음 한 줄 → 커밋(10개 + n개 더)", async () => {
     api();
     renderApp("/changes/c2");
-    expect(await screen.findByRole("heading", { level: 1, name: "shop-backend · develop bbbbbbb" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 2, name: "shop-backend · develop bbbbbbb" })).toBeInTheDocument();
     expect(screen.getByText("aaaaaaa..bbbbbbb")).toBeInTheDocument();
-    expect(screen.queryByText("커밋 3개")).toBeNull();
+    // 머리 한 줄: 커밋 · 기여자(보이는 커밋이 다면 그대로) · 기능 추가·삭제·개선 · 영향 기능
+    const head = screen.getByRole("banner", { name: "요약" });
+    expect(head).toHaveTextContent("커밋 3");
+    expect(head).toHaveTextContent("기여자 1");
+    expect(head).toHaveTextContent("기능 추가 1");
+    expect(head).toHaveTextContent("영향 기능 4");
     const features = within(screen.getByRole("region", { name: "바뀐 기능" }));
     expect(features.getByRole("heading", { name: "추가 1" })).toBeInTheDocument();
     expect(features.getByRole("link", { name: "환불" })).toHaveAttribute("href", "/features/refunds");
@@ -169,7 +205,8 @@ describe("변경 기록 하나 /changes/:id", () => {
     expect(commitList.getAllByRole("listitem")).toHaveLength(10);
     fireEvent.click(screen.getByRole("button", { name: "커밋 2개 더 보기" }));
     expect(commitList.getAllByRole("listitem")).toHaveLength(12);
-    expect(document.querySelector(".fg-page__back")).toHaveAttribute("href", "/changes");
+    // 목록 옆에서 고른 기록이라 ← 없이 섹션 처음 화면과 같은 머리줄
+    expect(document.querySelector(".fg-page__back")).toBeNull();
   });
 
   it("개선 항목은 바뀐 함수(종류·경로:줄)와 바뀐 줄 -/+ 전후, 쓰는 곳(경로:줄 · 심볼 · 이어지는 방식)을 펼쳐 보이고, 이름 변경·깨지는 변경(쓰던 곳·아직 씀·저장 상한)은 따로", async () => {
@@ -181,9 +218,24 @@ describe("변경 기록 하나 /changes/:id", () => {
     api({
       "GET /v1/workspaces/ws1/changes/c2": {
         ...DETAIL,
+        breaking: 18,
         features: {
-          added: [{ id: "refunds", name: "환불", files: ["shop-backend:src/refunds.ts", "shop-backend:src/admin/routes/index.ts", "shop-backend:src/shop/routes/index.ts"] }],
-          removed: [],
+          added: [{
+            id: "refunds", name: "환불", files: ["shop-backend:src/refunds.ts", "shop-backend:src/admin/routes/index.ts", "shop-backend:src/shop/routes/index.ts"],
+            parts: [
+              { kind: "screen", name: "RefundPage", file: "shop-frontend:src/RefundPage.tsx", line: 4, text: "export function RefundPage() {" },
+              { kind: "route", name: "POST /refunds", file: "shop-backend:src/refunds.ts", line: 7, text: "router.post('/refunds', refund)" },
+            ],
+            moreParts: 2,
+          }],
+          removed: [{
+            id: "gifts", name: "선물", files: ["shop-backend:src/gifts.ts"],
+            parts: [
+              { kind: "table", name: "gifts", file: "shop-backend:src/gifts.ts", line: 2, text: "CREATE TABLE gifts (" },
+              ...Array.from({ length: 13 }, (_, i) => ({ kind: "function" as const, name: `gift${i}`, file: "shop-backend:src/gifts.ts", line: 10 + i, text: `export function gift${i}() {` })),
+            ],
+            users: [{ file: "shop-frontend:src/gift.ts", line: 9, via: "http", still: true, text: "fetch('/gifts')" }],
+          }],
           renamed: [{ id: "discount", name: "할인", prevId: "coupons", prevName: "쿠폰" }],
           changed: [
             {
@@ -199,10 +251,12 @@ describe("변경 기록 하나 /changes/:id", () => {
           breaking: [{
             kind: "route", change: "renamed", name: "POST /orders", to: "POST /v2/orders", file: "shop-backend:src/orders.ts", line: 8,
             users: [
-              { file: "shop-frontend:src/api/orders.ts", line: 14, symbol: "postOrder", via: "http", still: true },
-              { file: "shop-admin:src/orders.ts", line: 3, via: "http" },
+              { file: "shop-frontend:src/api/orders.ts", line: 14, symbol: "postOrder", via: "http", still: true, text: "return http.post('/orders', body)" },
+              { file: "shop-admin:src/orders.ts", line: 3, via: "http", text: "http.post('/orders')" },
             ],
             moreUsers: 1, still: 1, checked: true,
+            was: [{ op: "-", old: 8, text: "router.post('/orders', createOrder)" }],
+            is: [{ op: "+", new: 8, text: "router.post('/v2/orders', createOrder)" }],
           }, ...breaking],
           breaksMore: 5,
         },
@@ -225,8 +279,11 @@ describe("변경 기록 하나 /changes/:id", () => {
     expect(features.getByRole("link", { name: "배송" })).toHaveAttribute("href", "/features/delivery");
     expect(features.getAllByRole("button", { name: /^바뀐 코드/ })).toHaveLength(2);
     expect(features.getByText(/delivery\.ts/)).toBeInTheDocument();
+    // 개선 항목 머리에 판정: 바깥에서 쓰는 곳 n / 없음
+    expect(features.getByText("바깥에서 쓰는 곳 5")).toBeInTheDocument();
+    expect(features.getByText("2단계 안 바깥에서 쓰는 곳 없음")).toBeInTheDocument();
     // 첫 개선 항목은 펼쳐져 있다: 바뀐 함수 · 바뀐 줄 · 영향 받을 수 있는 곳
-    const toggle = features.getByRole("button", { name: /^바뀐 코드 3.*쓰는 곳 5/ });
+    const toggle = features.getByRole("button", { name: /^바뀐 코드 3/ });
     expect(toggle).toHaveAttribute("aria-expanded", "true");
     // 바뀌지 않은 줄을 건너뛴 자리에는 ⋯(이전·지금 두 칸), 줄 번호는 이전·지금 칸이 따로
     expect(features.getAllByText("⋯")).toHaveLength(2);
@@ -242,25 +299,50 @@ describe("변경 기록 하나 /changes/:id", () => {
     expect(features.getByText("API 호출 · createOrder 사용")).toBeInTheDocument();
     expect(features.getByText("4곳 더")).toBeInTheDocument();
     // 둘째부터는 접혀 있다
-    expect(features.getByRole("button", { name: /^바뀐 코드 1.*쓰는 곳 0/ })).toHaveAttribute("aria-expanded", "false");
-    // 쓰는 곳을 못 찾았으면 빈 상태 한 줄
+    expect(features.getByRole("button", { name: /^바뀐 코드 1/ })).toHaveAttribute("aria-expanded", "false");
     expect(features.getAllByText("바뀐 파일 밖 2단계 안에서는 쓰는 곳을 찾지 못함").length).toBeGreaterThan(0);
+    // 추가된 기능: 구성 요소(종류 · 이름 · 경로:줄 · 코드 줄)
+    expect(features.getByRole("button", { name: "구성 요소 4" })).toHaveAttribute("aria-expanded", "true");
+    expect(features.getByText("RefundPage")).toBeInTheDocument();
+    expect(features.getByText("화면")).toBeInTheDocument();
+    expect(features.getByText("router.post('/refunds', refund)")).toBeInTheDocument();
+    expect(features.getByText("2개 더")).toBeInTheDocument();
+    // 삭제된 기능: 이전 구성 요소와 아직 쓰는 곳(코드 줄) — 고쳐야 함
+    expect(features.getByText("CREATE TABLE gifts (")).toBeInTheDocument();
+    // 구성 요소는 12개까지, 나머지는 눌러서
+    expect(features.getByRole("button", { name: "구성 요소 14" })).toHaveAttribute("aria-expanded", "true");
+    expect(features.queryByText("gift12")).toBeNull();
+    fireEvent.click(features.getByRole("button", { name: "2개 더 보기" }));
+    expect(features.getByText("gift12")).toBeInTheDocument();
+    expect(features.getByText("fetch('/gifts')")).toBeInTheDocument();
+    expect(features.getByText("쓰던 곳 1")).toBeInTheDocument();
+
     const broken = within(screen.getByRole("region", { name: "깨지는 변경" }));
     expect(broken.getByRole("heading", { level: 2 })).toHaveTextContent("깨지는 변경18");
-    expect(broken.getByText("라우트 이름 바뀜")).toBeInTheDocument();
-    expect(broken.getByText("POST /orders → POST /v2/orders")).toBeInTheDocument();
-    // 변경 전에 쓰던 곳: 펼치면 경로:줄 · 심볼 · 방식 · 아직 씀
-    const users = broken.getByRole("button", { name: /^쓰던 곳 3.*아직 씀 1/ });
-    expect(users).toHaveAttribute("aria-expanded", "false");
-    fireEvent.click(users);
-    expect(broken.getByText("src/api/orders.ts:14")).toBeInTheDocument();
-    expect(broken.getByText("아직 씀")).toBeInTheDocument();
-    expect(broken.getByText("1곳 더")).toBeInTheDocument();
-    // 쓰던 곳이 0이면 펼침 대신 한 줄: 라우트는 모든 저장소를 봐서 「없음」, 나머지는 저장소 안, 못 찾아봤으면 「확인 못 함」
+    // 머리 한 줄: 깨지는 변경 n(고쳐야 함 m)
+    expect(screen.getByRole("banner", { name: "요약" })).toHaveTextContent("깨지는 변경 18(고쳐야 함 1)");
+    const rows = () => broken.getByRole("list", { name: "깨지는 변경" }).children;
+    // 고쳐야 할 것이 먼저: 판정 · 종류 · 이름 → 새 이름, 변경 전·지금 코드, 쓰던 곳(코드 줄 · 결과 한 줄)이 펼치지 않아도 보인다
+    const first = within(rows()[0] as HTMLElement);
+    expect(first.getByText("고쳐야 함")).toBeInTheDocument();
+    expect(first.getByText("라우트 이름 바뀜")).toBeInTheDocument();
+    expect(first.getByText("POST /orders → POST /v2/orders")).toBeInTheDocument();
+    expect(first.getByText("router.post('/orders', createOrder)")).toBeInTheDocument();
+    expect(first.getByText("router.post('/v2/orders', createOrder)")).toBeInTheDocument();
+    expect(first.getByText("쓰던 곳 3")).toBeInTheDocument();
+    expect(first.getByText("아직 씀 1")).toBeInTheDocument();
+    expect(first.getByText("src/api/orders.ts:14")).toBeInTheDocument();
+    expect(first.getByText("return http.post('/orders', body)")).toBeInTheDocument();
+    expect(first.getByText("이 호출은 옛 경로를 부름")).toBeInTheDocument();
+    expect(first.getByText("이제 안 씀")).toBeInTheDocument();
+    expect(first.getAllByText(/^이 호출은/)).toHaveLength(1);
+    expect(first.getByText("1곳 더")).toBeInTheDocument();
+    // 쓰던 곳이 0이면 찾은 범위를 밝힌 한 줄과 판정: 라우트는 모든 저장소, 나머지는 저장소 안, 못 찾아봤으면 「확인 못 함」
+    expect(within(rows()[1] as HTMLElement).getByText("영향 없음")).toBeInTheDocument();
     expect(broken.getByText("쓰던 곳 없음")).toBeInTheDocument();
     expect(broken.getByText("이 저장소 안에서 쓰던 곳 없음")).toBeInTheDocument();
     expect(broken.getAllByText("쓰던 곳 확인 못 함(스냅샷 없음)")).toHaveLength(7);
-    const rows = () => broken.getByRole("list", { name: "깨지는 변경" }).children;
+    expect(broken.getAllByText("확인 못 함")).toHaveLength(7);
     expect(rows()).toHaveLength(10);
     expect(broken.queryByText(/저장 상한/)).toBeNull();
     fireEvent.click(broken.getByRole("button", { name: "3개 더 보기" }));

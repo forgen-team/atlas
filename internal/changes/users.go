@@ -23,6 +23,9 @@ type User struct {
 	Symbol string `json:"symbol,omitempty"`
 	Via    string `json:"via"` // http, import, call_resolved, call_name_only, db
 	Still  bool   `json:"still,omitempty"`
+	// Text is the code at Line: where it still uses it in the change when
+	// Still, else where it used it before.
+	Text string `json:"text,omitempty"`
 }
 
 // ShownUsers is how many users a breaking change lists (MoreUsers: the rest).
@@ -33,8 +36,8 @@ const ShownUsers = 5
 type world map[string]string // snapshot id → repository name
 
 type httpCall struct {
-	repo, path, method, url, symbol string
-	line                            int
+	snap, repo, path, method, url, symbol string
+	line                                  int
 }
 
 // usage finds the users of a row's breaking changes, reading each world once.
@@ -115,6 +118,9 @@ func (u *usage) fill(ctx context.Context, list []Break) error {
 			all = all[:ShownUsers]
 		}
 		list[i].Users, list[i].Checked = all, true
+		if err := u.code(ctx, &list[i]); err != nil {
+			return err
+		}
 	}
 	return nil
 }
@@ -132,15 +138,14 @@ func (u *usage) callsOf(ctx context.Context, w world, key string) ([]httpCall, e
 	defer rows.Close()
 	var out []httpCall
 	for rows.Next() {
-		var snap string
 		var c httpCall
-		if err := rows.Scan(&snap, &c.path, &c.method, &c.url, &c.line, &c.symbol); err != nil {
+		if err := rows.Scan(&c.snap, &c.path, &c.method, &c.url, &c.line, &c.symbol); err != nil {
 			return nil, err
 		}
 		if u.noise.is(c.path) {
 			continue
 		}
-		c.repo = w[snap]
+		c.repo = w[c.snap]
 		out = append(out, c)
 	}
 	u.calls[key] = out
@@ -162,10 +167,11 @@ func (u *usage) routeUsers(ctx context.Context, b Break) ([]User, error) {
 	if err != nil {
 		return nil, err
 	}
-	still := map[string]bool{}
+	still := map[string]httpCall{}
 	for _, c := range now {
-		if callReaches(c.method, c.url, method, pattern) {
-			still[c.repo+":"+c.path] = true
+		k := c.repo + ":" + c.path
+		if _, ok := still[k]; !ok && callReaches(c.method, c.url, method, pattern) {
+			still[k] = c
 		}
 	}
 	var out []User
@@ -176,7 +182,17 @@ func (u *usage) routeUsers(ctx context.Context, b Break) ([]User, error) {
 			continue
 		}
 		seen[k] = true
-		out = append(out, User{File: k, Line: c.line, Symbol: c.symbol, Via: "http", Still: still[k]})
+		x := User{File: k, Line: c.line, Symbol: c.symbol, Via: "http"}
+		at := c
+		if n, ok := still[k]; ok {
+			x.Still, x.Line, x.Symbol, at = true, n.line, n.symbol, n
+		}
+		text, err := u.lineText(ctx, at.snap, at.path, at.line)
+		if err != nil {
+			return nil, err
+		}
+		x.Text = text
+		out = append(out, x)
 	}
 	return out, nil
 }
@@ -255,13 +271,13 @@ func (u *usage) nowContent(ctx context.Context, repo, p string) (string, bool, e
 }
 
 type edgeUse struct {
-	repo, path, kind, symbol, detail string
-	toSymbol                         sql.NullInt64
-	line                             int
+	snap, repo, path, kind, symbol, detail string
+	toSymbol                               sql.NullInt64
+	line                                   int
 }
 
 func (u *usage) edgesTo(ctx context.Context, q string, args ...any) ([]edgeUse, error) {
-	rows, err := u.db.QueryContext(ctx, `SELECT src.name, f.path, e.kind, COALESCE(y.name, ''), COALESCE(e.detail_json, '{}'), e.to_symbol, COALESCE(e.site_line, 0)
+	rows, err := u.db.QueryContext(ctx, `SELECT f.snapshot_id, src.name, f.path, e.kind, COALESCE(y.name, ''), COALESCE(e.detail_json, '{}'), e.to_symbol, COALESCE(e.site_line, 0)
 		FROM edges e JOIN files f ON f.id = e.from_file JOIN snapshots s ON s.id = f.snapshot_id JOIN sources src ON src.id = s.source_id
 		LEFT JOIN symbols y ON y.id = e.from_symbol WHERE `+q+` ORDER BY f.path, e.site_line`, args...)
 	if err != nil {
@@ -271,7 +287,7 @@ func (u *usage) edgesTo(ctx context.Context, q string, args ...any) ([]edgeUse, 
 	var out []edgeUse
 	for rows.Next() {
 		var e edgeUse
-		if err := rows.Scan(&e.repo, &e.path, &e.kind, &e.symbol, &e.detail, &e.toSymbol, &e.line); err != nil {
+		if err := rows.Scan(&e.snap, &e.repo, &e.path, &e.kind, &e.symbol, &e.detail, &e.toSymbol, &e.line); err != nil {
 			return nil, err
 		}
 		if !u.noise.is(e.path) {
@@ -318,8 +334,14 @@ func (u *usage) exportUsers(ctx context.Context, b Break) ([]User, error) {
 		if err != nil {
 			return nil, err
 		}
-		still := ok && len(named(content, b.Name, false)) > 0 && strings.Contains(content, module)
-		out = append(out, User{File: k, Line: e.line, Symbol: e.symbol, Via: e.kind, Still: still})
+		x := User{File: k, Line: e.line, Symbol: e.symbol, Via: e.kind}
+		if at := named(content, b.Name, false); ok && len(at) > 0 && strings.Contains(content, module) {
+			x.Still, x.Line = true, at[0]
+			x.Text = strings.TrimSpace(strings.Split(content, "\n")[at[0]-1])
+		} else if x.Text, err = u.lineText(ctx, e.snap, e.path, e.line); err != nil {
+			return nil, err
+		}
+		out = append(out, x)
 	}
 	return out, nil
 }
@@ -363,7 +385,7 @@ func (u *usage) tableUsers(ctx context.Context, b Break) ([]User, error) {
 		seen[k] = true
 		line := e.line
 		if col != "" {
-			l, ok, err := u.t.lines(ctx, prev, e.path)
+			l, ok, err := u.t.lines(ctx, e.snap, e.path)
 			if err != nil {
 				return nil, err
 			}
@@ -377,7 +399,18 @@ func (u *usage) tableUsers(ctx context.Context, b Break) ([]User, error) {
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, User{File: k, Line: line, Symbol: e.symbol, Via: "db", Still: ok && (col == "" && len(named(content, table, false)) > 0 || col != "" && len(columnLines(content, table, col)) > 0)})
+		x := User{File: k, Line: line, Symbol: e.symbol, Via: "db"}
+		at := named(content, table, false)
+		if col != "" {
+			at = columnLines(content, table, col)
+		}
+		if ok && len(at) > 0 {
+			x.Still, x.Line = true, at[0]
+			x.Text = strings.TrimSpace(strings.Split(content, "\n")[at[0]-1])
+		} else if x.Text, err = u.lineText(ctx, e.snap, e.path, line); err != nil {
+			return nil, err
+		}
+		out = append(out, x)
 	}
 	return out, nil
 }

@@ -31,6 +31,11 @@ type Break struct {
 	MoreUsers int    `json:"moreUsers,omitempty"`
 	Still     int    `json:"still,omitempty"`
 	Checked   bool   `json:"checked,omitempty"`
+	// Was is its code before the change (at most ShownWas lines, WasMore the
+	// rest), Is a renamed one's code now — filled when a row is read.
+	Was     []Line `json:"was,omitempty"`
+	WasMore int    `json:"wasMore,omitempty"`
+	Is      []Line `json:"is,omitempty"`
 }
 
 // BreaksKept bounds the breaking changes stored on one row (BreaksMore: the rest).

@@ -61,6 +61,23 @@ func collect(t *testing.T, ctx context.Context, d *sql.DB, sourceID string) {
 	}
 }
 
+func releaseList(list []git.Release) string {
+	var out []string
+	for _, r := range list {
+		out = append(out, r.Kind+" "+r.Name)
+	}
+	slices.Sort(out)
+	return strings.Join(out, ",")
+}
+
+func partList(list []Part) string {
+	var out []string
+	for _, p := range list {
+		out = append(out, p.Kind+" "+p.Name+" :"+itoa(p.Line)+" "+p.Text)
+	}
+	return strings.Join(out, "\n")
+}
+
 func names(list []Feature) string {
 	var out []string
 	for _, f := range list {
@@ -145,6 +162,10 @@ func TestRecord(t *testing.T) {
 	}
 	gitIn(t, repo, "add", "-A")
 	gitIn(t, repo, "commit", "-q", "-m", "coupons in, users out")
+	// what the range brought in: a release branch on the remote and a version tag (a deploy tag is not one)
+	gitIn(t, repo, "update-ref", "refs/remotes/origin/release/2026.1", "HEAD")
+	gitIn(t, repo, "tag", "v1.2.0")
+	gitIn(t, repo, "tag", "dev-1")
 	current = []flow.Feature{
 		{ID: "order", Name: "주문", Files: []string{key("src/orders.ts")}},
 		{ID: "coupon", Name: "쿠폰", Files: []string{key("src/coupons.ts")}},
@@ -195,6 +216,42 @@ func TestRecord(t *testing.T) {
 	}
 	if c.Features.Added[0].Files[0] != key("src/coupons.ts") || c.Features.Removed[0].Files[0] != key("src/users.ts") {
 		t.Fatalf("files of added and removed: %+v %+v", c.Features.Added, c.Features.Removed)
+	}
+	if got := releaseList(list[0].Releases); got != "branch release/2026.1,tag v1.2.0" || !c.Features.ReleasesRead {
+		t.Fatalf("releases: %s", got)
+	}
+	// an added feature lists its parts now, a removed one its parts before — each with its line of code
+	if got := partList(c.Features.Added[0].Parts); !strings.Contains(got, "route GET /coupons :3 router.get('/coupons'") {
+		t.Fatalf("added parts: %s", got)
+	}
+	if got := partList(c.Features.Removed[0].Parts); !strings.Contains(got, "route POST /users :4 router.post('/users'") {
+		t.Fatalf("removed parts: %s", got)
+	}
+	// a breaking change shows its code before
+	for _, b := range c.Features.Breaking {
+		if b.Name == "GET /users" && (len(b.Was) != 1 || b.Was[0].Old != 3 || !strings.Contains(b.Was[0].Text, "router.get('/users'")) {
+			t.Fatalf("code before: %+v", b.Was)
+		}
+	}
+	if c.Files != 3 {
+		t.Fatalf("files changed: %d", c.Files)
+	}
+	// a row recorded before releases were kept gets them from the repository: when opened (not in the list), and stored by the next Record
+	if _, err := d.ExecContext(ctx, `UPDATE base_changes SET diff_json = json_remove(json_remove(diff_json, '$.releases'), '$.releasesRead') WHERE id = ?`, c.ID); err != nil {
+		t.Fatal(err)
+	}
+	if again, err := List(ctx, d); err != nil || len(again[0].Releases) != 0 {
+		t.Fatalf("list reads stored releases only: %+v %v", again, err)
+	}
+	if one, err := Get(ctx, d, c.ID); err != nil || releaseList(one.Releases) != "branch release/2026.1,tag v1.2.0" {
+		t.Fatalf("releases when opened: %+v %v", one.Releases, err)
+	}
+	if _, err := Record(ctx, d, "ws", features); err != nil {
+		t.Fatal(err)
+	}
+	var stored string
+	if err := d.QueryRowContext(ctx, `SELECT json_extract(diff_json, '$.releases') FROM base_changes WHERE id = ?`, c.ID).Scan(&stored); err != nil || !strings.Contains(stored, "v1.2.0") {
+		t.Fatalf("releases stored: %q %v", stored, err)
 	}
 	// a row recorded before renames and breaking changes were kept gets them when read
 	if _, err := d.ExecContext(ctx, `UPDATE base_changes SET diff_json = json_remove(json_remove(json_remove(diff_json, '$.v'), '$.breaking'), '$.renamed') WHERE id = ?`, c.ID); err != nil {
@@ -450,15 +507,21 @@ func TestBreakUsers(t *testing.T) {
 			if x.Still {
 				s += " still"
 			}
+			s += " [" + x.Text + "]"
 			u = append(u, s)
 		}
 		users[b.Kind+" "+b.Name] = strings.Join(u, ",") + " / " + itoa(b.Still)
 	}
-	if got := users["route GET /users"]; got != "shop-web:src/users.ts http still / 1" {
+	if got := users["route GET /users"]; got != "shop-web:src/users.ts http still [return fetch('/users').then((r) => r.json())] / 1" {
 		t.Fatalf("route users %q (all %v)", got, users)
 	}
-	if got := users["export helper"]; got != "shop-api:src/a.ts import still,shop-api:src/b.ts import / 1" {
+	if got := users["export helper"]; got != "shop-api:src/a.ts import still [import { helper } from './util'],shop-api:src/b.ts import [import { helper } from './util'] / 1" {
 		t.Fatalf("export users %q (all %v)", got, users)
+	}
+	for _, b := range c.Features.Breaking {
+		if b.Name == "helper" && (len(b.Was) != 3 || b.Was[0].Text != "export function helper(n: number) {" || b.Was[0].Old != 1) {
+			t.Fatalf("helper before: %+v", b.Was)
+		}
 	}
 	// the stored row keeps no users: they are read with the row
 	again, err := List(ctx, d)

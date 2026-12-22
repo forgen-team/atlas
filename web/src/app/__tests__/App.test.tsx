@@ -407,7 +407,7 @@ describe("sections", () => {
     expect(sectionOf("/changes/c1")?.id).toBe("changes");
     expect(sectionOf("/changesx")).toBeNull();
     expect(isSectionRoot("/changes")).toBe(true);
-    expect(isSectionRoot("/changes/c1")).toBe(false);
+    expect(isSectionRoot("/changes/c1")).toBe(true);
     expect(titleFor("/changes")).toBe("변경 기록");
     expect(titleFor("/changes/c1")).toBe("변경 기록");
     expect(sectionOf("/impact")?.id).toBe("impact");
@@ -444,7 +444,7 @@ describe("backFor (standalone ←)", () => {
     expect(backFor("/impact/runs/r1")).toEqual({ href: "/impact", label: "변경 영향" });
     expect(backFor("/impact")).toBeNull();
     // 변경 기록 하나 → 변경 기록
-    expect(backFor("/changes/c1")).toEqual({ href: "/changes", label: "변경 기록" });
+    expect(backFor("/changes/c1")).toBeNull();
     expect(backFor("/changes")).toBeNull();
     expect(backFor("/ask/t1")).toBeNull();
     expect(backFor("/ops/eval", "?run=r1")).toEqual({ href: "/ops/eval", label: "평가" });
