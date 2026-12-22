@@ -33,5 +33,7 @@ func init() {
 		"narrate.point.L9":       {En: "User journeys", Ko: "사용자 여정 설명"},
 		"narrate.point.L10":      {En: "Business area draft", Ko: "업무 영역 초안"},
 		"narrate.point.L11":      {En: "Flow start pick", Ko: "시작점 고르기"},
+		"narrate.point.L12":      {En: "Feature explanation", Ko: "기능 설명"},
+		"narrate.point.L13":      {En: "Weekly release notes", Ko: "주간 릴리즈 노트"},
 	})
 }

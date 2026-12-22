@@ -518,6 +518,32 @@ func TestBreakUsers(t *testing.T) {
 	if got := users["export helper"]; got != "shop-api:src/a.ts import still [import { helper } from './util'],shop-api:src/b.ts import [import { helper } from './util'] / 1" {
 		t.Fatalf("export users %q (all %v)", got, users)
 	}
+	// the list carries the same verdicts, stored when the row was recorded
+	// and given again to a row recorded before them
+	fix := 0
+	for _, b := range c.Features.Breaking {
+		if b.Still > 0 {
+			fix++
+		}
+	}
+	judged := func(what string) {
+		t.Helper()
+		l, err := List(ctx, d)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if s := l[0]; !s.Judged || s.BreakingFix != fix || s.BreakingChecked != len(c.Features.Breaking) || fix != 2 {
+			t.Fatalf("%s: judged %v fix %d checked %d, want fix %d of %d", what, s.Judged, s.BreakingFix, s.BreakingChecked, fix, len(c.Features.Breaking))
+		}
+	}
+	judged("recorded")
+	if _, err := d.ExecContext(ctx, `UPDATE base_changes SET diff_json = json_remove(diff_json, '$.breaksFix', '$.breaksChecked', '$.verdictsRead')`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Record(ctx, d, "ws", features); err != nil {
+		t.Fatal(err)
+	}
+	judged("backfilled")
 	for _, b := range c.Features.Breaking {
 		if b.Name == "helper" && (len(b.Was) != 3 || b.Was[0].Text != "export function helper(n: number) {" || b.Was[0].Old != 1) {
 			t.Fatalf("helper before: %+v", b.Was)

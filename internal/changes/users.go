@@ -51,28 +51,64 @@ type usage struct {
 	noise       noiseOf
 }
 
+// newUsage reads the other repositories as they were when the row's snapshot
+// was taken (each one's newest by then), before and now alike.
 func newUsage(ctx context.Context, db *sql.DB, t *texts, sourceID, repo, prev, now string) (*usage, error) {
+	return newUsageOf(ctx, db, t, sourceID, repo, prev, now, false)
+}
+
+// newUsageOf is newUsage; latest: the row is judged against the code as it
+// is now — the changed repository keeps the row's snapshot, every other one
+// its newest done snapshot whenever it was taken (the world before stays as
+// it was), so a place fixed after the change no longer still uses it.
+func newUsageOf(ctx context.Context, db *sql.DB, t *texts, sourceID, repo, prev, now string, latest bool) (*usage, error) {
 	u := &usage{db: db, t: t, repo: repo, before: world{prev: repo}, now: world{now: repo},
 		nowOf: map[string]string{repo: now}, calls: map[string][]httpCall{}, noise: noiseOf{}}
-	rows, err := db.QueryContext(ctx, `SELECT s.id, src.name FROM snapshots s JOIN sources src ON src.id = s.source_id
+	others := func(q string, args ...any) (map[string]string, []string, error) {
+		rows, err := db.QueryContext(ctx, q, args...)
+		if err != nil {
+			return nil, nil, fmt.Errorf("snapshots of other repositories: %w", err)
+		}
+		defer rows.Close()
+		byName := map[string]string{}
+		var order []string
+		for rows.Next() {
+			var id, name string
+			if err := rows.Scan(&id, &name); err != nil {
+				return nil, nil, err
+			}
+			if _, ok := byName[name]; ok || name == repo {
+				continue
+			}
+			byName[name] = id
+			order = append(order, name)
+		}
+		return byName, order, rows.Err()
+	}
+	then, order, err := others(`SELECT s.id, src.name FROM snapshots s JOIN sources src ON src.id = s.source_id
 		WHERE s.status = 'done' AND s.source_id != ? AND s.taken_at <= (SELECT taken_at FROM snapshots WHERE id = ?)
 		ORDER BY s.taken_at DESC, s.id DESC`, sourceID, now)
 	if err != nil {
-		return nil, fmt.Errorf("snapshots of other repositories: %w", err)
+		return nil, err
 	}
-	defer rows.Close()
-	for rows.Next() {
-		var id, name string
-		if err := rows.Scan(&id, &name); err != nil {
-			return nil, err
-		}
-		if _, ok := u.nowOf[name]; ok {
-			continue
-		}
-		u.nowOf[name] = id
-		u.before[id], u.now[id] = name, name
+	for _, name := range order {
+		u.before[then[name]] = name
 	}
-	return u, rows.Err()
+	if !latest {
+		for _, name := range order {
+			u.now[then[name]], u.nowOf[name] = name, then[name]
+		}
+		return u, nil
+	}
+	newest, order, err := others(`SELECT s.id, src.name FROM snapshots s JOIN sources src ON src.id = s.source_id
+		WHERE s.status = 'done' AND s.source_id != ? ORDER BY s.taken_at DESC, s.id DESC`, sourceID)
+	if err != nil {
+		return nil, err
+	}
+	for _, name := range order {
+		u.now[newest[name]], u.nowOf[name] = name, newest[name]
+	}
+	return u, nil
 }
 
 func (w world) ids() []any {

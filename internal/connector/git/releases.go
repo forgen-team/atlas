@@ -17,11 +17,11 @@ type Release struct {
 var versionTag = regexp.MustCompile(`^v?\d+(\.\d+)+$`)
 
 // Releases are the release branches (release/* on a remote) and version
-// tags whose commit is in from..to: merged into to, not into from. Newest
+// tags (local, or origin's under TagsRef) whose commit is in from..to: merged into to, not into from. Newest
 // first (by the ref's commit time); a branch on several remotes once.
 func Releases(ctx context.Context, dir, from, to string) ([]Release, error) {
 	out, err := run(ctx, dir, "for-each-ref", "--sort=-creatordate", "--format=%(refname)",
-		"--merged", to, "--no-merged", from, "refs/remotes", "refs/tags")
+		"--merged", to, "--no-merged", from, "refs/remotes", "refs/tags", strings.TrimSuffix(TagsRef, "/"))
 	if err != nil {
 		return nil, err
 	}
@@ -29,7 +29,11 @@ func Releases(ctx context.Context, dir, from, to string) ([]Release, error) {
 	seen := map[string]bool{}
 	for ref := range strings.SplitSeq(strings.TrimSpace(string(out)), "\n") {
 		var r Release
-		if tag, ok := strings.CutPrefix(ref, "refs/tags/"); ok {
+		tag, ok := strings.CutPrefix(ref, "refs/tags/")
+		if !ok {
+			tag, ok = strings.CutPrefix(ref, TagsRef)
+		}
+		if ok {
 			if !versionTag.MatchString(tag) {
 				continue
 			}

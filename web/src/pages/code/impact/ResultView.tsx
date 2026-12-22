@@ -263,17 +263,23 @@ function CompactResult({ ws, run, names }: { ws: string; run: ImpactRun; names: 
   );
 }
 
+/** 대상 이름 속 40자 커밋 해시는 앞 7자로(전체는 title) — 범위 대상 "저장소 a..b" 가 두 줄을 넘기지 않게. */
+export function shortShas(name: string): string {
+  return name.replace(/\b([0-9a-f]{7})[0-9a-f]{33}\b/g, "$1");
+}
+
 /** 머리줄 `이름 · 시각` — 이름이 비면 시각만(앞에 구분점이 홀로 남지 않게). */
 function HeadLine({ name, at }: { name: string; at: string }) {
+  const short = shortShas(name);
   return (
-    <p className="break-all text-sm text-fg-secondary">
-      {name ? `${name} · ` : ""}<span className="whitespace-nowrap">{formatTime(at)}</span>
+    <p className="break-all text-sm text-fg-secondary" title={short !== name ? name : undefined}>
+      {short ? `${short} · ` : ""}<span className="whitespace-nowrap">{formatTime(at)}</span>
     </p>
   );
 }
 
-/** compact: 기능 페이지 안 짧은 보기 — 코드 이름 대신 그 페이지가 준 이름을 쓴다. */
-export function ResultView({ ws, runId, compact }: { ws: string; runId: string; compact?: CompactNames }) {
+/** compact: 기능 페이지 안 짧은 보기 — 코드 이름 대신 그 페이지가 준 이름을 쓴다. noHead: 대상·시각을 이미 말하는 화면(변경 기록 상세) 안에서는 머리줄을 뺀다. */
+export function ResultView({ ws, runId, compact, noHead }: { ws: string; runId: string; compact?: CompactNames; noHead?: boolean }) {
   const q = useImpactRun(ws, runId);
   const t = useT();
   if (q.isLoading) { return <ListSkeleton rows={5} />; }
@@ -283,7 +289,7 @@ export function ResultView({ ws, runId, compact }: { ws: string; runId: string; 
   return (
     <div className="flex min-w-0 flex-col gap-3">
       {/* 긴 대상 목록은 아무 데서나 줄바꿈해도 되지만 날짜·시각은 한 덩이로(QA-30 "26. 11. 3" / "0. 오후 7:09"). */}
-      <HeadLine name={compact ? compact.title(run) : run.label} at={run.createdAt} />
+      {noHead ? null : <HeadLine name={compact ? compact.title(run) : run.label} at={run.createdAt} />}
       {run.state === "queued" || run.state === "running" ? (
         <div role="status" className="flex flex-col gap-2"><p className="text-sm text-fg">{t("code.impact.analyzing")}</p><ListSkeleton rows={3} /></div>
       ) : run.state === "failed" ? (

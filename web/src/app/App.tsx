@@ -4,7 +4,6 @@ import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { shouldRetry } from "@/src/shared/api/client";
 import { LangProvider } from "@/src/shared/i18n";
 import { AskPage } from "@/src/pages/ask/AskPage";
-import { ChangePage } from "@/src/pages/changes/ChangePage";
 import { ChangesPage } from "@/src/pages/changes/ChangesPage";
 import { FeaturePage } from "@/src/pages/features/FeaturePage";
 import { HomePage } from "@/src/pages/features/HomePage";
@@ -48,7 +47,7 @@ const LEGACY_PATHS = ["ask", "ask/*", "map/*", "knowledge", "knowledge/*", "toda
  * The screens under a shell (AppShell standalone, WitemsShell inside Witems) — 시안 v2.
  * 섹션 1: 기능·묻기 한 화면(Workbench — 기능 목록 `/`, 기능 페이지 `/features/:id`, 답 `/answers/:id`)과 기능 지도 `/map`(묶음 칸·묻기 창 없이 지도 폭을 다 쓴다).
  * 섹션 2: 변경 영향(질문·최근 질문 `/impact`, 스레드 `/impact/threads/:id`, 결과 `/impact/runs/:id` — 2026-12-09 오너: 자연어로 묻는 변경 영향).
- * 섹션 3: 변경 기록(왼쪽 날짜 목록 + 오른쪽 기록 하나 — `/changes` 는 가장 최근 기록, `/changes/:id` 는 고른 기록. 2026-12-17 오너: 기준 브랜치의 변경 기록).
+ * 섹션 3: 변경 기록(왼쪽 주 목록 + 오른쪽 그 주의 릴리즈 노트 — `/changes` 는 가장 최근 주, `/changes?w=YYYY-MM-DD` 는 고른 주, 예전 `/changes?c=<id>`·`/changes/:id` 는 그 기록이 든 주로. 2026-12-22 오너).
  * 설정 `/settings/…`, 운영 `/ops/eval`(메뉴 밖, 사내판만 — 공개판엔 없다).
  */
 export function AppRoutes({ shell }: { shell: ReactElement }) {
@@ -65,10 +64,9 @@ export function AppRoutes({ shell }: { shell: ReactElement }) {
         <Route path="impact" element={<ImpactPage />} />
         <Route path="impact/threads/:id" element={<ThreadPage />} />
         <Route path="impact/runs/:id" element={<RunPage />} />
-        <Route path="changes" element={<ChangesPage />}>
-          <Route index element={<ChangePage />} />
-          <Route path=":id" element={<ChangePage />} />
-        </Route>
+        <Route path="changes" element={<ChangesPage />} />
+        {/* 예전 기록 주소 — 그 기록이 든 주(?w=)로 보낸다 */}
+        <Route path="changes/:id" element={<ChangesPage />} />
         <Route path="settings" element={<SettingsPage />} />
         <Route path="settings/collect" element={<CollectPage />} />
         <Route path="settings/collect/:ws" element={<WorkspaceCollectPage />} />

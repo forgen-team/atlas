@@ -53,6 +53,8 @@ func init() {
 		"llm.point.L9":       {En: "User journey description", Ko: "사용자 여정 설명"},
 		"llm.point.L10":      {En: "Business area draft", Ko: "업무 영역 초안"},
 		"llm.point.L11":      {En: "Flow start pick", Ko: "시작점 고르기"},
+		"llm.point.L12":      {En: "Feature explanation", Ko: "기능 설명"},
+		"llm.point.L13":      {En: "Weekly release notes", Ko: "주간 릴리즈 노트"},
 
 		"egress.none":   {En: "Nothing has been sent out yet — an AI call would be listed here.", Ko: "아직 밖으로 보낸 것이 없습니다 — AI 를 호출하면 여기에 남습니다."},
 		"egress.header": {En: "Time\tPoint\tProvider\tModel\tEvidence\tBytes\tMasked\tOK\tsha256", Ko: "시각\t지점\t공급자\t모델\t근거\t바이트\t마스킹\t성공\tsha256"},

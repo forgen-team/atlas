@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"errors"
+	"github.com/forgen-team/atlas/internal/changes/story"
 	"net/http"
 	"strings"
 
@@ -20,6 +21,9 @@ import (
 //	GET /changes/weeks?repo= → {weeks: changes.Week[], repos}: the same rows
 //	    (of one repository, or all) by week in the workspace time zone, each
 //	    with its counts and main feature names; repos: of all rows
+//	GET /changes/weeks/{start} → changes.WeekNote: the week of that Monday
+//	    (YYYY-MM-DD; 400 when not a date, 404 when no row is in it) over every
+//	    repository, breaking changes judged against the code as it is now
 //	GET /changes/{id}  → changes.Change (a changed feature with its changed
 //	    symbols, their lines before and now, and the places that use them)
 //	GET /sources/{id}/branches → {branches, default, base}: the picker of a
@@ -73,6 +77,22 @@ func changeRoutes(r chi.Router, m *workspace.Manager) {
 	r.Get("/changes/weeks", withWorkspace(m, func(w http.ResponseWriter, req *http.Request, ws *workspace.Workspace) {
 		weeks, repos, err := changes.Weeks(req.Context(), ws.DB(), review.WorkspaceLocation(req.Context(), ws.DB()), req.URL.Query().Get("repo"))
 		respond(w, http.StatusOK, map[string]any{"weeks": weeks, "repos": repos}, err)
+	}))
+	r.Get("/changes/weeks/{start}", withWorkspace(m, func(w http.ResponseWriter, req *http.Request, ws *workspace.Workspace) {
+		loc := review.WorkspaceLocation(req.Context(), ws.DB())
+		n, err := changes.Note(req.Context(), ws.DB(), loc, chi.URLParam(req, "start"))
+		if err == nil {
+			// the narration the Mac wrote after the week ended, stale when the facts moved since
+			err = story.AttachStory(req.Context(), ws.DB(), loc, &n)
+		}
+		switch {
+		case errors.Is(err, changes.ErrBadWeek):
+			writeError(w, http.StatusBadRequest, err)
+		case errors.Is(err, changes.ErrNotFound):
+			writeError(w, http.StatusNotFound, err)
+		default:
+			respond(w, http.StatusOK, n, err)
+		}
 	}))
 	r.Get("/changes/{id}", withWorkspace(m, func(w http.ResponseWriter, req *http.Request, ws *workspace.Workspace) {
 		c, err := changes.Get(req.Context(), ws.DB(), chi.URLParam(req, "id"))

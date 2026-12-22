@@ -12,6 +12,7 @@ func TestLiteralsTolerance(t *testing.T) {
 	code := evidence.Evidence{Kind: evidence.KindCodeSpan, Quote: "useDotenv: true\ncustom:\n  dotenv:\n    include:\n      - A_KEY\nconst x = sendCrawling2faFailed()",
 		Locator: evidence.Locator{Repo: "acme-insurance-backend", Path: "src/desk/useDeskTable.test.ts", StartLine: 3, EndLine: 17}}
 	pr := evidence.Evidence{Kind: evidence.KindPR, Quote: "state: MERGED\nbranch: feature/a -> develop", Locator: evidence.Locator{DocID: "acme-shop-backend#3372", ItemID: "x"}}
+	facts := evidence.Evidence{Kind: evidence.KindMetric, Quote: "쓰는 곳: acme-shop-backend:src/a.ts:3", Locator: evidence.Locator{Repo: "acme-shop-backend", Path: "src/a.ts"}}
 	doc := evidence.Evidence{Kind: evidence.KindDocSection, Quote: "담당: 홍길동 <hong@example.com>\n* 가격 구간이 **3단계(1 / 2 / 3+)** 로 \\~ 줄어든다 (`GIFTICON\\_API\\_KEY`)"}
 	for _, c := range []struct {
 		name  string
@@ -27,6 +28,20 @@ func TestLiteralsTolerance(t *testing.T) {
 		{"dotted path with a fake member", "`custom.dotenv.exclude` 로 키를 뺀다.", code, false},
 		{"line in range", "이 설정은 9행에 있다 (`useDotenv`).", code, true},
 		{"line out of range", "이 설정은 42행에 있다 (`useDotenv`).", code, false},
+		{"file:line in range", "`useDeskTable.test.ts:9` 의 `useDotenv` 를 본다.", code, true},
+		{"path:lines in range", "`src/desk/useDeskTable.test.ts:4-17` 을 본다.", code, true},
+		{"repo:path:line", "`acme-insurance-backend:src/desk/useDeskTable.test.ts:3` 을 본다.", code, true},
+		{"file:line out of range", "`useDeskTable.test.ts:42` 를 본다.", code, false},
+		{"another file:line", "`useDeskTable.ts:9` 를 본다.", code, false},
+		{"another repo", "`acme-shop-backend:src/desk/useDeskTable.test.ts:9` 를 본다.", code, false},
+		{"repo/path:line", "`acme-insurance-backend/src/desk/useDeskTable.test.ts:9` 를 본다.", code, true},
+		{"repo/path:line out of range", "`acme-insurance-backend/src/desk/useDeskTable.test.ts:90` 를 본다.", code, false},
+		{"repo/path:line named by facts", "`acme-shop-backend/src/a.ts:3` 을 본다.", facts, true},
+		{"repo/path:line facts do not name", "`acme-shop-backend/src/a.ts:4` 을 본다.", facts, false},
+		{"line after a file:line", "`useDeskTable.test.ts:9` 와 `:12` 를 본다.", code, true},
+		{"line after a file:line out of range", "`useDeskTable.test.ts:9` 와 `:40` 을 본다.", code, false},
+		{"bare line with no file before", "`:12` 를 본다.", code, false},
+		{"file:line of a document", "`a.md:3` 을 본다.", doc, false},
 		{"glued number", "2FA 실패를 알린다 (`sendCrawling2faFailed`).", code, true},
 		{"glued number not in text", "3FA 실패를 알린다 (`sendCrawling2faFailed`).", code, false},
 		{"PR number from the document id", "PR #3372 로 develop 에 머지됐다.", pr, true},

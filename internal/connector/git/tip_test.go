@@ -237,3 +237,65 @@ func TestTipBase(t *testing.T) {
 		t.Error("an option-looking base must be refused")
 	}
 }
+
+// TestFetchTags brings origin's tags under TagsRef, never into refs/tags
+// (a local tag of the same name on another commit must not fail the fetch),
+// drops the ones deleted on origin, and Releases reads them.
+func TestFetchTags(t *testing.T) {
+	ctx := context.Background()
+	up, clone := upstreamAndClone(t)
+	from := tgit(t, up, "rev-parse", "HEAD")
+	tgit(t, up, "commit", "-q", "--allow-empty", "-m", "two")
+	tgit(t, up, "tag", "v1.2.0")
+	tgit(t, up, "tag", "dev-123")
+	tgit(t, clone, "tag", "v1.2.0", from) // the user's own tag of the same name elsewhere
+	if err := Fetch(ctx, clone); err != nil {
+		t.Fatalf("fetch: %v", err)
+	}
+	want := tgit(t, up, "rev-parse", "v1.2.0")
+	if got := tgit(t, clone, "rev-parse", TagsRef+"v1.2.0"); got != want {
+		t.Errorf("%sv1.2.0 = %q, want %s", TagsRef, got, want)
+	}
+	if got := tgit(t, clone, "rev-parse", "refs/tags/v1.2.0"); got != from {
+		t.Errorf("the user's tag moved to %s", got)
+	}
+	to := tgit(t, clone, "rev-parse", "origin/main")
+	list, err := Releases(ctx, clone, from, to)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(list) != 1 || list[0] != (Release{Name: "v1.2.0", Kind: "tag"}) {
+		t.Errorf("releases = %+v, want v1.2.0 only (dev-123 is a deploy tag)", list)
+	}
+	tgit(t, up, "tag", "-d", "v1.2.0")
+	if err := Fetch(ctx, clone); err != nil {
+		t.Fatalf("second fetch: %v", err)
+	}
+	if out, err := exec.Command("git", "-C", clone, "show-ref", "--verify", TagsRef+"v1.2.0").CombinedOutput(); err == nil {
+		t.Errorf("tag deleted on origin kept: %s", out)
+	}
+}
+
+// A tag that cannot be stored (on macOS: tags differing only in case) must not
+// fail the fetch: the branches still arrive and the source is marked checked.
+func TestFetchTagFailureKeepsBranches(t *testing.T) {
+	ctx := context.Background()
+	up, clone := upstreamAndClone(t)
+	tgit(t, up, "commit", "-q", "--allow-empty", "-m", "two")
+	tgit(t, up, "tag", "v2.0.0")
+	// a held lock makes storing the tag fail on any disk
+	gitDir := tgit(t, clone, "rev-parse", "--absolute-git-dir")
+	lock := filepath.Join(gitDir, filepath.FromSlash(TagsRef), "v2.0.0.lock")
+	if err := os.MkdirAll(filepath.Dir(lock), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(lock, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := Fetch(ctx, clone); err != nil {
+		t.Fatalf("fetch failed for a tag it could not store: %v", err)
+	}
+	if got, want := tgit(t, clone, "rev-parse", "origin/main"), tgit(t, up, "rev-parse", "HEAD"); got != want {
+		t.Errorf("origin/main = %s, want %s (branches must still arrive)", got, want)
+	}
+}

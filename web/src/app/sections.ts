@@ -2,7 +2,7 @@
  * 섹션 3개(manifest nav.items 와 같은 이름·순서)와 경로별 화면 제목.
  * - 기능: 답 /answers 도 같은 화면(결정 17 — 묻기는 기능 화면 안에 둔다).
  * - 변경 영향 `/impact`(2026-12-09 오너: 자연어로 묻는 변경 영향): 질문·최근 질문, 스레드 `/impact/threads/:id`, 결과 `/impact/runs/:id`.
- * - 변경 기록 `/changes`(2026-12-17 오너: 기준 브랜치가 바뀔 때마다 기능 단위로 뭐가 바뀌고 무엇이 영향 받는지): 목록, 기록 하나 `/changes/:id`.
+ * - 변경 기록 `/changes`(2026-12-17 오너: 기준 브랜치가 바뀔 때마다 기능 단위로 뭐가 바뀌고 무엇이 영향 받는지): 주 목록 + 그 주의 릴리즈 노트 `/changes?w=YYYY-MM-DD`(2026-12-22).
  * Witems 셸 주소도 앱 경로 그대로다(/apps/atlas/answers/…, 셸 계약 D8) — 셸이 nav.items 의 match 로 현재 섹션을 고른다.
  * 설정(/settings…)·운영(/ops…)은 섹션이 아니다.
  */
@@ -33,7 +33,7 @@ export function sectionOf(pathname: string): Section | null {
   return SECTIONS.find((s) => s.path !== "/" && underPath(pathname, s.path)) ?? null;
 }
 
-/** 섹션의 처음 화면인가 — 작업 공간 배지는 여기에만 둔다(시안 v2: 기능·묻기). 변경 기록 하나 `/changes/:id` 는 목록 옆에서 고른 것이라 같은 화면이다. */
+/** 섹션의 처음 화면인가 — 작업 공간 배지는 여기에만 둔다(시안 v2: 기능·묻기). 변경 기록의 주 하나는 `/changes?w=`(같은 화면), 예전 `/changes/:id` 는 그 주로 넘어가는 동안도 같은 화면. */
 export function isSectionRoot(pathname: string): boolean {
   return SECTIONS.some((s) => s.path === pathname) || pathname.startsWith("/changes/");
 }

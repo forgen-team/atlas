@@ -1,14 +1,9 @@
 import { getLang, t as defaultT, type MessageKey, type Params } from "@/src/shared/i18n";
-import type { ChangeBreak, ChangedFeature, ChangeReach, ChangeSummary, ChangeUser, ChangeWeek } from "./api";
+import type { ChangeBreak, ChangeReach, ChangeSummary, ChangeUser, ChangeWeek, StoryRef } from "./api";
 
 type Translate = (key: MessageKey, params?: Params) => string;
 
 export const shortSha = (sha: string) => sha.slice(0, 7);
-
-/** 목록 행 제목·화면 제목: "저장소 · 브랜치 짧은커밋" */
-export function changeTitle(c: Pick<ChangeSummary, "repo" | "branch" | "commit">): string {
-  return `${[c.repo, c.branch].filter(Boolean).join(" · ")} ${shortSha(c.commit)}`.trim();
-}
 
 /** 경로의 파일 이름만 */
 export const fileName = (path: string) => path.slice(path.lastIndexOf("/") + 1) || path;
@@ -36,26 +31,6 @@ export function shortPaths(files: string[]): string[] {
   return files.map((_, i) => label(i));
 }
 
-/** 개선 항목: 바뀐 심볼이 똑같은 기능들은 한 항목(이름들 · 파일 합침 · 바뀐 코드와 영향은 한 번) */
-export interface ChangedGroup { features: ChangedFeature[]; head: ChangedFeature; files: string[] }
-
-export function groupChanged(list: ChangedFeature[]): ChangedGroup[] {
-  const groups = new Map<string, ChangedGroup>();
-  list.forEach((f, i) => {
-    const symbols = f.symbols ?? [];
-    // 바뀐 심볼이 없는 기능은 묶지 않는다
-    const key = symbols.length === 0 ? `#${i}` : JSON.stringify([symbols.map((s) => `${s.file}#${s.name}#${s.line ?? 0}`).sort(), f.moreSymbols ?? 0]);
-    const g = groups.get(key);
-    if (g) {
-      g.features.push(f);
-      for (const file of f.files ?? []) { if (!g.files.includes(file)) { g.files.push(file); } }
-      return;
-    }
-    groups.set(key, { features: [f], head: f, files: [...(f.files ?? [])] });
-  });
-  return [...groups.values()];
-}
-
 /** "저장소:경로" 의 경로 */
 export const pathOf = (file: string) => file.slice(file.indexOf(":") + 1);
 
@@ -69,9 +44,45 @@ function day(iso: string): string {
   return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString(getLang() === "en" ? "en-US" : "ko-KR", { month: "short", day: "numeric", timeZone: "UTC" });
 }
 
-/** 주 머리: "12월 21일 – 12월 27일" */
+/** 주 머리: "12월 21일 ~ 12월 27일" */
 export function weekRange(w: Pick<ChangeWeek, "start" | "end">, t: Translate = defaultT): string {
   return t("changes.week.range", { start: day(w.start), end: day(w.end) });
+}
+
+/** "2026-12-21" → "12/21" */
+function slashDay(iso: string): string {
+  const [, m, d] = iso.split("-").map(Number);
+  return m && d ? `${m}/${d}` : iso;
+}
+
+/** 주 목록 행: "12/21 ~ 12/27" */
+export function weekShort(w: Pick<ChangeWeek, "start" | "end">): string {
+  return `${slashDay(w.start)} ~ ${slashDay(w.end)}`;
+}
+
+/** 그 주에 기록이 있는 저장소 수 */
+export function weekRepos(w: Pick<ChangeWeek, "items">): number {
+  return new Set((w.items ?? []).map((c) => c.repo)).size;
+}
+
+const refLines = (r: StoryRef) => (r.endLine && r.endLine !== r.line ? `${r.line}-${r.endLine}` : String(r.line));
+
+/** 근거 칩: "파일이름:줄"(줄 범위면 "파일이름:줄-끝줄") */
+export function refLabel(r: StoryRef): string {
+  return `${fileName(pathOf(r.file))}:${refLines(r)}`;
+}
+
+/** 함께 보이는 근거 칩들: 같은 칩은 하나로, 파일 이름이 겹치면 갈리는 데까지 위 폴더(저장소)를 붙인다 */
+export function refLabels(refs: StoryRef[]): { ref: StoryRef; label: string }[] {
+  const seen = new Set<string>();
+  const list = refs.filter((r) => { const k = refTitle(r); if (seen.has(k)) { return false; } seen.add(k); return true; });
+  const names = shortPaths(list.map((r) => r.file));
+  return list.map((ref, i) => ({ ref, label: `${names[i]}:${refLines(ref)}` }));
+}
+
+/** 근거 칩 title: "저장소:경로:줄(-끝줄)" */
+export function refTitle(r: StoryRef): string {
+  return `${r.file}:${r.line}${r.endLine && r.endLine !== r.line ? `-${r.endLine}` : ""}`;
 }
 
 /** 목록 행의 때: "12/21 14:43"(커밋 시각, 없으면 기록 시각 — 24시간제) */
@@ -80,14 +91,6 @@ export function rowTime(c: Pick<ChangeSummary, "committedAt" | "recordedAt">): s
   if (Number.isNaN(d.getTime())) { return ""; }
   const two = (n: number) => String(n).padStart(2, "0");
   return `${d.getMonth() + 1}/${d.getDate()} ${two(d.getHours())}:${two(d.getMinutes())}`;
-}
-
-/** 깨지는 변경의 판정: 아직 쓰는 곳이 있으면 fix(고쳐야 함), 찾아봤는데 아직 쓰는 곳이 없으면 none(영향 없음), 못 찾아봤으면 unchecked */
-export type BreakVerdict = "fix" | "none" | "unchecked";
-
-export function breakVerdict(b: ChangeBreak): BreakVerdict {
-  if ((b.still ?? 0) > 0) { return "fix"; }
-  return b.checked ? "none" : "unchecked";
 }
 
 /**

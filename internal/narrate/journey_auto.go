@@ -74,6 +74,13 @@ func autoSkip(ctx context.Context, db *sql.DB) (string, error) {
 	return autoSkipAt(ctx, db, JourneyLLMPoint)
 }
 
+// AutoSkipAt is why an automatic run of point p must not send here ("" = it
+// may): a copy received from the Mac, the point off (or provider none), or no
+// valid consent. Other packages' background narration asks it before queueing.
+func AutoSkipAt(ctx context.Context, db *sql.DB, p llm.Point) (string, error) {
+	return autoSkipAt(ctx, db, p)
+}
+
 // autoSkipAt is why an automatic run of the point must not send here ("" = it may).
 func autoSkipAt(ctx context.Context, db *sql.DB, p llm.Point) (string, error) {
 	full, err := fullcopy.IsFull(ctx, db)

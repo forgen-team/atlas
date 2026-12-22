@@ -81,6 +81,11 @@ type Diff struct {
 	Releases     []git.Release `json:"releases,omitempty"`
 	MoreReleases int           `json:"moreReleases,omitempty"`
 	ReleasesRead bool          `json:"releasesRead,omitempty"`
+	// BreaksFix are the kept breaking changes something still uses, of
+	// BreaksChecked whose users were looked for; VerdictsRead: worked out.
+	BreaksFix     int  `json:"breaksFix,omitempty"`
+	BreaksChecked int  `json:"breaksChecked,omitempty"`
+	VerdictsRead  bool `json:"verdictsRead,omitempty"`
 }
 
 // Summary is a row of the list.
@@ -106,6 +111,11 @@ type Summary struct {
 	// Releases: the release branches and version tags it brought in.
 	Releases     []git.Release `json:"releases"`
 	MoreReleases int           `json:"moreReleases,omitempty"`
+	// BreakingFix of the breaking changes are still used (fix needed),
+	// BreakingChecked had their users looked for; Judged: both worked out.
+	BreakingFix     int  `json:"breakingFix"`
+	BreakingChecked int  `json:"breakingChecked"`
+	Judged          bool `json:"judged"`
 }
 
 // Change is one row in full.
@@ -157,6 +167,7 @@ func (c *Change) count() {
 	c.Added, c.Removed, c.Changed, c.Renamed = len(d.Added), len(d.Removed), len(d.Changed), len(d.Renamed)
 	c.Breaking = len(d.Breaking) + d.BreaksMore
 	c.Releases, c.MoreReleases = d.Releases, d.MoreReleases
+	c.BreakingFix, c.BreakingChecked, c.Judged = d.BreaksFix, d.BreaksChecked, d.VerdictsRead
 	if c.Releases == nil {
 		c.Releases = []git.Release{}
 	}
@@ -291,6 +302,7 @@ func complete(ctx context.Context, db *sql.DB, c *Change, seen structures) error
 	}
 	// the releases may have been stored after the row was completed
 	d.Releases, d.MoreReleases, d.ReleasesRead = c.Features.Releases, c.Features.MoreReleases, c.Features.ReleasesRead
+	d.BreaksFix, d.BreaksChecked, d.VerdictsRead = c.Features.BreaksFix, c.Features.BreaksChecked, c.Features.VerdictsRead
 	c.Features = d.nonNil()
 	c.count()
 	return nil
@@ -384,6 +396,9 @@ func Record(ctx context.Context, db *sql.DB, workspaceID string, features Featur
 			continue
 		}
 		if err := storeReleases(ctx, db, src); err != nil {
+			errs = append(errs, err)
+		}
+		if err := storeVerdicts(ctx, db, src.ID); err != nil {
 			errs = append(errs, err)
 		}
 		snap, ok, err := newestSnapshot(ctx, db, src.ID)
@@ -514,6 +529,11 @@ func record(ctx context.Context, db *sql.DB, workspaceID string, src git.Source,
 		}
 		c.Features.Breaking, c.Features.BreaksMore = keepBreaks(breaks)
 		c.Features.V = diffVersion
+		if fix, checked, err := verdicts(ctx, db, src.ID, src.Name, prev, snap.id, c.Features.Breaking); err != nil {
+			problems = append(problems, "깨지는 변경 판정: "+err.Error())
+		} else {
+			c.Features.BreaksFix, c.Features.BreaksChecked, c.Features.VerdictsRead = fix, checked, true
+		}
 		if rel, more, ok := releasesOf(ctx, src.Path, last.commit, snap.commit); ok {
 			c.Features.Releases, c.Features.MoreReleases, c.Features.ReleasesRead = rel, more, true
 		}

@@ -123,8 +123,9 @@ func (s Settings) Effective() string {
 // of its own, so a workspace saved then keeps its L4 choice (switch and
 // model) for journeys; L10 (업무 영역 초안) likewise follows L4 (컴포넌트·흐름
 // 서술) until it is saved on its own; L11 (시작점 고르기) is part of answering
-// and follows L6 (질의응답). Applied when reading; nothing stored is rewritten.
-var inherits = map[llm.Point]llm.Point{llm.L9: llm.L4, llm.L10: llm.L4, llm.L11: llm.L6, llm.L12: llm.L4}
+// and follows L6 (질의응답); L12 (기능 설명) and L13 (주간 릴리즈 노트)
+// follow L4 too. Applied when reading; nothing stored is rewritten.
+var inherits = map[llm.Point]llm.Point{llm.L9: llm.L4, llm.L10: llm.L4, llm.L11: llm.L6, llm.L12: llm.L4, llm.L13: llm.L4}
 
 // Defaults: provider none (sending out is an explicit choice, DESIGN §8.4),
 // every point on with its default model.

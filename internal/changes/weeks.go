@@ -27,6 +27,11 @@ type Week struct {
 	Changed  int    `json:"changed"`
 	Renamed  int    `json:"renamed"`
 	Breaking int    `json:"breaking"`
+	// Missed and Unchecked: the week's breaking changes, over every
+	// repository, that something still uses now and whose users were not
+	// looked for (as Note judges them).
+	Missed    int `json:"missed"`
+	Unchecked int `json:"unchecked"`
 	// Highlights: the names, changed ones by how many rows touched them.
 	Highlights Highlights `json:"highlights"`
 	Items      []Summary  `json:"items"`
@@ -59,7 +64,22 @@ func Weeks(ctx context.Context, db *sql.DB, loc *time.Location, repo string) ([]
 		}
 	}
 	sort.Strings(repos)
-	return byWeek(mine, loc), repos, nil
+	// a week of first records only (no change yet) has nothing to tell
+	weeks := slices.DeleteFunc(byWeek(mine, loc), func(w Week) bool {
+		return !slices.ContainsFunc(w.Items, func(s Summary) bool { return s.Kind == "change" })
+	})
+	starts := make([]string, len(weeks))
+	for i, w := range weeks {
+		starts[i] = w.Start
+	}
+	counts, err := weekCounts(ctx, db, loc, starts)
+	if err != nil {
+		return nil, nil, err
+	}
+	for i := range weeks {
+		weeks[i].Missed, weeks[i].Unchecked = counts[weeks[i].Start].missed, counts[weeks[i].Start].unchecked
+	}
+	return weeks, repos, nil
 }
 
 // when is the row's time as shown: the commit's, else when it was recorded.

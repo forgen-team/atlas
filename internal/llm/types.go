@@ -33,10 +33,13 @@ const (
 	// L12 기능 설명 — standard: 한 기능(업무 이름이 붙은 API·화면 묶음)을 사용자가 묻는 꼴(무엇·누가·규칙·예외)로,
 	// 그 기능 여정들의 설명(L9)을 모아 쓴다.
 	L12 Point = "L12"
+	// L13 주간 릴리즈 노트 — standard: 한 주의 변경 기록(놓친 곳·기능 추가/변경/삭제·계약 변경)을
+	// 항목마다 지금·바뀐 뒤·할 일로, 그 주 전체를 요약으로 쓴다. 문장마다 코드 근거를 단다.
+	L13 Point = "L13"
 )
 
 // Points lists every usage point in order.
-var Points = []Point{L1, L2, L3, L4, L5, L6, L7, L8, L9, L10, L11, L12}
+var Points = []Point{L1, L2, L3, L4, L5, L6, L7, L8, L9, L10, L11, L12, L13}
 
 // Provider names.
 const (

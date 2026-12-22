@@ -10,14 +10,14 @@ import (
 
 // Default models per tier (DESIGN §12 D3: Sonnet / Haiku / Opus by point).
 const (
-	ModelStandard = "claude-sonnet-5-5" // L2..L5·L9·L10·L12 서술
+	ModelStandard = "claude-sonnet-5-5" // L2..L5·L9·L10·L12·L13 서술
 	ModelFast     = "claude-haiku-5-5"  // L1, L8, L11 걸러내기·다듬기·고르기
 	ModelDeep     = "claude-opus-5-5"   // L6, L7 질의·영향
 )
 
 var defaultModels = map[Point]string{
 	L1: ModelFast, L2: ModelStandard, L3: ModelStandard, L4: ModelStandard, L5: ModelStandard,
-	L6: ModelDeep, L7: ModelDeep, L8: ModelFast, L9: ModelStandard, L10: ModelStandard, L11: ModelFast, L12: ModelStandard,
+	L6: ModelDeep, L7: ModelDeep, L8: ModelFast, L9: ModelStandard, L10: ModelStandard, L11: ModelFast, L12: ModelStandard, L13: ModelStandard,
 }
 
 // Config configures a Router. The zero value disables every point.

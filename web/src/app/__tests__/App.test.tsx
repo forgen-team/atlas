@@ -407,7 +407,7 @@ describe("sections", () => {
     expect(sectionOf("/changes/c1")?.id).toBe("changes");
     expect(sectionOf("/changesx")).toBeNull();
     expect(isSectionRoot("/changes")).toBe(true);
-    expect(isSectionRoot("/changes/c1")).toBe(true);
+    expect(isSectionRoot("/changes/c1")).toBe(true); // 예전 주소 — 새 주소로 넘어가는 동안
     expect(titleFor("/changes")).toBe("변경 기록");
     expect(titleFor("/changes/c1")).toBe("변경 기록");
     expect(sectionOf("/impact")?.id).toBe("impact");

@@ -10,6 +10,7 @@ import (
 
 	"github.com/forgen-team/atlas/internal/audit"
 	"github.com/forgen-team/atlas/internal/changes"
+	"github.com/forgen-team/atlas/internal/changes/story"
 	"github.com/forgen-team/atlas/internal/collector"
 	"github.com/forgen-team/atlas/internal/connector"
 	"github.com/forgen-team/atlas/internal/embed"
@@ -92,7 +93,35 @@ func collectStages(ctx context.Context, ws *workspace.Workspace, stage func(stri
 	}); err != nil {
 		errs = append(errs, fmt.Errorf("change log: %w", err))
 	}
+	// after the change log: the newest weeks' release notes (L13)
+	if err := narrateWeeksAndWait(ctx, ws); err != nil {
+		errs = append(errs, fmt.Errorf("week notes: %w", err))
+	}
 	return errors.Join(errs...)
+}
+
+// narrateWeeksAndWait queues the release notes of the newest weeks and
+// waits for them, unless the model may not be called here (a copy, L13 off
+// or provider none, no consent).
+func narrateWeeksAndWait(ctx context.Context, ws *workspace.Workspace) error {
+	why, err := story.Skip(ctx, ws.DB())
+	if err != nil || why != "" {
+		return err
+	}
+	j, _, err := ws.Jobs.Enqueue(ctx, story.JobKind, ws.ID, story.JobInput{WorkspaceID: ws.ID}, "")
+	if err != nil {
+		return err
+	}
+	done, err := ws.Jobs.Wait(ctx, []string{j.ID})
+	if err != nil {
+		return err
+	}
+	for _, j := range done {
+		if j.State == jobs.Failed {
+			return fmt.Errorf("%s %s: %s", j.Kind, j.ID, j.LastError)
+		}
+	}
+	return nil
 }
 
 // narrateJourneysAndWait queues the automatic journey narration and the

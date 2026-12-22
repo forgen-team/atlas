@@ -44,11 +44,12 @@ func TestLLMSettingsAndEgressAPI(t *testing.T) {
 	base := "/v1/workspaces/" + info.ID
 
 	var view llmSettingsView
-	if code := send(t, h, "GET", base+"/settings/llm", "", &view); code != 200 || view.Provider != "none" || len(view.Points) != 12 || view.ConsentValid ||
+	if code := send(t, h, "GET", base+"/settings/llm", "", &view); code != 200 || view.Provider != "none" || len(view.Points) != 13 || view.ConsentValid ||
 		view.Points[8].Point != "L9" || view.Points[8].Label != "사용자 여정 설명" || view.Points[8].DefaultModel != "claude-sonnet-5-5" ||
 		view.Points[9].Point != "L10" || view.Points[9].Label != "업무 영역 초안" ||
 		view.Points[10].Point != "L11" || view.Points[10].Label != "시작점 고르기" || view.Points[10].DefaultModel != "claude-haiku-5-5" ||
 		view.Points[11].Point != "L12" || view.Points[11].Label != "기능 설명" || view.Points[11].DefaultModel != "claude-sonnet-5-5" ||
+		view.Points[12].Point != "L13" || view.Points[12].Label != "주간 릴리즈 노트" || view.Points[12].DefaultModel != "claude-sonnet-5-5" ||
 		view.JourneyAutoLimit != 20 || view.JourneyRetryLimit != 3 {
 		t.Fatalf("defaults: %d %+v", code, view)
 	}

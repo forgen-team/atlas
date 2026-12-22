@@ -58,25 +58,23 @@ const (
 // now) and the places that use them. A row without its impact run or
 // snapshots keeps what it has.
 func detail(ctx context.Context, db *sql.DB, c *Change) error {
+	return detailOf(ctx, db, c, false)
+}
+
+// detailOf is detail; latest: the breaking changes are judged against the
+// other repositories' newest snapshots (newUsageLatest), not those of the
+// row's time.
+func detailOf(ctx context.Context, db *sql.DB, c *Change, latest bool) error {
 	if c.Kind != "change" {
 		return nil
 	}
 	// copies: the row's diff may be shared (completed)
 	d := &c.Features
-	d.Added, d.Removed, d.Changed, d.Breaking = slices.Clone(d.Added), slices.Clone(d.Removed), slices.Clone(d.Changed), slices.Clone(d.Breaking)
-	prev, err := snapshotAt(ctx, db, c.SourceID, c.PrevCommit)
+	d.Added, d.Removed, d.Changed = slices.Clone(d.Added), slices.Clone(d.Removed), slices.Clone(d.Changed)
+	t := newTexts(db)
+	prev, err := judge(ctx, db, t, c, latest)
 	if err != nil {
 		return err
-	}
-	t := newTexts(db)
-	if prev != "" && c.snapshotID != "" && len(c.Features.Breaking) > 0 {
-		u, err := newUsage(ctx, db, t, c.SourceID, c.Repo, prev, c.snapshotID)
-		if err != nil {
-			return err
-		}
-		if err := u.fill(ctx, c.Features.Breaking); err != nil {
-			return err
-		}
 	}
 	is := byID(c.features)
 	for i, f := range c.Features.Added {
@@ -117,6 +115,22 @@ func detail(ctx context.Context, db *sql.DB, c *Change) error {
 		}
 	}
 	return nil
+}
+
+// judge gives a copy of the row's breaking changes their users, still ones
+// and code (Checked: both snapshots were there), and returns the row's
+// snapshot before ("" when it is gone).
+func judge(ctx context.Context, db *sql.DB, t *texts, c *Change, latest bool) (string, error) {
+	c.Features.Breaking = slices.Clone(c.Features.Breaking)
+	prev, err := snapshotAt(ctx, db, c.SourceID, c.PrevCommit)
+	if err != nil || prev == "" || c.snapshotID == "" || len(c.Features.Breaking) == 0 {
+		return prev, err
+	}
+	u, err := newUsageOf(ctx, db, t, c.SourceID, c.Repo, prev, c.snapshotID, latest)
+	if err != nil {
+		return prev, err
+	}
+	return prev, u.fill(ctx, c.Features.Breaking)
 }
 
 func byID(list []Feature) map[string][]string {

@@ -78,10 +78,10 @@ func commitOf(ctx context.Context, dir, ref string) (sha, committedAt string, er
 // the collection up).
 const FetchTimeout = 2 * time.Minute
 
-// Fetch updates origin's remote-tracking branches (no tags, no submodules)
-// so Tip can see how far origin has moved. It only writes under
-// refs/remotes and the object store, never the working tree, the index or a
-// local branch. A repository without origin is left alone (nil). It never
+// Fetch updates origin's remote-tracking branches (so Tip can see how far
+// origin has moved) and its tags under TagsRef; no submodules. It only
+// writes under refs/remotes, TagsRef and the object store, never the
+// working tree, the index or a local branch or tag. A repository without origin is left alone (nil). It never
 // prompts: no terminal, and ssh in batch mode unless the user set their own
 // GIT_SSH_COMMAND. ATLAS_NO_FETCH=1 turns it off.
 func Fetch(ctx context.Context, dir string) error {
@@ -96,14 +96,49 @@ func Fetch(ctx context.Context, dir string) error {
 	// --prune: a branch deleted on origin is dropped from refs/remotes too, or a
 	// new branch under its name ("release" → "release/x") fails the whole fetch
 	// with a refname conflict and the source is never marked checked.
-	cmd := command(ctx, dir, "fetch", "--quiet", "--prune", "--no-tags", "--no-recurse-submodules", "origin")
+	env := []string(nil)
 	if os.Getenv("GIT_SSH_COMMAND") == "" {
-		cmd.Env = append(cmd.Env, "GIT_SSH_COMMAND=ssh -o BatchMode=yes -o ConnectTimeout=15")
+		env = []string{"GIT_SSH_COMMAND=ssh -o BatchMode=yes -o ConnectTimeout=15"}
 	}
-	if out, err := cmd.CombinedOutput(); err != nil {
-		return &FetchError{Dir: dir, Err: err, Output: strings.TrimSpace(string(out))}
+	fetch := func(specs ...string) error {
+		args := append([]string{"fetch", "--quiet", "--prune", "--no-tags", "--no-recurse-submodules", "origin"}, specs...)
+		cmd := command(ctx, dir, args...)
+		cmd.Env = append(cmd.Env, env...)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			return &FetchError{Dir: dir, Err: err, Output: strings.TrimSpace(string(out))}
+		}
+		return nil
 	}
+	if err := fetch(fetchSpecs(ctx, dir)...); err != nil {
+		return err
+	}
+	// origin's tags under TagsRef (never the user's refs/tags: a local tag of
+	// the same name would fail the fetch) — the change log names the version
+	// tags a range brought in. A separate fetch, and only best effort: tags
+	// that differ only in case cannot all be stored on a case-insensitive disk
+	// (macOS), and that must not cost the branches above.
+	_ = fetch("+refs/tags/*:" + TagsRef + "*")
 	return nil
+}
+
+// TagsRef is where Fetch keeps origin's tags (refs/atlas/tags/v1.2): out of
+// the way of git tag, git log --decorate and the user's own refs/tags.
+const TagsRef = "refs/atlas/tags/"
+
+// fetchSpecs are origin's configured refspecs (the default when none).
+func fetchSpecs(ctx context.Context, dir string) []string {
+	var specs []string
+	if out, err := run(ctx, dir, "config", "--get-all", "remote.origin.fetch"); err == nil {
+		for l := range strings.SplitSeq(strings.TrimSpace(string(out)), "\n") {
+			if l = strings.TrimSpace(l); l != "" {
+				specs = append(specs, l)
+			}
+		}
+	}
+	if len(specs) == 0 {
+		specs = []string{"+refs/heads/*:refs/remotes/origin/*"}
+	}
+	return specs
 }
 
 // FetchError is a failed fetch; callers log it and go on with what is local.

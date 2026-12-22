@@ -10,6 +10,7 @@ import (
 	"strings"
 	"text/tabwriter"
 
+	"github.com/forgen-team/atlas/internal/changes/story"
 	"github.com/forgen-team/atlas/internal/egress"
 	"github.com/forgen-team/atlas/internal/id"
 	"github.com/forgen-team/atlas/internal/jobs"
@@ -29,6 +30,7 @@ func init() {
 	registerJob(narrate.JobKind, func(dataDir string) jobs.Handler { return narrate.JobHandler(secrets.New(dataDir)) })
 	registerJob(narrate.JourneyJobKind, func(dataDir string) jobs.Handler { return narrate.JourneyJobHandler(secrets.New(dataDir)) })
 	registerJob(narrate.FeatureGroupsJobKind, func(dataDir string) jobs.Handler { return narrate.FeatureGroupsJobHandler(secrets.New(dataDir)) })
+	registerJob(story.JobKind, func(dataDir string) jobs.Handler { return story.JobHandler(secrets.New(dataDir)) })
 }
 
 func narrateCLI(ctx context.Context, m *workspace.Manager, ref string, args []string, out io.Writer) error {

@@ -84,11 +84,11 @@ func gatewayModel(model string) string {
 	return model
 }
 
-// gatewayPriority: bulk narration (L1..L5, L9, L10, L12) is background so it never starves
+// gatewayPriority: bulk narration (L1..L5, L9, L10, L12, L13) is background so it never starves
 // interactive questions (L6..L8).
 func gatewayPriority(p Point) string {
 	switch p {
-	case L1, L2, L3, L4, L5, L9, L10, L12:
+	case L1, L2, L3, L4, L5, L9, L10, L12, L13:
 		return "background"
 	default:
 		return "interactive"

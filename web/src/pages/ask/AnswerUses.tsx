@@ -1,9 +1,12 @@
-import { Fragment, useId, useState } from "react";
+import { useId, useState } from "react";
 import { useWidth } from "@/src/shared/lib/useWidth";
 import { cn, focusRing } from "@/src/shared/lib/cn";
 import { useT, type MessageKey } from "@/src/shared/i18n";
 import type { AnswerClaim, Conclusion, PackFlow, PackFlowStep } from "./api";
 import { REPORT_SUBHEAD_TEXT, ReportCard } from "@/src/shared/ui/ReportCard";
+import { CodePath } from "@/src/shared/ui/CodePath";
+
+export { CodePath };
 
 /**
  * 답 맨 위: 결론 한 문장(AI 가 쓰고 서버가 검증한 것 — 없으면 안 보인다)과 「쓰는 곳」 표(코드 호출 사슬에서 층별로 모은 이름 — AI 문장이 아니다).
@@ -126,17 +129,6 @@ function bizFirst(kind: UseKind, items: UseItem[], listed: boolean): UseItem[] {
   if (kind === "writes" || kind === "reads" || kind === "tables") { return items; }
   const [head, rest] = kind === "screen" && listed ? [items.slice(0, 1), items.slice(1)] : [[], items];
   return [...head, ...rest.filter((x) => x.biz), ...rest.filter((x) => !x.biz)];
-}
-
-/** 경로·코드 이름을 자르지 않고 꺾는다: / 와 . 뒤에만 꺾을 자리(<wbr>)를 둬 글자 중간이 아니라 구분자에서 줄이 바뀐다. */
-export function CodePath({ text, className }: { text: string; className?: string }) {
-  const parts = text.split(/(?<=[/.])/);
-  return (
-    <code className={cn("block min-w-0 break-words font-mono text-xs text-fg-muted", className)}>
-      {/* 조각 안(하이픈 등)에서는 꺾지 않는다 — 칸보다 긴 조각만 글자에서 꺾인다(가로 넘침 방지) */}
-      {parts.map((p, i) => <Fragment key={i}>{p.length <= 32 ? <span className="whitespace-nowrap">{p}</span> : p}{i < parts.length - 1 ? <wbr /> : null}</Fragment>)}
-    </code>
-  );
 }
 
 /**

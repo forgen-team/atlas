@@ -2,6 +2,23 @@
 
 All notable changes to atlas are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow the `v*` tags. atlas is pre-1.0: anything may change between minor versions.
 
+## 0.6.3 — 2026-12-22
+
+### Changed
+- The change record is now a weekly release note across all repositories: pick a week to see missed places first (a route, table, column or exported name changed while another repository's latest code still uses the old one), then new, changed and removed or renamed features, contract changes that were fixed together or had no users (folded), and the repositories. The page for a single collected change is gone; its old addresses open its week.
+- Each item of a finished week is written up once, on the first collect after the week ends (Monday): what it was before, what it is now and what to do next, with a one-line title and a summary of the week. The text uses commit messages and feature descriptions as well as the code, and every sentence must quote its evidence or it is dropped. A week still going on shows its facts only, with a line saying when it will be written up.
+- "What to do" names a place (a file and line from the evidence) and an action there; a step that only asks to check that something still works is left out. Items that describe the same change point to the first one instead of repeating it.
+- Evidence chips open a drawer with the code the sentence was written from and what that code is (current code, before the change, a place that uses it). Items not yet written up because of the weekly limit say so; items with nothing to write show no stand-in sentence. The limit is 12 write-up calls a week.
+- The list row of a breaking change shows how many places must be fixed, no effect, or not checked yet, decided at collect time. Version tags of the remote are read into `refs/atlas/tags/*`, so releases show without a pull and local tags are left alone.
+
+### Fixed
+- A remote with tags that differ only by letter case no longer makes the whole fetch fail on case-insensitive file systems: branches are fetched first and a failed tag fetch is skipped.
+- A sentence citing `file.ts:12`, `path/file.ts:10-20` or `repo:path:line` is checked against the line range of the quoted code, so correct line citations are no longer dropped.
+- A week written up before an upgrade that changed only the write-up instructions is no longer marked as written from an earlier collect.
+
+### Upgrade notes
+- Week notes are written by the model at point L13. Run a collect after the week ends to write it up; earlier weeks keep the notes they have.
+
 ## 0.6.2 — 2026-12-22
 
 ### Changed

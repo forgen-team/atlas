@@ -116,6 +116,7 @@ func TestChangesEmpty(t *testing.T) {
 		Weeks []struct {
 			Start, End                        string
 			Changes, Added, Changed, Breaking int
+			Missed, Unchecked                 int
 			Highlights                        struct{ Added, Changed []string }
 			Items                             []map[string]any
 		}
@@ -134,6 +135,36 @@ func TestChangesEmpty(t *testing.T) {
 	}
 	if code := send(t, h, "GET", "/v1/workspaces/acme/changes/weeks?repo=web", "", &other); code != http.StatusOK || len(other.Weeks) != 0 || len(other.Repos) != 1 || other.Repos[0] != "shop" {
 		t.Fatalf("weeks of another repository: %d %+v", code, other)
+	}
+	// the week as release notes: the row's features, its repository; a week
+	// without rows is a 404, a date that is not one a 400
+	var note struct {
+		Start, End, JudgedAt    string
+		Commits                 int
+		Repos                   []struct{ Repo, From, To string }
+		Missed, Unchecked       []any
+		Settled, Renamed        []any
+		Added, Changed, Removed []struct {
+			Key   string
+			Repos []struct{ Repo, ChangeID string }
+		}
+	}
+	if code := send(t, h, "GET", "/v1/workspaces/acme/changes/weeks/2026-12-23", "", &note); code != http.StatusOK {
+		t.Fatalf("week note: %d", code)
+	}
+	if note.Start != "2026-12-21" || note.End != "2026-12-27" || note.Commits != 3 || len(note.Repos) != 1 || note.Repos[0].From != "a1" || note.Repos[0].To != "b2" ||
+		len(note.Added) != 1 || note.Added[0].Key != "feature:refund" || len(note.Changed) != 1 || note.Changed[0].Repos[0].ChangeID != "c1" ||
+		note.Missed == nil || note.Unchecked == nil || note.Settled == nil || note.Removed == nil || note.Renamed == nil {
+		t.Fatalf("week note: %+v", note)
+	}
+	if w.Missed != 0 || w.Unchecked != 0 {
+		t.Fatalf("week verdicts: %+v", w)
+	}
+	if code := send(t, h, "GET", "/v1/workspaces/acme/changes/weeks/2026-12-14", "", nil); code != http.StatusNotFound {
+		t.Fatalf("week without rows: %d", code)
+	}
+	if code := send(t, h, "GET", "/v1/workspaces/acme/changes/weeks/last-week", "", nil); code != http.StatusBadRequest {
+		t.Fatalf("not a date: %d", code)
 	}
 	var one map[string]any
 	if code := send(t, h, "GET", "/v1/workspaces/acme/changes/c1", "", &one); code != http.StatusOK {

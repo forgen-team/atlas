@@ -37,6 +37,7 @@ func init() {
 		"srv.egress.point.L10":       {En: "Business area draft", Ko: "업무 영역 초안"},
 		"srv.egress.point.L11":       {En: "Flow start pick", Ko: "시작점 고르기"},
 		"srv.egress.point.L12":       {En: "Feature explanation", Ko: "기능 설명"},
+		"srv.egress.point.L13":       {En: "Weekly release notes", Ko: "주간 릴리즈 노트"},
 	})
 }
 

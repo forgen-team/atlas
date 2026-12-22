@@ -70,7 +70,7 @@ func Literals(claim string, ev evidence.Evidence) evidence.Verification {
 			continue
 		}
 		byPlace := place != "" && (l.Kind != evidence.LitNumber || refersTo(claim, l.Norm)) && foundOne(l.Literal, place)
-		if byPlace || foundOne(l.Literal, raw) || foundOne(l.Literal, text) || n > 0 && foundOne(l.Literal, masked) ||
+		if byPlace || l.Kind != evidence.LitNumber && placeLine(ev, l.Norm, claim) || foundOne(l.Literal, raw) || foundOne(l.Literal, text) || n > 0 && foundOne(l.Literal, masked) ||
 			l.Kind == evidence.LitNumber && (inRange(ev, lines, l.Norm) || gluedIn(claim, l.Norm, raw+"\n"+place)) {
 			v.Literals[i].Found, changed = true, true
 		}
@@ -178,6 +178,63 @@ func lineRefs(claim string) map[string]bool {
 		}
 	}
 	return out
+}
+
+// rePlaceLine is a place written with its line: "file.ts:12", "src/a/file.ts:12-14",
+// "repo:src/a/file.ts:12".
+var rePlaceLine = regexp.MustCompile(`^(?:([\w.-]+):)?([\w./@-]*\.[A-Za-z]+):(\d+)(?:-(\d+))?$`)
+
+var (
+	reBareLine = regexp.MustCompile(`^:\d+(?:-\d+)?$`)
+	reFileLine = regexp.MustCompile("`((?:[\\w.-]+:)?[\\w./@-]*\\.[A-Za-z]+):\\d+(?:-\\d+)?`")
+)
+
+// placeLine: lit names the file of the code span (whole path, a tail of it or
+// its name) and lines the span covers — "file.ts:12" said of the code at
+// file.ts 3-17 is the place of that code, not text it has to contain.
+func placeLine(ev evidence.Evidence, lit, claim string) bool {
+	lit = strings.TrimSpace(lit)
+	if m := reBareLine.FindStringSubmatch(lit); m != nil { // "`a.ts:352` 와 `:278`": the file said just before
+		for _, f := range reFileLine.FindAllStringSubmatch(claim[:max(0, strings.Index(claim, "`"+lit+"`"))], -1) {
+			if placeLine(ev, f[1]+lit, "") {
+				return true
+			}
+		}
+		return false
+	}
+	m := rePlaceLine.FindStringSubmatch(lit)
+	l := ev.Locator
+	if m == nil || l.Path == "" {
+		return false
+	}
+	file := m[2]
+	if m[1] == "" && l.Repo != "" && strings.HasPrefix(file, l.Repo+"/") { // "repo/src/a.ts:12"
+		file = strings.TrimPrefix(file, l.Repo+"/")
+		if ev.Kind != evidence.KindCodeSpan { // facts naming "repo:src/a.ts:12"
+			return strings.Contains(SearchText(ev), l.Repo+":"+file+":"+m[3])
+		}
+	}
+	if ev.Kind != evidence.KindCodeSpan || l.StartLine <= 0 {
+		return false
+	}
+	if m[1] != "" && m[1] != l.Repo {
+		return false
+	}
+	if l.Path != file && !strings.HasSuffix(l.Path, "/"+file) {
+		return false
+	}
+	from, err := strconv.Atoi(m[3])
+	if err != nil {
+		return false
+	}
+	to := from
+	if m[4] != "" {
+		if to, err = strconv.Atoi(m[4]); err != nil || to < from {
+			return false
+		}
+	}
+	end := max(l.EndLine, l.StartLine)
+	return from >= l.StartLine && to <= end
 }
 
 // inRange: number norm is a line the sentence refers to and the code span covers.
