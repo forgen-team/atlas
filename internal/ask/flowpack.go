@@ -99,6 +99,16 @@ type PackFlow struct {
 	// Calls are more functions of other files the main function calls that
 	// the chain does not show, by name and place only.
 	Calls []flow.Place `json:"calls,omitempty"`
+	// Path is the chain read as one list: where people press, what it goes
+	// through, and under each step where it branches off and what it
+	// stores (flowpath.go).
+	Path []PathStep `json:"path,omitempty"`
+	// PathTotal is the steps of the chain the path was read from, when the
+	// path left some out (functions only reading or computing).
+	PathTotal int `json:"pathTotal,omitempty"`
+	// PathOmitted are the steps the path does not show (up to pathMaxSteps;
+	// PathTotal - len(Path) - len(PathOmitted) more), by function and place.
+	PathOmitted []PathOmit `json:"pathOmitted,omitempty"`
 
 	// scope is the repositories of the chain when the question names its
 	// feature ("수금"): the other evidence is read inside them first.
@@ -1359,6 +1369,17 @@ func (s searcher) flowItems(ctx context.Context, bySource map[string][]Item) ([]
 		if err := s.featureItems(ctx, &items, byPlace, pf, snaps, spans, steps, callers, screens, alts, features, best.seed.Matched, flowItemBudget(*best)); err != nil {
 			return nil, nil, nil, err
 		}
+		// the screen people press: the picked one (its form may have found no
+		// room in the pack), else the best one sending the request
+		var press *screen
+		if len(screens) > 0 {
+			press = screens[0]
+		} else if press, err = s.pressRoot(ctx, snaps, tr.Callers); err != nil {
+			return nil, nil, nil, err
+		}
+		if pf.Path, err = s.flowPath(ctx, snaps, pf, steps, spans, press); err != nil {
+			return nil, nil, nil, err
+		}
 	} else {
 		for n, st := range steps {
 			fs := FlowStep{Caller: n < callers, ID: st.ID, Parent: st.Parent, Kind: st.Kind, Label: st.Label, Sub: st.Sub, Source: st.Source, Op: st.Op, Target: st.Impact}
@@ -1966,6 +1987,7 @@ func linkFlow(pf *PackFlow, flowItems, items []Item) *PackFlow {
 	for i, sc := range pf.Screens {
 		pf.Screens[i].Ref = link(sc.Ref)
 	}
+	linkPath(pf.Path, pf.PathOmitted, pf.Steps, items)
 	return pf
 }
 

@@ -18,7 +18,7 @@ export const REPORT_CARD_INSET = 2 + 24;
 /** 칸 하나: 칸 머리(제목만 — 설명 문구 없음, 개수와 오른쪽 동작 하나는 둘 수 있다) + 안쪽. */
 export function ReportCard({ title, count, action, children, bodyRef, className, ...data }: {
   title: string;
-  count?: number;
+  count?: number | string;
   action?: ReactNode;
   children: ReactNode;
   bodyRef?: Ref<HTMLDivElement>;

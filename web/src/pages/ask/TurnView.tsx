@@ -18,6 +18,7 @@ import { AnswerFlow, hasFlow } from "./AnswerFlow";
 import { AnswerOrder, heroBlocks, HeroView, railSteps, type RenderClaims } from "./AnswerHero";
 import { REPORT_SUBHEAD_TEXT, ReportCard } from "@/src/shared/ui/ReportCard";
 import { AnswerSummary, answerUses, otherScreens, usedCodeNames, UsesTable } from "./AnswerUses";
+import { AnswerPath, pathHasConds, pathSteps, usesBesidePath } from "./AnswerPath";
 import type { Answer, AnswerClaim, ClaimRole, Pack, PackItem, PredictionDiff, Unknown } from "./api";
 import type { Phase } from "./useAskStream";
 
@@ -537,7 +538,7 @@ function SavedCard({ id }: { id: string }) {
 /**
  * 질문 하나와 그 답(리포트처럼 덩어리마다 따로 칸 — 바깥 큰 테두리 없음, 결론은 맨 위 요약 띠):
  * 머리줄(질문 · 오른쪽에 등급 풀이와 본 코드 칩) → 진행 상태 →
- * 결론 한 문장 → 동작 순서 하나(AI 동작 단계, 없으면 호출 사슬에서 답에 나온 단계 — 칸 머리 오른쪽에 「도표로 보기」) →
+ * 결론 한 문장 → 동작 경로(정적 분석 — 단계마다 갈라지는 조건·저장, 없는 옛 답은 동작 순서: AI 동작 단계, 없으면 호출 사슬에서 답에 나온 단계 — 칸 머리 오른쪽에 「도표로 보기」) →
  * 설명(업무 말 답 문장, 근거 표시 그대로) → 「쓰는 곳」 표(화면 · 요청 코드 · API · 서버 · 저장 표 · 읽기만 표를 층별로 전부) →
  * 입력 값 · 막히는 조건 · 사람 블록(AI 가 고른 것 모두, 주인공 먼저) → 영향 범위 곳 → 아래 탭 줄(자세한 규칙 · 물어볼 것 · 읽지 않은 코드 · 근거 코드 · 뺀 문장) → 관련 기능.
  * 옆 레일은 없다. 호출 사슬이 없는 옛 답은 쓰는 곳 표·동작 순서 없이 나머지 그대로(동작 단계 블록이 있으면 블록 자리에).
@@ -553,12 +554,14 @@ export function TurnView({ turn, unknownAction, titled = false, onRetry, retryDi
   const tabs = useExtraTabs(turn, claims, unknownAction);
   const flow = claims.length > 0 && hasFlow(turn.pack) ? turn.pack?.flow : null;
   const lead = hasLead(claims);
-  const uses = flow ? answerUses(flow, claims, a?.names) : [];
+  // 동작 경로(정적 분석 — AI 가 꺼진 답에도 있다): 있으면 동작 순서 자리를 맡고, AI 동작 단계·막히는 경우 블록과 쓰는 곳 표에서 겹치는 것을 걷어낸다
+  const path = pathSteps(turn.pack?.flow);
+  const uses = usesBesidePath(flow ? answerUses(flow, claims, a?.names) : [], path);
   const conclusion = a?.conclusion?.text?.trim() ? a.conclusion : null;
   // 동작 순서: 사슬이 있을 때만 — AI 동작 단계 블록이 있으면 그것, 없으면 사슬에서 답에 나온 단계. 사슬이 없으면 동작 단계 블록은 다른 블록과 같은 자리
   const stepsBlock = blocks.find((b) => b.kind === "steps");
   const order = flow ? (stepsBlock?.items ?? railSteps(flow, claims, a?.names)) : [];
-  const shownBlocks = flow ? blocks.filter((b) => b.kind !== "steps") : blocks;
+  const shownBlocks = blocks.filter((b) => !((flow || path.length > 0) && b.kind === "steps") && !(b.kind === "checks" && pathHasConds(path)));
   // 주 블록: 답 데이터의 hero 가 보이는 블록이면(동작 단계 hero 는 이미 결론 바로 아래 동작 순서) — 없으면 순서 그대로
   const mainBlock = a?.hero ? shownBlocks.find((b) => b.kind === a.hero!.kind) : undefined;
   // 쓰는 곳 이름을 누르면 그 코드의 근거 서랍
@@ -609,9 +612,15 @@ export function TurnView({ turn, unknownAction, titled = false, onRetry, retryDi
       {/* 질문이 겨냥한 주 블록(답 데이터 hero — AI 가 「이 질문에 한눈에 답하는 블록」으로 고른 것, internal/ask/hero.go)은 결론 바로 아래(감사 N-03). 질문 낱말로 가르지 않는다 */}
       {mainBlock ? <HeroView hero={mainBlock} renderClaims={renderClaims} /> : null}
       {/* 「어떻게 동작하나」가 첫 화면에 — 그다음 동작 순서, 설명(업무 말 답), 쓰는 곳 */}
-      <AnswerOrder items={order} known={usedCodeNames(uses)} alts={flow ? otherScreens(flow, a?.names) : []} chartOpen={chart} onChart={flow ? () => setChart((v) => !v) : undefined} renderClaims={renderClaims}>
-        {chart && flow ? <div ref={chartRef} className="min-w-0 scroll-mt-16 border-t border-line-subtle pt-3">{/* 접기는 칸 머리 버튼 하나만 — 도표 안 접기 버튼은 그리지 않는다(onClose 를 넘기지 않음) */}<AnswerFlow claims={claims} pack={turn.pack} names={a?.names} hideTitle /></div> : null}
-      </AnswerOrder>
+      {path.length > 0 ? (
+        <AnswerPath path={path} total={turn.pack?.flow?.pathTotal} omitted={turn.pack?.flow?.pathOmitted} claims={claims} names={a?.names} renderClaims={claims.length > 0 ? renderClaims : undefined} onOpen={setUseRef} chartOpen={chart} onChart={flow ? () => setChart((v) => !v) : undefined}>
+          {chart && flow ? <div ref={chartRef} className="min-w-0 scroll-mt-16 border-t border-line-subtle pt-3"><AnswerFlow claims={claims} pack={turn.pack} names={a?.names} hideTitle /></div> : null}
+        </AnswerPath>
+      ) : (
+        <AnswerOrder items={order} known={usedCodeNames(uses)} alts={flow ? otherScreens(flow, a?.names) : []} chartOpen={chart} onChart={flow ? () => setChart((v) => !v) : undefined} renderClaims={renderClaims}>
+          {chart && flow ? <div ref={chartRef} className="min-w-0 scroll-mt-16 border-t border-line-subtle pt-3">{/* 접기는 칸 머리 버튼 하나만 — 도표 안 접기 버튼은 그리지 않는다(onClose 를 넘기지 않음) */}<AnswerFlow claims={claims} pack={turn.pack} names={a?.names} hideTitle /></div> : null}
+        </AnswerOrder>
+      )}
       {leadView}
       <UsesTable groups={uses} onOpen={setUseRef} />
       {/* 쓰는 곳 이름은 답 문장이 아니다 — 다른 문장의 대조 결과를 끌어오지 않고 코드만 */}

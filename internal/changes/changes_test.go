@@ -6,8 +6,10 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/forgen-team/atlas/internal/connector/git"
 	"github.com/forgen-team/atlas/internal/extract"
@@ -88,6 +90,7 @@ func TestRecord(t *testing.T) {
 	repo := filepath.Join(t.TempDir(), "shop-api")
 	write(t, repo, "src/orders.ts", route("orders"))
 	write(t, repo, "src/users.ts", route("users"))
+	write(t, repo, "package.json", `{"name": "shop-api", "dependencies": {"express": "^4"}}`)
 	gitIn(t, repo, "init", "-q", "-b", "main")
 	gitIn(t, repo, "add", "-A")
 	gitIn(t, repo, "commit", "-q", "-m", "first")
@@ -173,6 +176,34 @@ func TestRecord(t *testing.T) {
 	if c.Features.Changed[0].Files[0] != key("src/orders.ts") || list[0].Added != 1 || list[0].Removed != 1 || list[0].Changed != 1 {
 		t.Fatalf("changed files: %v", c.Features.Changed[0].Files)
 	}
+	// what other code loses: the routes of the removed file
+	if got := breakList(c.Features.Breaking); !strings.Contains(got, "route removed GET /users @shop-api:src/users.ts") ||
+		!strings.Contains(got, "route removed POST /users @shop-api:src/users.ts") || list[0].Breaking != len(c.Features.Breaking) || c.Features.V != diffVersion {
+		t.Fatalf("breaking (%d): %s", list[0].Breaking, got)
+	}
+	// a changed feature says what changed in it, line by line
+	var plus []string
+	for _, s := range c.Features.Changed[0].Symbols {
+		for _, l := range s.Lines {
+			if l.Op == "+" {
+				plus = append(plus, l.Text)
+			}
+		}
+	}
+	if !slices.Contains(plus, "export const pageSize = 50") {
+		t.Fatalf("changed lines: %+v", c.Features.Changed[0].Symbols)
+	}
+	if c.Features.Added[0].Files[0] != key("src/coupons.ts") || c.Features.Removed[0].Files[0] != key("src/users.ts") {
+		t.Fatalf("files of added and removed: %+v %+v", c.Features.Added, c.Features.Removed)
+	}
+	// a row recorded before renames and breaking changes were kept gets them when read
+	if _, err := d.ExecContext(ctx, `UPDATE base_changes SET diff_json = json_remove(json_remove(json_remove(diff_json, '$.v'), '$.breaking'), '$.renamed') WHERE id = ?`, c.ID); err != nil {
+		t.Fatal(err)
+	}
+	old, err := Get(ctx, d, c.ID)
+	if err != nil || old.Features.V != diffVersion || breakList(old.Features.Breaking) != breakList(c.Features.Breaking) || names(old.Features.Added) != "coupon" {
+		t.Fatalf("old row: %+v %v", old.Features, err)
+	}
 	if _, err := Get(ctx, d, "nope"); err != ErrNotFound {
 		t.Fatalf("unknown id: %v", err)
 	}
@@ -220,5 +251,227 @@ func TestAffected(t *testing.T) {
 	}}
 	if got := affected(all, g); got != 2 {
 		t.Fatalf("screen and called API: %d, want 2", got)
+	}
+}
+
+// TestQuietChanges: a file whose commit changed only comments is not a
+// changed feature and starts no impact (also for a row recorded before),
+// and a class whose changed lines are all in its changed method is not
+// shown again beside it.
+func TestQuietChanges(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git is not installed")
+	}
+	ctx := context.Background()
+	st, err := store.Open(filepath.Join(t.TempDir(), "w.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	if err := st.Migrate(ctx, wsmigrations.Files); err != nil {
+		t.Fatal(err)
+	}
+	d := st.DB()
+	repo := filepath.Join(t.TempDir(), "shop-api")
+	config := func(note string) string {
+		return "// " + note + "\nexport const limits = {\n  /* per page */\n  page: 20,\n}\n"
+	}
+	service := func(total string) string {
+		return "export class Cart {\n  add(n: number) {\n    return n + 1\n  }\n\n  total(items: number[]) {\n    return " + total + "\n  }\n}\n"
+	}
+	write(t, repo, "src/config.ts", config("limits"))
+	write(t, repo, "src/cart.ts", service("items.length"))
+	write(t, repo, "src/page.ts", "import { limits } from './config'\nimport { Cart } from './cart'\nexport const size = limits.page\nexport const cart = new Cart()\n")
+	write(t, repo, "package.json", `{"name": "shop-api"}`)
+	gitIn(t, repo, "init", "-q", "-b", "main")
+	gitIn(t, repo, "add", "-A")
+	gitIn(t, repo, "commit", "-q", "-m", "first")
+	src, _, err := git.Register(ctx, d, "ws", repo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := git.SetBase(ctx, d, src.ID, "main"); err != nil {
+		t.Fatal(err)
+	}
+	key := func(p string) string { return src.Name + ":" + p }
+	current := []flow.Feature{
+		{ID: "config", Name: "설정", Files: []string{key("src/config.ts")}},
+		{ID: "cart", Name: "장바구니", Files: []string{key("src/cart.ts")}},
+	}
+	features := func(context.Context) ([]flow.Feature, error) { return current, nil }
+	collect(t, ctx, d, src.ID)
+	if _, err := Record(ctx, d, "ws", features); err != nil {
+		t.Fatal(err)
+	}
+
+	write(t, repo, "src/config.ts", config("limits of a page"))
+	write(t, repo, "src/cart.ts", service("items.reduce((a, b) => a + b, 0)"))
+	gitIn(t, repo, "add", "-A")
+	gitIn(t, repo, "commit", "-q", "-m", "sum the cart")
+	collect(t, ctx, d, src.ID)
+	if _, err := Record(ctx, d, "ws", features); err != nil {
+		t.Fatal(err)
+	}
+	list, err := List(ctx, d)
+	if err != nil || len(list) != 2 || list[0].Kind != "change" {
+		t.Fatalf("list: %+v %v", list, err)
+	}
+	c, err := Get(ctx, d, list[0].ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if names(c.Features.Changed) != "cart" || list[0].Changed != 1 || list[0].Affected != 1 || c.Error != "" {
+		t.Fatalf("changed: %s (%d, affected %d) %q", names(c.Features.Changed), list[0].Changed, list[0].Affected, c.Error)
+	}
+	var shown []string
+	for _, s := range c.Features.Changed[0].Symbols {
+		shown = append(shown, s.Name)
+		for _, l := range s.Lines {
+			if s.Name == "Cart" && strings.Contains(l.Text, "items") {
+				t.Fatalf("the class repeats its method's lines: %+v", s.Lines)
+			}
+		}
+	}
+	if !slices.Contains(shown, "Cart.total") || slices.Contains(shown, "Cart") {
+		t.Fatalf("symbols: %v", shown)
+	}
+	// the class and the comment-only file are seeds of the impact run all the same
+	g, err := runGraph(ctx, d, c.ImpactRunID)
+	if err != nil || g == nil {
+		t.Fatalf("graph: %v", err)
+	}
+	var seeds []string
+	for _, n := range g.Seeds {
+		seeds = append(seeds, n.Path+"#"+shortName(n.Symbol))
+	}
+	if !slices.Contains(seeds, "src/cart.ts#Cart") || !slices.ContainsFunc(seeds, func(s string) bool { return strings.HasPrefix(s, "src/config.ts#") }) {
+		t.Fatalf("seeds: %v", seeds)
+	}
+	for _, r := range c.Features.Changed[0].Reaches {
+		if r.From == "config.ts" || r.From == "limits" {
+			t.Fatalf("a comment starts a reach: %+v", r)
+		}
+	}
+
+	// a row recorded before kept the comment-only feature: read, it leaves
+	if _, err := d.ExecContext(ctx, `UPDATE base_changes SET diff_json = json_set(diff_json, '$.v', 1,
+		'$.changed', json_array(json('{"id":"config","name":"설정","files":["`+key("src/config.ts")+`"]}'), json_extract(diff_json, '$.changed[0]')))
+		WHERE id = ?`, c.ID); err != nil {
+		t.Fatal(err)
+	}
+	old, err := Get(ctx, d, c.ID)
+	if err != nil || names(old.Features.Changed) != "cart" || old.Changed != 1 || old.Features.V != diffVersion {
+		t.Fatalf("old row: %s %d %v", names(old.Features.Changed), old.Changed, err)
+	}
+	weeks, _, err := Weeks(ctx, d, time.UTC, "")
+	if err != nil || len(weeks) != 1 || weeks[0].Changed != 1 {
+		t.Fatalf("weeks: %+v %v", weeks, err)
+	}
+}
+
+// TestBreakUsers: a breaking change lists the places that used what it took
+// away — API calls of another repository, importers — and which of them
+// still use it after the change.
+func TestBreakUsers(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git is not installed")
+	}
+	ctx := context.Background()
+	st, err := store.Open(filepath.Join(t.TempDir(), "w.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	if err := st.Migrate(ctx, wsmigrations.Files); err != nil {
+		t.Fatal(err)
+	}
+	d := st.DB()
+	api := filepath.Join(t.TempDir(), "shop-api")
+	write(t, api, "package.json", `{"name": "shop-api", "dependencies": {"express": "^4"}}`)
+	write(t, api, "src/users.ts", route("users"))
+	write(t, api, "src/util.ts", "export function helper(n: number) {\n  return n * 2\n}\nexport function other() {\n  return 1\n}\n")
+	write(t, api, "src/a.ts", "import { helper } from './util'\nexport const a = helper(1)\n")
+	write(t, api, "src/b.ts", "import { helper } from './util'\nexport const b = helper(2)\n")
+	gitIn(t, api, "init", "-q", "-b", "main")
+	gitIn(t, api, "add", "-A")
+	gitIn(t, api, "commit", "-q", "-m", "first")
+	web := filepath.Join(t.TempDir(), "shop-web")
+	write(t, web, "package.json", `{"name": "shop-web"}`)
+	write(t, web, "src/users.ts", "export async function loadUsers() {\n  return fetch('/users').then((r) => r.json())\n}\n")
+	gitIn(t, web, "init", "-q", "-b", "main")
+	gitIn(t, web, "add", "-A")
+	gitIn(t, web, "commit", "-q", "-m", "first")
+	var srcs []git.Source
+	for _, dir := range []string{web, api} {
+		s, _, err := git.Register(ctx, d, "ws", dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := git.SetBase(ctx, d, s.ID, "main"); err != nil {
+			t.Fatal(err)
+		}
+		srcs = append(srcs, s)
+	}
+	features := func(context.Context) ([]flow.Feature, error) { return nil, nil }
+	for _, s := range srcs {
+		collect(t, ctx, d, s.ID)
+	}
+	if _, err := Record(ctx, d, "ws", features); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.Remove(filepath.Join(api, "src/users.ts")); err != nil {
+		t.Fatal(err)
+	}
+	write(t, api, "src/util.ts", "export function other() {\n  return 1\n}\n")
+	write(t, api, "src/b.ts", "export const b = 4\n")
+	gitIn(t, api, "add", "-A")
+	gitIn(t, api, "commit", "-q", "-m", "drop users and helper")
+	collect(t, ctx, d, srcs[1].ID)
+	if _, err := Record(ctx, d, "ws", features); err != nil {
+		t.Fatal(err)
+	}
+	list, err := List(ctx, d)
+	if err != nil || len(list) == 0 || list[0].Kind != "change" {
+		t.Fatalf("list: %+v %v", list, err)
+	}
+	c, err := Get(ctx, d, list[0].ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	users := map[string]string{}
+	for _, b := range c.Features.Breaking {
+		if !b.Checked {
+			t.Fatalf("not checked: %+v", b)
+		}
+		var u []string
+		for _, x := range b.Users {
+			s := x.File + " " + x.Via
+			if x.Still {
+				s += " still"
+			}
+			u = append(u, s)
+		}
+		users[b.Kind+" "+b.Name] = strings.Join(u, ",") + " / " + itoa(b.Still)
+	}
+	if got := users["route GET /users"]; got != "shop-web:src/users.ts http still / 1" {
+		t.Fatalf("route users %q (all %v)", got, users)
+	}
+	if got := users["export helper"]; got != "shop-api:src/a.ts import still,shop-api:src/b.ts import / 1" {
+		t.Fatalf("export users %q (all %v)", got, users)
+	}
+	// the stored row keeps no users: they are read with the row
+	again, err := List(ctx, d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	weeks, _, err := Weeks(ctx, d, time.UTC, "")
+	if err != nil || len(again) == 0 || len(weeks) == 0 {
+		t.Fatalf("weeks: %v", err)
+	}
+	for _, b := range weeks[0].Highlights.Breaking {
+		if len(b.Users) > 0 {
+			t.Fatalf("users leak into the week: %+v", b)
+		}
 	}
 }

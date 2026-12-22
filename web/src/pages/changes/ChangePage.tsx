@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { Button, EmptyState, ErrorState, InlineMessage, ListSkeleton } from "@wooo-jin/ui";
+import { Button, Disclosure, EmptyState, ErrorState, InlineMessage, ListSkeleton } from "@wooo-jin/ui";
 import { useParams } from "react-router-dom";
 import { useImpactRun } from "@/src/pages/code/impact/api";
 import { ResultView } from "@/src/pages/code/impact/ResultView";
@@ -13,8 +13,8 @@ import { cn, focusRing } from "@/src/shared/lib/cn";
 import { formatTime } from "@/src/shared/lib/format";
 import { usePageActions, useScreenTitle } from "@/src/shared/lib/screen-chrome";
 import { useCurrentWorkspace } from "@/src/shared/lib/workspace";
-import { useChange, type Change, type ChangeCommit, type ChangeFeature, type ChangedFeature } from "./api";
-import { changeTitle, fileName, shortSha } from "./format";
+import { useChange, type Change, type ChangeBreak, type ChangeCommit, type ChangeFeature, type ChangedFeature, type ChangeReach, type ChangeRenamed, type ChangeSymbol, type ChangeUser } from "./api";
+import { breakLabel, changeTitle, groupChanged, pathOf, place, reachHow, shortPaths, shortSha, viaLabel, type ChangedGroup } from "./format";
 
 /** 바뀐 기능 줄마다 보이는 파일 수 — 나머지는 'n개 더' */
 const SHOWN_FILES = 3;
@@ -24,6 +24,8 @@ const SHOWN_COMMITS = 10;
 const SHOWN_FEATURES = 8;
 /** 영향 받는 기능 카드 처음 보이는 수 */
 const SHOWN_AFFECTED = 6;
+/** 깨지는 변경 처음 보이는 수 */
+const SHOWN_BREAKS = 10;
 
 const LINK = cn("inline-flex min-h-touch items-center text-sm text-accent-text underline-offset-2 hover:underline", focusRing);
 const H2 = "text-base font-medium text-fg";
@@ -69,49 +71,227 @@ function FeatureGroup({ title, items, cols }: { title?: string; items: ReactNode
 function Files({ files }: { files: string[] }) {
   const t = useT();
   if (files.length === 0) { return null; }
+  const names = shortPaths(files);
   const rest = files.slice(SHOWN_FILES);
   return (
     <span className="min-w-0 text-sm text-fg-muted">
-      {files.slice(0, SHOWN_FILES).map((f, i) => <span key={f} title={f}>{i > 0 ? ", " : ""}{fileName(f)}</span>)}
+      {files.slice(0, SHOWN_FILES).map((f, i) => <span key={f} title={f}>{i > 0 ? ", " : ""}{names[i]}</span>)}
       {rest.length > 0 ? <span title={rest.join("\n")}>{` · ${t("changes.files.more", { count: rest.length })}`}</span> : null}
     </span>
   );
 }
 
-/** ② 바뀐 기능: 추가 · 삭제 · 바뀜(바뀐 파일). 빈 묶음은 머리도 없다. */
+/** 줄 번호 칸 하나(이전 또는 지금) */
+const NUM = "w-10 shrink-0 select-none text-right text-fg-muted tabular-nums";
+
+/**
+ * 바뀐 함수·핸들러 하나: 이름 · 종류 · 경로:줄, 그 아래 바뀐 줄(- 이전 / + 지금).
+ * 줄 번호는 이전·지금 두 칸, 바뀌지 않은 줄을 건너뛴 자리에는 ⋯ 한 줄.
+ */
+function SymbolChange({ s }: { s: ChangeSymbol }) {
+  const t = useT();
+  const lines = s.lines ?? [];
+  return (
+    <li className="flex min-w-0 flex-col gap-1">
+      <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 text-sm">
+        <code className="font-mono text-fg">{s.name}</code>
+        <span className="min-w-0 break-all text-fg-muted" title={pathOf(s.file)}>{[s.kind, place(s.file, s.line)].filter(Boolean).join(" · ")}</span>
+        {s.new ? <span className="text-fg-muted">{t("changes.symbol.new")}</span> : null}
+      </div>
+      {lines.length > 0 ? (
+        <pre className="min-w-0 overflow-x-auto bg-canvas-subtle py-1 font-mono text-xs leading-5 text-fg">
+          {lines.map((l, i) => (
+            <div key={i}>
+              {l.gap ? <div aria-hidden="true" className="flex min-w-max gap-2 px-2 text-fg-muted"><span className={NUM}>⋯</span><span className={NUM}>⋯</span></div> : null}
+              <div className={cn("flex min-w-max gap-2 px-2", l.op === "-" ? "bg-danger-subtle" : "bg-success-subtle")}>
+                <span aria-hidden="true" className={NUM}>{l.op === "-" ? l.old : ""}</span>
+                <span aria-hidden="true" className={NUM}>{l.op === "+" ? l.new : ""}</span>
+                <span className="select-none text-fg-muted">{l.op}</span>
+                <span className="whitespace-pre">{l.text}</span>
+              </div>
+            </div>
+          ))}
+        </pre>
+      ) : null}
+      {s.more ? <span className="text-xs text-fg-muted">{t("changes.lines.more", { count: s.more })}</span> : null}
+    </li>
+  );
+}
+
+/** 바뀐 코드를 쓰는 곳 하나: 경로:줄 · 심볼 — 이어지는 방식 · 바뀐 심볼 사용 */
+function ReachRow({ r }: { r: ChangeReach }) {
+  const t = useT();
+  return (
+    <li className="flex min-w-0 flex-wrap items-baseline gap-x-2 py-1 text-sm">
+      <span className="min-w-0 break-all font-mono text-fg" title={r.file}>{place(r.file, r.line)}</span>
+      {r.symbol ? <code className="font-mono text-fg-secondary">{r.symbol}</code> : null}
+      <span className="text-fg-muted">{reachHow(r, t)}</span>
+    </li>
+  );
+}
+
+/** 개선 항목 하나(바뀐 심볼이 같은 기능들): 기능 이름들 · 바뀐 파일, 펼치면(제목 바뀐 코드 n · 쓰는 곳 n) 바뀐 코드(줄 전후)와 그 코드를 쓰는 곳. */
+function ChangedItem({ g, open }: { g: ChangedGroup; open: boolean }) {
+  const t = useT();
+  const f = g.head;
+  const symbols = f.symbols ?? [];
+  // 묶인 기능들의 영향 받을 수 있는 곳을 한 번씩
+  const reaches = [...new Map(g.features.flatMap((x) => x.reaches ?? []).map((r) => [`${r.file}#${r.symbol ?? ""}#${r.line ?? 0}`, r])).values()];
+  const nSymbols = symbols.length + (f.moreSymbols ?? 0);
+  const nReaches = reaches.length + Math.max(0, ...g.features.map((x) => x.moreReaches ?? 0));
+  return (
+    <li className="flex min-w-0 flex-col gap-1 py-1">
+      <div className="flex min-w-0 flex-wrap items-center gap-x-3">
+        <span className="flex min-w-0 flex-wrap items-center gap-x-1">
+          {g.features.map((x, i) => (
+            <span key={x.id} className="inline-flex items-center">
+              {i > 0 ? <span aria-hidden="true" className="mr-1 text-fg-muted">·</span> : null}
+              <AppLink to={featureHref(x.id)} className={LINK}>{x.name}</AppLink>
+            </span>
+          ))}
+        </span>
+        <Files files={g.files} />
+      </div>
+      {nSymbols + nReaches > 0 ? (
+        <Disclosure title={t("changes.detail.code", { count: nSymbols })} meta={t("changes.detail.uses", { count: nReaches })} defaultOpen={open}>
+          <div className="flex min-w-0 flex-col gap-3 pb-2">
+            {symbols.length > 0 ? (
+              <ul className="flex min-w-0 flex-col gap-3">{symbols.map((s) => <SymbolChange key={`${s.file}#${s.name}#${s.line ?? 0}`} s={s} />)}</ul>
+            ) : null}
+            {f.moreSymbols ? <span className="text-xs text-fg-muted">{t("changes.symbol.more", { count: f.moreSymbols })}</span> : null}
+            <div className="flex min-w-0 flex-col gap-1">
+              <h4 className="text-sm font-medium text-fg-secondary">{t("changes.reach.title")}</h4>
+              {reaches.length > 0 ? (
+                <ul className="flex min-w-0 flex-col">{reaches.map((r) => <ReachRow key={`${r.file}#${r.symbol ?? ""}#${r.line ?? 0}`} r={r} />)}</ul>
+              ) : <p className="text-sm text-fg-muted">{t("changes.reach.none")}</p>}
+              {f.moreReaches ? <span className="text-xs text-fg-muted">{t("changes.reach.more", { count: f.moreReaches })}</span> : null}
+            </div>
+          </div>
+        </Disclosure>
+      ) : null}
+    </li>
+  );
+}
+
+/** ③ 바뀐 기능: 추가(파일) · 삭제(이전 파일) · 이름 변경(이전 → 지금) · 개선(바뀐 코드·영향 받을 수 있는 곳). 빈 묶음은 머리도 없다. */
 function ChangedFeatures({ c }: { c: Change }) {
   const t = useT();
   const added: ChangeFeature[] = c.features?.added ?? [];
   const removed: ChangeFeature[] = c.features?.removed ?? [];
+  const renamed: ChangeRenamed[] = c.features?.renamed ?? [];
   const changed: ChangedFeature[] = c.features?.changed ?? [];
   const title = t("changes.features.title");
-  const total = added.length + removed.length + changed.length;
-  // 묶음이 하나뿐이면 소머리(「바뀜 21」)는 제목을 되풀이할 뿐 — 건수는 제목 옆에
-  const several = [added, removed, changed].filter((l) => l.length > 0).length > 1;
-  const head = (key: "changes.features.added" | "changes.features.removed" | "changes.features.changed", n: number) => (several ? `${t(key)} ${n}` : undefined);
+  const total = added.length + removed.length + renamed.length + changed.length;
+  // 묶음이 하나뿐이면 소머리(「개선 21」)는 제목을 되풀이할 뿐 — 건수는 제목 옆에
+  const several = [added, removed, renamed, changed].filter((l) => l.length > 0).length > 1;
+  const head = (key: "changes.features.added" | "changes.features.removed" | "changes.features.renamed" | "changes.features.changed", n: number) => (several ? `${t(key)} ${n}` : undefined);
   return (
     <section aria-label={title} className="flex min-w-0 flex-col gap-3">
       <h2 className={H2}>{title}{total > 0 ? <span className="ml-2 text-sm font-normal text-fg-muted tabular-nums">{total}</span> : null}</h2>
       {total === 0 ? <p className="text-sm text-fg-muted">{t("changes.features.none")}</p> : null}
       {added.length > 0 ? (
-        <FeatureGroup title={head("changes.features.added", added.length)} items={added.map((f) => <li key={f.id}><AppLink to={featureHref(f.id)} className={LINK}>{f.name}</AppLink></li>)} />
-      ) : null}
-      {removed.length > 0 ? (
-        <FeatureGroup title={head("changes.features.removed", removed.length)} items={removed.map((f) => <li key={f.id} className="flex min-h-touch items-center text-sm text-fg">{f.name}</li>)} />
-      ) : null}
-      {changed.length > 0 ? (
-        <FeatureGroup cols title={head("changes.features.changed", changed.length)} items={changed.map((f) => (
+        <FeatureGroup cols title={head("changes.features.added", added.length)} items={added.map((f) => (
           <li key={f.id} className="flex min-w-0 flex-wrap items-center gap-x-3 md:col-span-full md:grid md:grid-cols-subgrid">
             <AppLink to={featureHref(f.id)} className={LINK}>{f.name}</AppLink>
             <Files files={f.files ?? []} />
           </li>
         ))} />
       ) : null}
+      {removed.length > 0 ? (
+        <FeatureGroup cols title={head("changes.features.removed", removed.length)} items={removed.map((f) => (
+          <li key={f.id} className="flex min-h-touch min-w-0 flex-wrap items-center gap-x-3 md:col-span-full md:grid md:grid-cols-subgrid">
+            <span className="text-sm text-fg">{f.name}</span>
+            <Files files={f.files ?? []} />
+          </li>
+        ))} />
+      ) : null}
+      {renamed.length > 0 ? (
+        <FeatureGroup title={head("changes.features.renamed", renamed.length)} items={renamed.map((r) => (
+          <li key={r.id} className="flex min-w-0 flex-wrap items-center gap-x-2 text-sm">
+            <span className="text-fg-muted">{r.prevName}</span>
+            <span aria-hidden="true" className="text-fg-muted">→</span>
+            <AppLink to={featureHref(r.id)} className={LINK}>{r.name}</AppLink>
+          </li>
+        ))} />
+      ) : null}
+      {changed.length > 0 ? (
+        <FeatureGroup title={head("changes.features.changed", changed.length)} items={groupChanged(changed).map((g, i) => <ChangedItem key={g.head.id} g={g} open={i === 0} />)} />
+      ) : null}
     </section>
   );
 }
 
-/** ③ 영향 받는 기능: 변경 영향 결과 화면과 같은 방식(끝났고 코드 변경이 있으면 기능별, 아니면 결과 상태). */
+/** 깨지는 변경을 쓰던 곳 하나: 경로:줄 · 심볼 — 이어지는 방식 · 「아직 씀」 */
+function UserRow({ u }: { u: ChangeUser }) {
+  const t = useT();
+  return (
+    <li className="flex min-w-0 flex-wrap items-baseline gap-x-2 py-1 text-sm">
+      <span className="min-w-0 break-all font-mono text-fg" title={u.file}>{place(u.file, u.line)}</span>
+      {u.symbol ? <code className="font-mono text-fg-secondary">{u.symbol}</code> : null}
+      <span className="text-fg-muted">{viaLabel(u.via, t)}</span>
+      {u.still ? <span className="text-danger">{t("changes.breaking.still")}</span> : null}
+    </li>
+  );
+}
+
+/**
+ * 깨지는 변경 한 줄: 종류·변화 | 이름(→ 새 이름) | 경로:줄 — 넓은 폭에서는 목록 전체가 세 칸 격자라 칸마다 같은 x 에서 시작한다.
+ * 변경 전에 그걸 쓰던 곳이 있으면 아래에 펼침(쓰던 곳 n · 아직 씀 n).
+ */
+function BreakRow({ b }: { b: ChangeBreak }) {
+  const t = useT();
+  const users = b.users ?? [];
+  const total = users.length + (b.moreUsers ?? 0);
+  return (
+    <li className="flex min-w-0 flex-wrap items-baseline gap-x-2 py-2 text-sm md:col-span-full md:grid md:grid-cols-subgrid">
+      <span className="shrink-0 text-danger">{breakLabel(b, t)}</span>
+      <code className="min-w-0 break-all font-mono text-fg">{b.to ? `${b.name} → ${b.to}` : b.name}</code>
+      <span className="min-w-0 break-all text-fg-muted" title={b.file}>{place(b.file, b.line)}</span>
+      {total === 0 ? (
+        // 쓰던 곳이 없을 때도 펼침 자리에 한 줄 — 「없음」과 「안 셈」을 가르고 줄 높이를 맞춘다
+        <p className="flex min-h-touch w-full min-w-0 items-center text-sm text-fg-muted md:col-span-full">
+          {t(!b.checked ? "changes.breaking.unchecked" : b.kind === "route" ? "changes.breaking.no_users" : "changes.breaking.no_users_repo")}
+        </p>
+      ) : (
+        <div className="w-full min-w-0 md:col-span-full">
+          <Disclosure title={t("changes.breaking.users", { count: total })}
+            meta={b.still ? <span className="text-danger">{t("changes.breaking.still_count", { count: b.still })}</span> : undefined}>
+            <ul className="flex min-w-0 flex-col pb-1">{users.map((u) => <UserRow key={`${u.file}#${u.line ?? 0}`} u={u} />)}</ul>
+            {b.moreUsers ? <span className="text-xs text-fg-muted">{t("changes.reach.more", { count: b.moreUsers })}</span> : null}
+          </Disclosure>
+        </div>
+      )}
+    </li>
+  );
+}
+
+/**
+ * ② 깨지는 변경: 라우트 삭제·경로 바뀜, 표·칼럼 삭제·이름 바뀜, 내보낸 이름 삭제·이름 바뀜. 없으면 구역도 없다.
+ * 머리 수는 저장 상한(서버 BreaksKept)으로 빠진 것까지 — 목록을 다 보이면 그 수를 한 줄로 밝힌다.
+ */
+function Breaking({ c }: { c: Change }) {
+  const t = useT();
+  const [all, setAll] = useState(false);
+  const list = c.features?.breaking ?? [];
+  if (list.length === 0) { return null; }
+  const title = t("changes.breaking.title");
+  const cut = c.features?.breaksMore ?? 0;
+  const total = list.length + cut;
+  const rest = list.length - SHOWN_BREAKS;
+  const shown = all || rest <= 0;
+  return (
+    <section aria-label={title} className="flex min-w-0 flex-col gap-2">
+      <h2 className={H2}>{title}<span className="ml-2 text-sm font-normal text-fg-muted tabular-nums">{total}</span></h2>
+      <ul aria-label={title} className="flex min-w-0 flex-col divide-y divide-line-subtle md:grid md:grid-cols-[max-content_minmax(0,1fr)_minmax(0,1fr)] md:gap-x-4">
+        {(shown ? list : list.slice(0, SHOWN_BREAKS)).map((b) => <BreakRow key={`${b.kind}:${b.name}:${b.file}`} b={b} />)}
+      </ul>
+      {!shown ? <div className="-ml-3"><Button type="button" size="sm" variant="ghost" onClick={() => setAll(true)}>{t("changes.breaking.more", { count: rest })}</Button></div> : null}
+      {shown && cut > 0 ? <p className="text-xs text-fg-muted">{t("changes.breaking.cut", { count: cut })}</p> : null}
+    </section>
+  );
+}
+
+/** ④ 영향 받는 기능: 변경 영향 결과 화면과 같은 방식(끝났고 코드 변경이 있으면 기능별, 아니면 결과 상태). */
 function Affected({ ws, runId, changedIds }: { ws: string; runId: string; changedIds: ReadonlySet<string> }) {
   const t = useT();
   const q = useImpactRun(ws, runId);
@@ -143,7 +323,7 @@ function CommitRow({ c }: { c: ChangeCommit }) {
   );
 }
 
-/** ④ 커밋: 짧은 sha · 제목 · 작성자 · 시각. 10개 넘으면 'n개 더'로 펼친다. */
+/** ⑤ 커밋: 짧은 sha · 제목 · 작성자 · 시각. 10개 넘으면 'n개 더'로 펼친다. */
 function Commits({ list }: { list: ChangeCommit[] }) {
   const t = useT();
   const [all, setAll] = useState(false);
@@ -162,7 +342,7 @@ function Commits({ list }: { list: ChangeCommit[] }) {
 }
 
 /**
- * 변경 기록 하나 `/changes/:id`: 요약 띠 → 바뀐 기능 → 영향 받는 기능 → 커밋.
+ * 변경 기록 하나 `/changes/:id`: 요약 띠 → 깨지는 변경 → 바뀐 기능(추가·삭제·이름 변경·개선) → 영향 받는 기능 → 커밋.
  * 첫 기록(kind start)은 비교할 이전 기록이 없어 바뀐 기능·영향 대신 한 줄.
  */
 export function ChangePage() {
@@ -188,6 +368,7 @@ export function ChangePage() {
       {c.error ? <InlineMessage tone="danger">{c.error}</InlineMessage> : null}
       {c.kind === "start" ? <p className="text-sm text-fg-secondary">{t("changes.start")}</p> : (
         <>
+          <Breaking c={c} />
           <ChangedFeatures c={c} />
           {c.impactRunId ? <Affected ws={ws} runId={c.impactRunId} changedIds={new Set([...(c.features?.added ?? []), ...(c.features?.changed ?? [])].map((f) => f.id))} /> : (
             <section aria-label={t("changes.impact.title")} className="flex min-w-0 flex-col gap-2">

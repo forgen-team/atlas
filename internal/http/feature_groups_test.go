@@ -75,8 +75,8 @@ func TestFeatureMapEmpty(t *testing.T) {
 	}
 }
 
-// The change log of a workspace with no record is an empty list, and an
-// unknown record is a 404.
+// The change log of a workspace with no record is an empty list (and no
+// week), and an unknown record is a 404.
 func TestChangesEmpty(t *testing.T) {
 	dir := t.TempDir()
 	app, err := store.Open(filepath.Join(dir, "atlas.db"))
@@ -97,6 +97,50 @@ func TestChangesEmpty(t *testing.T) {
 	}
 	if code := send(t, h, "GET", "/v1/workspaces/acme/changes/nope", "", nil); code != http.StatusNotFound {
 		t.Fatalf("unknown change: %d", code)
+	}
+	if code := send(t, h, "GET", "/v1/workspaces/acme/changes/weeks", "", &got); code != http.StatusOK || got["weeks"] == nil || len(got["weeks"]) != 0 {
+		t.Fatalf("weeks: %d %v", code, got)
+	}
+	// a row recorded before renames and breaking changes were kept: the week
+	// counts it, the old shape still reads
+	ws, err := m.Open(context.Background(), "acme")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ws.DB().Exec(`INSERT INTO base_changes (id, source_id, repo, branch, kind, prev_commit, commit_sha, committed_at, snapshot_id,
+		recorded_at, commit_count, diff_json) VALUES ('c1', 's1', 'shop', 'main', 'change', 'a1', 'b2', '2026-12-21T01:00:00Z', 'snap1',
+		'2026-12-21T01:05:00Z', 3, '{"added":[{"id":"refund","name":"환불"}],"removed":[],"changed":[{"id":"order","name":"주문","files":["shop:a.ts"]}]}')`); err != nil {
+		t.Fatal(err)
+	}
+	var weeks struct {
+		Weeks []struct {
+			Start, End                        string
+			Changes, Added, Changed, Breaking int
+			Highlights                        struct{ Added, Changed []string }
+			Items                             []map[string]any
+		}
+	}
+	if code := send(t, h, "GET", "/v1/workspaces/acme/changes/weeks", "", &weeks); code != http.StatusOK || len(weeks.Weeks) != 1 {
+		t.Fatalf("weeks: %d %+v", code, weeks)
+	}
+	w := weeks.Weeks[0]
+	if w.Start != "2026-12-21" || w.End != "2026-12-27" || w.Changes != 1 || w.Added != 1 || w.Changed != 1 || w.Breaking != 0 ||
+		w.Highlights.Added[0] != "환불" || w.Highlights.Changed[0] != "주문" || w.Items[0]["id"] != "c1" {
+		t.Fatalf("week: %+v", w)
+	}
+	var other struct {
+		Weeks []any
+		Repos []string
+	}
+	if code := send(t, h, "GET", "/v1/workspaces/acme/changes/weeks?repo=web", "", &other); code != http.StatusOK || len(other.Weeks) != 0 || len(other.Repos) != 1 || other.Repos[0] != "shop" {
+		t.Fatalf("weeks of another repository: %d %+v", code, other)
+	}
+	var one map[string]any
+	if code := send(t, h, "GET", "/v1/workspaces/acme/changes/c1", "", &one); code != http.StatusOK {
+		t.Fatalf("old row: %d", code)
+	}
+	if f := one["features"].(map[string]any); len(f["breaking"].([]any)) != 0 || len(f["renamed"].([]any)) != 0 || one["breaking"] != float64(0) {
+		t.Fatalf("old row features: %v", one)
 	}
 }
 

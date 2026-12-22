@@ -201,3 +201,28 @@ func (ix *index) nextSymLine(fileID int64, line int) int {
 	}
 	return next
 }
+
+// RouteSite is where a route is registered in its file ("<source>:<METHOD>
+// <path>"): its first line to the line before the next registration (End 0
+// = to the end of the file). ok is false when the registration is not found
+// in the text (dynamic paths, decorators). Text is left empty.
+func RouteSite(ctx context.Context, db *sql.DB, routeKey string) (StepSpan, bool, error) {
+	ix, err := load(ctx, db)
+	if err != nil {
+		return StepSpan{}, false, err
+	}
+	r := ix.findRoute(routeKey)
+	if r == nil || ix.files[r.fileID] == nil {
+		return StepSpan{}, false, nil
+	}
+	sp, ok, err := ix.routeSpan(ctx, db, r)
+	if err != nil || !ok {
+		return StepSpan{}, false, err
+	}
+	f := ix.files[r.fileID]
+	end := 0
+	if sp.end > 0 {
+		end = sp.end - 1
+	}
+	return StepSpan{Source: ix.sourceName(f.sourceID), Path: f.path, Start: sp.start, End: end}, true, nil
+}

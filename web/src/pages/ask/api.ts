@@ -76,6 +76,75 @@ export interface PackFlow {
   others?: Array<{ start: string; label: string }>;
   /** 같은 요청을 보내는 입력 화면(최대 3) — 대표(main, steps 의 첫 화면 단계와 같은 파일)가 먼저. 옛 답에는 없다 */
   screens?: PackFlowScreen[];
+  /** 동작 경로(서버 internal/ask flowpath.go — 정적 분석, AI 아님): 누르는 곳 → 거치는 곳, 단계마다 갈라지는 조건과 저장. 옛 답에는 없다 */
+  path?: PathStep[];
+  /** 경로가 단계를 덜어 냈을 때(읽거나 계산만 하는 함수) 사슬의 전체 단계 수 */
+  pathTotal?: number;
+  /** 경로에 그리지 않은 단계(상한 12, 넘는 수는 pathTotal 에서 뺀 나머지) — 함수 이름과 위치. */
+  pathOmitted?: PathOmit[];
+}
+
+/** 경로에서 빠진 단계: 함수 · 위치 · 근거. */
+export interface PathOmit { func: string; loc: PathLoc; ref?: string }
+
+/** 동작 경로 한 단계: press = 사람이 누르는 화면, pass = 요청이 거치는 코드(layer: 요청 함수 · API · 서버 함수). */
+export interface PathStep {
+  kind: "press" | "pass";
+  layer: "screen" | "client" | "route" | "function";
+  title: string;
+  /** 화면에서 요청을 보내는 핸들러 함수 이름 */
+  func?: string;
+  /** 호출 사슬 단계 id(PackFlowStep.id) */
+  step?: string;
+  loc: PathLoc;
+  /** loc 줄의 코드 */
+  code?: string;
+  /** loc 줄을 든 근거 E 번호 */
+  ref?: string;
+  conds?: PathCond[];
+  /** 싣지 않은 조건 수 */
+  more?: number;
+  writes?: PathWrite[];
+  /** 이 단계가 읽는 표 */
+  reads?: PathRead[];
+  /** 프로세스 밖으로 보내는 호출(이벤트 · HTTP · 큐 · 메일) */
+  sends?: PathLine[];
+}
+
+export interface PathLoc { source: string; path: string; line?: number }
+
+/** 코드 한 줄(여러 줄 문장은 이어 붙임). not: 이 조건이 아닐 때(else). */
+/** to: 보냄 줄의 대상(보내는 명령 · 받는 쪽 · 주소). */
+export interface PathLine { line: number; code: string; not?: boolean; to?: string }
+
+/** 갈라지는 조건: when(분기 줄, 없으면 언제나) 에서 then(거부 throw · 가드 guard · 오류 응답 reply · 화면이 요청을 보내는 분기 branch). 단계와 같은 파일. */
+export interface PathCond {
+  kind: "throw" | "guard" | "reply" | "branch";
+  when?: PathLine;
+  then: PathLine;
+  message?: string;
+  ref?: string;
+}
+
+/** 저장: 표(사슬의 이름, name 은 코드 이름이 다를 때) · 동작 · 칼럼 · 분기. line 0 = 사슬은 이 표를 쓴다고 하지만 코드에서 못 읽음. */
+export interface PathWrite {
+  table: string;
+  name?: string;
+  op: "insert" | "update" | "delete" | "upsert";
+  columns?: string[];
+  when?: PathLine;
+  line?: number;
+  code?: string;
+  ref?: string;
+}
+
+/** 단계가 읽는 표: line 0(없음) 이면 사슬이 읽는다고 한 표(코드 줄은 못 읽음). */
+export interface PathRead {
+  table: string;
+  name?: string;
+  line?: number;
+  code?: string;
+  ref?: string;
 }
 
 /** 업무 이름은 답의 names[ref] */

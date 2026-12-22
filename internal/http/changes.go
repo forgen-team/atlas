@@ -10,13 +10,18 @@ import (
 	"github.com/forgen-team/atlas/internal/changes"
 	"github.com/forgen-team/atlas/internal/collector"
 	"github.com/forgen-team/atlas/internal/connector/git"
+	"github.com/forgen-team/atlas/internal/review"
 	"github.com/forgen-team/atlas/internal/workspace"
 )
 
 // changeRoutes: the change log of each repository's base branch (변경 기록, internal/changes).
 //
-//	GET /changes      → {items: changes.Summary[]}, newest first
-//	GET /changes/{id} → changes.Change
+//	GET /changes       → {items: changes.Summary[]}, newest first
+//	GET /changes/weeks?repo= → {weeks: changes.Week[], repos}: the same rows
+//	    (of one repository, or all) by week in the workspace time zone, each
+//	    with its counts and main feature names; repos: of all rows
+//	GET /changes/{id}  → changes.Change (a changed feature with its changed
+//	    symbols, their lines before and now, and the places that use them)
 //	GET /sources/{id}/branches → {branches, default, base}: the picker of a
 //	    git source's base on the Mac's own screen (Witems plans set it from
 //	    the inventory instead)
@@ -64,6 +69,10 @@ func changeRoutes(r chi.Router, m *workspace.Manager) {
 	r.Get("/changes", withWorkspace(m, func(w http.ResponseWriter, req *http.Request, ws *workspace.Workspace) {
 		list, err := changes.List(req.Context(), ws.DB())
 		respond(w, http.StatusOK, map[string]any{"items": list}, err)
+	}))
+	r.Get("/changes/weeks", withWorkspace(m, func(w http.ResponseWriter, req *http.Request, ws *workspace.Workspace) {
+		weeks, repos, err := changes.Weeks(req.Context(), ws.DB(), review.WorkspaceLocation(req.Context(), ws.DB()), req.URL.Query().Get("repo"))
+		respond(w, http.StatusOK, map[string]any{"weeks": weeks, "repos": repos}, err)
 	}))
 	r.Get("/changes/{id}", withWorkspace(m, func(w http.ResponseWriter, req *http.Request, ws *workspace.Workspace) {
 		c, err := changes.Get(req.Context(), ws.DB(), chi.URLParam(req, "id"))

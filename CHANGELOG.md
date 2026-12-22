@@ -2,6 +2,15 @@
 
 All notable changes to atlas are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow the `v*` tags. atlas is pre-1.0: anything may change between minor versions.
 
+## 0.6.1 — 2026-12-22
+
+### Added
+- Feature answers show the path a feature takes: where it is pressed (the handler line, including a confirm dialog that sends the request), the request, the API route and the server functions, each with its code line. Every step lists its checks and refusals (thrown errors, guards, error replies, with the refusal message when one is found), what it saves (table, columns, insert or update), what it reads and what it sends out (events, external calls). The head shows how many steps are drawn out of all, and the rest are listed under "n more steps".
+- Change record: each change says which features were added, removed, renamed or improved. Breaking changes (removed or renamed routes, tables, columns and exported names) come first with the places that used them; improved features show the changed lines before and after and the code that uses them outside the changed files. Changes to comments or spacing alone are left out. `GET /changes/weeks` groups the record by week.
+
+### Security
+- chi v5.4.0 (security advisories for middleware atlas does not use).
+
 ## 0.6.0 — 2026-12-22
 
 ### Added

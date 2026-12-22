@@ -516,6 +516,56 @@ describe("기능 답 — 결론 · 쓰는 곳 전체표 · 동작 순서 하나"
     expect(screen.queryByRole("complementary")).toBeNull();
   });
 
+  it("동작 경로가 있으면 동작 순서 자리를 맡고, AI 동작 단계·막히는 경우 블록과 쓰는 곳 표에서 겹치는 것을 걷어낸다", async () => {
+    const path = [
+      { kind: "press", layer: "screen", title: "ShopOrderPaymentCheckOut.vue", loc: { source: "fe", path: "apps/erp/src/views/desk/visit/ShopOrderPaymentCheckOut.vue", line: 751 }, code: "await uploadPaymentData(payload)" },
+      { kind: "pass", layer: "client", title: "postReceiptV2", step: "c", loc: { source: "fe", path: "apps/erp/src/apis/desk.ts", line: 415 }, code: "api.post(", ref: "E1" },
+      { kind: "pass", layer: "route", title: "POST /v2/receipts", step: "r", loc: { source: "be", path: "src/desk/routes/v2/receipts.ts", line: 16 } },
+      { kind: "pass", layer: "function", title: "ReceiptsServiceV2.createReceipts", step: "f", loc: { source: "be", path: "src/desk/services/v2/receipts.ts", line: 55 },
+        conds: [{ kind: "throw", when: { line: 84, code: "if (!차트) {" }, then: { line: 85, code: "throw new InvalidParameterError({ reason: '차트 정보가 존재하지 않습니다.' })" }, message: "차트 정보가 존재하지 않습니다.", ref: "E1" }],
+        writes: [{ table: "수금상세", op: "insert", columns: ["수금_pk"], line: 782 }] },
+    ];
+    const faces = [
+      { kind: "steps", items: [{ label: "요청 보냄", layer: "api", key: "postReceiptV2", claims: [1] }] },
+      { kind: "checks", items: [{ label: "차트가 없으면", detail: "차트 정보가 존재하지 않습니다.", layer: "server", group: "서버가 거부", claims: [1] }] },
+    ];
+    mockApi(routes("S", { "GET /v1/workspaces/ws1/ask/threads/t1": featureThread({ flow: { path }, answer: { faces: faces as Answer["faces"] } }) }));
+    renderApp("/answers/t1");
+    const card = await screen.findByRole("region", { name: "동작 경로" });
+    expect(within(card).getByRole("list", { name: "동작 경로" }).children).toHaveLength(4);
+    expect(within(card).getByRole("region", { name: "검사·거부 · ReceiptsServiceV2.createReceipts" })).toHaveTextContent("차트 정보가 존재하지 않습니다.");
+    // 같은 정보를 두 번 보이지 않는다: 동작 순서·AI 동작 단계·막히는 경우 블록이 없다
+    expect(screen.queryByRole("region", { name: "동작 순서" })).toBeNull();
+    expect(document.querySelector('[data-hero="steps"]')).toBeNull();
+    expect(document.querySelector('[data-hero="checks"]')).toBeNull();
+    expect(screen.getByRole("region", { name: "입력 값" })).toBeInTheDocument();
+    // 쓰는 곳 표에는 경로에 없는 것만(다른 서버 함수·읽기만 표)
+    const uses = screen.getByRole("region", { name: "쓰는 곳" });
+    expect(within(uses).queryByRole("list", { name: "화면" })).toBeNull();
+    expect(within(uses).queryByRole("list", { name: "요청 코드" })).toBeNull();
+    expect(within(uses).queryByRole("list", { name: "API" })).toBeNull();
+    expect(within(uses).queryByRole("list", { name: "저장 표" })).toBeNull();
+    expect(within(uses).getByRole("list", { name: "서버" })).toHaveTextContent("lockChartForPrepaid");
+    expect(within(uses).getByRole("list", { name: "읽기만 표" })).toHaveTextContent("차트");
+    // 결론 → 입력 값(주 블록) → 동작 경로 → 설명
+    const order = [screen.getByRole("region", { name: "결론" }), screen.getByRole("region", { name: "입력 값" }), card, screen.getByRole("region", { name: "설명" })];
+    for (let i = 1; i < order.length; i++) {
+      expect(order[i - 1]!.compareDocumentPosition(order[i]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
+    // 조건 줄을 누르면 그 줄을 든 근거 서랍
+    fireEvent.click(within(card).getByRole("button", { name: "src/desk/services/v2/receipts.ts:85 코드 보기" }));
+    expect(await screen.findByRole("dialog", { name: "E1 · token.ts:1-4" })).toBeInTheDocument();
+  });
+
+  it("AI 가 꺼져 근거 묶음만 온 답에도 동작 경로는 보인다(정적 분석)", async () => {
+    const path = [{ kind: "pass", layer: "route", title: "POST /v2/receipts", loc: { source: "be", path: "src/desk/routes/v2/receipts.ts", line: 16 } }];
+    mockApi(routes("S", { "GET /v1/workspaces/ws1/ask/threads/t1": featureThread({ flow: { path }, answer: { mode: "pack_only", reason: "no_llm", claims: [], hero: null, faces: null, conclusion: null } }) }));
+    renderApp("/answers/t1");
+    const card = await screen.findByRole("region", { name: "동작 경로" });
+    expect(card).toHaveTextContent("POST /v2/receipts");
+    expect(within(card).queryByRole("button", { name: "도표로 보기" })).toBeNull();
+  });
+
   it("쓰는 곳의 업무 이름을 누르면 그 코드의 근거 서랍이 열린다", async () => {
     mockApi(routes("S", { "GET /v1/workspaces/ws1/ask/threads/t1": featureThread() }));
     renderApp("/answers/t1");

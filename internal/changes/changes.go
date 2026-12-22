@@ -20,6 +20,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"sync"
 
 	"github.com/forgen-team/atlas/internal/connector/git"
 	"github.com/forgen-team/atlas/internal/flow"
@@ -34,11 +35,24 @@ const CommitsKept = 200
 const Listed = 200
 
 // Feature is a feature as one row saw it: its files in this repository.
+// Get adds, to a changed feature, what changed in it and what uses that.
 type Feature struct {
 	ID    string   `json:"id"`
 	Name  string   `json:"name"`
 	Files []string `json:"files,omitempty"`
+	// Symbols are its changed functions, handlers and other symbols with
+	// their changed lines (MoreSymbols: left out).
+	Symbols     []Symbol `json:"symbols,omitempty"`
+	MoreSymbols int      `json:"moreSymbols,omitempty"`
+	// Reaches are places outside the change that use those symbols (MoreReaches: left out).
+	Reaches     []Reach `json:"reaches,omitempty"`
+	MoreReaches int     `json:"moreReaches,omitempty"`
 }
+
+// diffVersion is the Diff a row records now: 1 added Renamed and Breaking,
+// 2 left out of Changed the files that changed only comments. Rows recorded
+// before get them when read (complete).
+const diffVersion = 2
 
 // Diff is what changed between two rows, by feature.
 type Diff struct {
@@ -47,6 +61,13 @@ type Diff struct {
 	// Changed are features of both rows whose files in this repository the
 	// commits touched (Files: the touched ones).
 	Changed []Feature `json:"changed"`
+	// Renamed are features under a new id or name with the same files.
+	Renamed []Renamed `json:"renamed"`
+	// Breaking are the routes, tables, columns and exported names taken away
+	// or renamed (at most BreaksKept; BreaksMore: the rest).
+	Breaking   []Break `json:"breaking"`
+	BreaksMore int     `json:"breaksMore,omitempty"`
+	V          int     `json:"v,omitempty"`
 }
 
 // Summary is a row of the list.
@@ -64,6 +85,8 @@ type Summary struct {
 	Added       int    `json:"added"`
 	Removed     int    `json:"removed"`
 	Changed     int    `json:"changed"`
+	Renamed     int    `json:"renamed"`
+	Breaking    int    `json:"breaking"`
 	Affected    int    `json:"affected"`
 	ImpactRunID string `json:"impactRunId,omitempty"`
 	Error       string `json:"error,omitempty"`
@@ -74,22 +97,28 @@ type Change struct {
 	Summary
 	Commits  []git.Commit `json:"commits"`
 	Features Diff         `json:"features"`
+
+	snapshotID string
+	features   []Feature // the features of this row (features_json)
 }
 
 // ErrNotFound: no row with that id.
 var ErrNotFound = errors.New("change not found")
 
 const columns = `id, source_id, repo, branch, kind, COALESCE(prev_commit, ''), commit_sha, COALESCE(committed_at, ''), recorded_at,
-	commit_count, commits_json, diff_json, affected, COALESCE(impact_run_id, ''), COALESCE(error, '')`
+	commit_count, commits_json, diff_json, affected, COALESCE(impact_run_id, ''), COALESCE(error, ''), snapshot_id, features_json`
 
 type scanner interface{ Scan(...any) error }
 
 func scan(row scanner) (Change, error) {
 	var c Change
-	var commits, diff string
+	var commits, diff, feats string
 	if err := row.Scan(&c.ID, &c.SourceID, &c.Repo, &c.Branch, &c.Kind, &c.PrevCommit, &c.Commit, &c.CommittedAt, &c.RecordedAt,
-		&c.CommitCount, &commits, &diff, &c.Affected, &c.ImpactRunID, &c.Error); err != nil {
+		&c.CommitCount, &commits, &diff, &c.Affected, &c.ImpactRunID, &c.Error, &c.snapshotID, &feats); err != nil {
 		return c, err
+	}
+	if err := json.Unmarshal([]byte(feats), &c.features); err != nil {
+		return c, fmt.Errorf("change %s features: %w", c.ID, err)
 	}
 	if err := json.Unmarshal([]byte(commits), &c.Commits); err != nil {
 		return c, fmt.Errorf("change %s commits: %w", c.ID, err)
@@ -101,8 +130,14 @@ func scan(row scanner) (Change, error) {
 		c.Commits = []git.Commit{}
 	}
 	c.Features = c.Features.nonNil()
-	c.Added, c.Removed, c.Changed = len(c.Features.Added), len(c.Features.Removed), len(c.Features.Changed)
+	c.count()
 	return c, nil
+}
+
+func (c *Change) count() {
+	d := c.Features
+	c.Added, c.Removed, c.Changed, c.Renamed = len(d.Added), len(d.Removed), len(d.Changed), len(d.Renamed)
+	c.Breaking = len(d.Breaking) + d.BreaksMore
 }
 
 func (d Diff) nonNil() Diff {
@@ -111,34 +146,189 @@ func (d Diff) nonNil() Diff {
 			*l = []Feature{}
 		}
 	}
+	if d.Renamed == nil {
+		d.Renamed = []Renamed{}
+	}
+	if d.Breaking == nil {
+		d.Breaking = []Break{}
+	}
 	return d
 }
 
 // List is the newest rows first.
 func List(ctx context.Context, db *sql.DB) ([]Summary, error) {
+	list, err := listed(ctx, db)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Summary, len(list))
+	for i, c := range list {
+		out[i] = c.Summary
+	}
+	return out, nil
+}
+
+// listed are the rows List gives, completed, in full.
+func listed(ctx context.Context, db *sql.DB) ([]Change, error) {
 	rows, err := db.QueryContext(ctx, `SELECT `+columns+` FROM base_changes ORDER BY recorded_at DESC, rowid DESC LIMIT ?`, Listed)
 	if err != nil {
 		return nil, fmt.Errorf("list changes: %w", err)
 	}
-	defer rows.Close()
-	out := []Summary{}
+	out := []Change{}
 	for rows.Next() {
 		c, err := scan(rows)
 		if err != nil {
+			rows.Close()
 			return nil, err
 		}
-		out = append(out, c.Summary)
+		out = append(out, c)
 	}
-	return out, rows.Err()
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	seen := structures{} // a row's snapshot is the next row's one before
+	for i := range out {
+		if err := complete(ctx, db, &out[i], seen); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
 }
 
-// Get is one row.
+// Get is one row, with what changed in each changed feature and what uses it.
 func Get(ctx context.Context, db *sql.DB, changeID string) (Change, error) {
 	c, err := scan(db.QueryRowContext(ctx, `SELECT `+columns+` FROM base_changes WHERE id = ?`, changeID))
 	if errors.Is(err, sql.ErrNoRows) {
 		return Change{}, ErrNotFound
 	}
-	return c, err
+	if err != nil {
+		return c, err
+	}
+	if err := complete(ctx, db, &c, structures{}); err != nil {
+		return c, err
+	}
+	return c, detail(ctx, db, &c)
+}
+
+// completed keeps what complete worked out per row: a row does not change
+// once written.
+var completed = struct {
+	sync.Mutex
+	m map[string]Diff
+}{m: map[string]Diff{}}
+
+// complete gives a row recorded before diffVersion its renamed features and
+// breaking changes, from the rows' features, the impact run's changed files
+// and the two snapshots (none when a snapshot is gone), and leaves out of
+// Changed the files that changed only comments.
+func complete(ctx context.Context, db *sql.DB, c *Change, seen structures) error {
+	if c.Kind != "change" || c.Features.V >= diffVersion {
+		return nil
+	}
+	completed.Lock()
+	d, ok := completed.m[c.ID]
+	completed.Unlock()
+	if !ok {
+		d = c.Features
+		if d.V < 1 {
+			before, err := featuresAt(ctx, db, c.SourceID, c.PrevCommit)
+			if err != nil {
+				return err
+			}
+			touched, err := touchedOfRun(ctx, db, c.Repo, c.ImpactRunID)
+			if err != nil {
+				return err
+			}
+			d = pairRenames(d, before, c.features, touched)
+			breaks, err := breaksBetween(ctx, db, seen, c.Repo, c.SourceID, c.PrevCommit, c.snapshotID)
+			if err != nil {
+				return err
+			}
+			d.Breaking, d.BreaksMore = keepBreaks(breaks)
+		}
+		prev, err := snapshotAt(ctx, db, c.SourceID, c.PrevCommit)
+		if err != nil {
+			return err
+		}
+		if d, err = newTexts(db).dropQuiet(ctx, d, c.Repo, prev, c.snapshotID); err != nil {
+			return err
+		}
+		d.V = diffVersion
+		completed.Lock()
+		if len(completed.m) >= 2*Listed {
+			completed.m = map[string]Diff{}
+		}
+		completed.m[c.ID] = d
+		completed.Unlock()
+	}
+	c.Features = d.nonNil()
+	c.count()
+	return nil
+}
+
+// featuresAt are the features of the source's row at the commit (none if no row has it).
+func featuresAt(ctx context.Context, db *sql.DB, sourceID, commit string) ([]Feature, error) {
+	var raw string
+	err := db.QueryRowContext(ctx, `SELECT features_json FROM base_changes WHERE source_id = ? AND commit_sha = ?
+		ORDER BY recorded_at DESC, rowid DESC LIMIT 1`, sourceID, commit).Scan(&raw)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("features at %s: %w", commit, err)
+	}
+	var out []Feature
+	if err := json.Unmarshal([]byte(raw), &out); err != nil {
+		return nil, fmt.Errorf("features at %s: %w", commit, err)
+	}
+	return out, nil
+}
+
+// touchedOfRun are the changed files of an impact run, as file keys of the repository.
+func touchedOfRun(ctx context.Context, db *sql.DB, repo, runID string) (map[string]bool, error) {
+	if runID == "" {
+		return map[string]bool{}, nil
+	}
+	var raw sql.NullString
+	err := db.QueryRowContext(ctx, `SELECT json_extract(graph_json, '$.diff') FROM impact_runs WHERE id = ?`, runID).Scan(&raw)
+	if errors.Is(err, sql.ErrNoRows) || (err == nil && !raw.Valid) {
+		return map[string]bool{}, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("impact run diff: %w", err)
+	}
+	var diff impact.DiffInfo
+	if err := json.Unmarshal([]byte(raw.String), &diff); err != nil {
+		return nil, fmt.Errorf("impact run diff: %w", err)
+	}
+	return touchedFiles(repo, &impact.Graph{Diff: &diff}), nil
+}
+
+// breaksBetween are the breaking changes from the source's snapshot at prev to the snapshot now.
+func breaksBetween(ctx context.Context, db *sql.DB, seen structures, repo, sourceID, prev, nowSnapshot string) ([]Break, error) {
+	prevSnapshot, err := snapshotAt(ctx, db, sourceID, prev)
+	if err != nil || prevSnapshot == "" {
+		return nil, err
+	}
+	before, ok, err := seen.load(ctx, db, prevSnapshot)
+	if err != nil || !ok {
+		return nil, err
+	}
+	now, ok, err := seen.load(ctx, db, nowSnapshot)
+	// rows go newest first: this snapshot was the one before of a newer row, if any
+	delete(seen, nowSnapshot)
+	if err != nil || !ok {
+		return nil, err
+	}
+	return compareStructure(repo, before, now), nil
+}
+
+func keepBreaks(list []Break) ([]Break, int) {
+	if len(list) > BreaksKept {
+		return list[:BreaksKept], len(list) - BreaksKept
+	}
+	return list, 0
 }
 
 // FeatureList gives the workspace's features (named as the screens name
@@ -270,9 +460,28 @@ func record(ctx context.Context, db *sql.DB, workspaceID string, src git.Source,
 		if err != nil {
 			problems = append(problems, "변경 영향: "+err.Error())
 		}
+		// a change of comments only neither changes a feature nor affects one
+		prev, err := snapshotAt(ctx, db, src.ID, last.commit)
+		if err != nil {
+			problems = append(problems, "이전 스냅샷: "+err.Error())
+		}
+		t := newTexts(db)
 		touched := touchedFiles(src.Name, run.Graph)
-		c.Features = Compare(last.features, now, touched)
-		c.Affected = affected(all, run.Graph)
+		c.Features = pairRenames(Compare(last.features, now, touched), last.features, now, touched)
+		if c.Features, err = t.dropQuiet(ctx, c.Features, src.Name, prev, snap.id); err != nil {
+			problems = append(problems, "주석 변경: "+err.Error())
+		}
+		quiet, err := t.quietSeeds(ctx, prev, run.Graph)
+		if err != nil {
+			problems = append(problems, "주석 변경: "+err.Error())
+		}
+		c.Affected = affected(all, withoutQuiet(run.Graph, quiet))
+		breaks, err := breaksBetween(ctx, db, structures{}, src.Name, src.ID, last.commit, snap.id)
+		if err != nil {
+			problems = append(problems, "구조 비교: "+err.Error())
+		}
+		c.Features.Breaking, c.Features.BreaksMore = keepBreaks(breaks)
+		c.Features.V = diffVersion
 	}
 	if c.Commits == nil {
 		c.Commits = []git.Commit{}
