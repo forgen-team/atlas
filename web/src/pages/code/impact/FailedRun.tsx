@@ -1,4 +1,4 @@
-import { Button, EmptyState } from "@wooo-jin/ui";
+import { Button, EmptyState } from "@forgen-team/ui";
 import { useCollectNowAction } from "@/src/app/chrome";
 import { useIsWitemsMode } from "@/src/shared/api/app-mode";
 import { useT } from "@/src/shared/i18n";

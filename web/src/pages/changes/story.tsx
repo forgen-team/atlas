@@ -1,6 +1,6 @@
 /** 주 노트의 LLM 서술 표시: 근거 칩(파일:줄), 그 주 요약 문장들, 항목 하나의 「바뀌기 전 / 바뀐 뒤 / 할 일」. */
 import { useState } from "react";
-import { Sheet } from "@wooo-jin/ui";
+import { Sheet } from "@forgen-team/ui";
 import { useT } from "@/src/shared/i18n";
 import { cn, focusRing } from "@/src/shared/lib/cn";
 import { CodePath } from "@/src/shared/ui/CodePath";

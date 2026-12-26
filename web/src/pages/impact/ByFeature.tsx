@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Button } from "@wooo-jin/ui";
+import { Button } from "@forgen-team/ui";
 import type { ImpactGraph, ImpactNode, PolicyLink } from "@/src/pages/code/impact/api";
 import { CandidateSplit } from "@/src/pages/code/impact/CandidateSplit";
 import { groupDirect } from "@/src/pages/code/impact/ResultView";

@@ -29,7 +29,7 @@ The binaries are not signed or notarized by Apple. The Homebrew cask removes the
 Building from source needs:
 
 - Go 1.26 or newer (`go.mod`). Pure Go (modernc SQLite, tree-sitter WASM, no CGO), so it cross-compiles.
-- Node.js 22 or newer with npm — only to build the embedded UI (`make web`). The design packages (`@wooo-jin/*`) are vendored in `web/vendor/` until they are on the public npm registry — no registry token is needed.
+- Node.js 22 or newer with npm — only to build the embedded UI (`make web`). The design packages (`@forgen-team/*`, formerly `@wooo-jin/*`) are vendored in `web/vendor/` until they are on the public npm registry — no registry token is needed.
 - git, for the repositories you add.
 - macOS for `make build` (it joins the two architectures with `lipo`). On Linux use `make linux`.
 - Optional: the [Claude Code CLI](https://claude.com/claude-code) (`claude`), logged in — used by the `claudecli` LLM provider and the Claude-connected sources (`*-claude`). Without it atlas still works with the provider off (`none`).

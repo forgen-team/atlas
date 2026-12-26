@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { filterCommands } from "@wooo-jin/ui";
+import { filterCommands } from "@forgen-team/ui";
 import { buildCommands, COMMAND_LIMIT, distinctFeatures, FEATURE_COMMAND_LIMIT, featureCommandOf } from "../commands";
 
 describe("distinctFeatures (같은 이름 기능)", () => {

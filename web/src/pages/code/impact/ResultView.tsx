@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Button, ErrorState, List, ListRow, ListSkeleton } from "@wooo-jin/ui";
+import { Button, ErrorState, List, ListRow, ListSkeleton } from "@forgen-team/ui";
 import { describeError } from "@/src/shared/api/client";
 import { useT } from "@/src/shared/i18n";
 import { formatTime } from "@/src/shared/lib/format";

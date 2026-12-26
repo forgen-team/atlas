@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Button } from "@wooo-jin/ui";
+import { Button } from "@forgen-team/ui";
 import { useStartImpact } from "@/src/pages/code/impact/api";
 import { ResultView } from "@/src/pages/code/impact/ResultView";
 import { describeError } from "@/src/shared/api/client";

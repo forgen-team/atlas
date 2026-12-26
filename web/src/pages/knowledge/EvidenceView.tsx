@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Sheet, useIsSplit } from "@wooo-jin/ui";
+import { Sheet, useIsSplit } from "@forgen-team/ui";
 import type { ClaimEvidence, Evidence, Verification } from "@/src/shared/api/knowledge";
 import { evidenceKindLabel } from "@/src/shared/lib/knowledge-labels";
 import { t, useT, type MessageKey } from "@/src/shared/i18n";

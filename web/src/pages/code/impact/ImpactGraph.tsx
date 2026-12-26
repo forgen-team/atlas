@@ -1,6 +1,6 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Chip } from "@wooo-jin/ui";
+import { Chip } from "@forgen-team/ui";
 import { useT } from "@/src/shared/i18n";
 import type { ImpactGraph as Graph, ImpactRun } from "./api";
 import { edgeKindText, rankReasonText } from "./labels";

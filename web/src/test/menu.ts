@@ -3,7 +3,7 @@ import { expect } from "vitest";
 
 /**
  * ⋯ 메뉴를 열고 그 메뉴(role="menu") 요소를 돌려준다.
- * @wooo-jin/ui(SEED) Menu 는 닫힌 메뉴도 DOM 에 둔다(`data-hidden`, CSS 로 숨김) — jsdom 은 CSS 가 없어
+ * @forgen-team/ui(SEED) Menu 는 닫힌 메뉴도 DOM 에 둔다(`data-hidden`, CSS 로 숨김) — jsdom 은 CSS 가 없어
  * 데스크톱·폰 두 벌의 항목이 다 보이므로, 연 트리거의 `aria-controls` 로 그 메뉴만 집는다.
  */
 export async function openMenu(trigger: HTMLElement): Promise<HTMLElement> {

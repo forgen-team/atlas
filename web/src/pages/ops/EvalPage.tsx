@@ -1,5 +1,5 @@
 import { useSearchParams } from "react-router-dom";
-import { ErrorState, ListSkeleton } from "@wooo-jin/ui";
+import { ErrorState, ListSkeleton } from "@forgen-team/ui";
 import { useT } from "@/src/shared/i18n";
 import { describeError } from "@/src/shared/api/client";
 import { usePageActions, useScreenTitle, useScreenWidth } from "@/src/shared/lib/screen-chrome";

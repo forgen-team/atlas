@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Button, List, ListRow, Menu, Sheet } from "@wooo-jin/ui";
+import { Button, List, ListRow, Menu, Sheet } from "@forgen-team/ui";
 import { describeError } from "@/src/shared/api/client";
 import { usePullSource, useTestSource } from "@/src/shared/api/atlas";
 import type { Source, SourceScope } from "@/src/shared/api/types";

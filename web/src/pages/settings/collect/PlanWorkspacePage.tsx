@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
-import { Button, EmptyState, ErrorState, InlineMessage, List, ListRow, ListSkeleton, Section, Switch, TextField, useToast } from "@wooo-jin/ui";
+import { Button, EmptyState, ErrorState, InlineMessage, List, ListRow, ListSkeleton, Section, Switch, TextField, useToast } from "@forgen-team/ui";
 import { describeError } from "@/src/shared/api/client";
 import { useT } from "@/src/shared/i18n";
 import { AppLink } from "@/src/shared/lib/AppLink";

@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { Button, ErrorState, InlineMessage, ListSkeleton, Select } from "@wooo-jin/ui";
+import { Button, ErrorState, InlineMessage, ListSkeleton, Select } from "@forgen-team/ui";
 import { describeError } from "@/src/shared/api/client";
 import { useSetSourceBase, useSourceBranches } from "@/src/shared/api/atlas";
 import type { Source } from "@/src/shared/api/types";

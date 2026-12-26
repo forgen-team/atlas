@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { Button, ErrorState, InlineMessage, List, ListRow, ListSkeleton, Section, TextField } from "@wooo-jin/ui";
+import { Button, ErrorState, InlineMessage, List, ListRow, ListSkeleton, Section, TextField } from "@forgen-team/ui";
 import { describeError } from "@/src/shared/api/client";
 import { useCreateWorkspaceWithFolders } from "@/src/shared/api/atlas";
 import { t, useT } from "@/src/shared/i18n";

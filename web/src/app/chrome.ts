@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import { t, useT } from "@/src/shared/i18n";
 import { useLocation } from "react-router-dom";
-import type { AppSection } from "@wooo-jin/ui";
+import type { AppSection } from "@forgen-team/ui";
 import { useFeatures } from "@/src/pages/features/api";
 import { buildCommands, featureCommandOf, type FeatureCommand } from "@/src/app/commands";
 import { useCollectNow } from "@/src/shared/api/atlas";

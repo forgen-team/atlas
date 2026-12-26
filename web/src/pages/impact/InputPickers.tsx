@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { InlineMessage, Select, TextField } from "@wooo-jin/ui";
+import { InlineMessage, Select, TextField } from "@forgen-team/ui";
 import { useBranches, usePRs } from "@/src/pages/code/impact/api";
 import { useSources } from "@/src/shared/api/atlas";
 import { describeError } from "@/src/shared/api/client";

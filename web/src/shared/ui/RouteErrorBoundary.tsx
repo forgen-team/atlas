@@ -1,4 +1,4 @@
-import { ErrorState } from "@wooo-jin/ui";
+import { ErrorState } from "@forgen-team/ui";
 import { Component, type ErrorInfo, type ReactNode } from "react";
 import { t } from "@/src/shared/i18n";
 

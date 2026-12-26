@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { Button, ErrorState, InlineMessage, ListSkeleton, TextField } from "@wooo-jin/ui";
+import { Button, ErrorState, InlineMessage, ListSkeleton, TextField } from "@forgen-team/ui";
 import { useParams } from "react-router-dom";
 import { useImpactRun, type ImpactGraph, type ImpactNode } from "@/src/pages/code/impact/api";
 import { CollectorProgress } from "@/src/pages/today/CollectProgress";

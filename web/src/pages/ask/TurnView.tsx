@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ErrorState, Sheet } from "@wooo-jin/ui";
+import { ErrorState, Sheet } from "@forgen-team/ui";
 import { chipLabel, EvidenceView, locationLabel } from "@/src/pages/knowledge/EvidenceView";
 import { cn, focusRing } from "@/src/shared/lib/cn";
 import { useWidth } from "@/src/shared/lib/useWidth";

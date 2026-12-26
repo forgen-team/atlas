@@ -1,4 +1,4 @@
-import { Chip } from "@wooo-jin/ui";
+import { Chip } from "@forgen-team/ui";
 import { useT } from "@/src/shared/i18n";
 import { setIncludeNoise, useIncludeNoise } from "@/src/shared/lib/noise";
 

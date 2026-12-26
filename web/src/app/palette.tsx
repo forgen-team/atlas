@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { CommandPalette, commandHotkeyLabel, useUI, type CommandItem, type CommandSection } from "@wooo-jin/ui";
+import { CommandPalette, commandHotkeyLabel, useUI, type CommandItem, type CommandSection } from "@forgen-team/ui";
 import { featureHref, useFeatures, type Feature } from "@/src/pages/features/api";
 import { useCards } from "@/src/shared/api/cards";
 import { cardHeadline, type Card } from "@/src/shared/api/knowledge";

@@ -1,4 +1,4 @@
-import { InlineMessage } from "@wooo-jin/ui";
+import { InlineMessage } from "@forgen-team/ui";
 import { effectiveProvider, useLlmSettings } from "@/src/pages/settings/api";
 import { AppLink } from "@/src/shared/lib/AppLink";
 import { useT } from "@/src/shared/i18n";

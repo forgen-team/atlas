@@ -3,7 +3,7 @@ import { Download } from "lucide-react";
 import {
   Button, ErrorState, InlineMessage, ListSkeleton, ReviewCard, SegmentedControl, SegmentedControlItem, TextField,
   type ReviewStatus,
-} from "@wooo-jin/ui";
+} from "@forgen-team/ui";
 import { useT } from "@/src/shared/i18n";
 import { describeError } from "@/src/shared/api/client";
 import { isWitems } from "@/src/shared/config/runtime";

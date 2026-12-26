@@ -1,4 +1,4 @@
-import { PAGE_WIDTH_MAX, SHELL_FRAME_MAX } from "@wooo-jin/ui";
+import { PAGE_WIDTH_MAX, SHELL_FRAME_MAX } from "@forgen-team/ui";
 import { describe, expect, it } from "vitest";
 import { screenKindOf, screenWidthFor } from "../screen-width";
 

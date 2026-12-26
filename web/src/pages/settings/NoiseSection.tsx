@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { Button, ErrorState, InlineMessage, ListSkeleton, Section, Select, TextField } from "@wooo-jin/ui";
+import { Button, ErrorState, InlineMessage, ListSkeleton, Section, Select, TextField } from "@forgen-team/ui";
 import { describeError } from "@/src/shared/api/client";
 import { useT, type MessageKey } from "@/src/shared/i18n";
 import { notify } from "@/src/shared/lib/notice";
