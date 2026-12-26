@@ -1,6 +1,6 @@
 /** 주 노트의 기능 구역: ② 새 기능 · ③ 바뀐 기능 · ④ 없어진 기능(+ 이름 바뀜). 항목 하나 = 기능 하나(저장소 여럿을 함께 본다). */
 import { useState } from "react";
-import { Badge, Button, Disclosure } from "@wooo-jin/ui";
+import { Badge, Button, Disclosure } from "@forgen-team/ui";
 import { featureHref } from "@/src/pages/features/api";
 import { useT, type MessageKey } from "@/src/shared/i18n";
 import { AppLink } from "@/src/shared/lib/AppLink";

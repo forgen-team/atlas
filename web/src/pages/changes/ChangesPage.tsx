@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Button, Disclosure, EmptyState, ErrorState, ListSkeleton } from "@wooo-jin/ui";
+import { Button, Disclosure, EmptyState, ErrorState, ListSkeleton } from "@forgen-team/ui";
 import { Navigate, useParams, useSearchParams } from "react-router-dom";
 import { describeError } from "@/src/shared/api/client";
 import { useT } from "@/src/shared/i18n";

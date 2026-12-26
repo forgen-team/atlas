@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { useLocation } from "react-router-dom";
-import type { PageWidth } from "@wooo-jin/ui";
+import type { PageWidth } from "@forgen-team/ui";
 import type { ShellAction } from "@/src/shared/config/runtime";
 
 /**
@@ -13,7 +13,7 @@ export interface PageAction extends Omit<ShellAction, "kind"> {
 }
 
 /**
- * 화면 본문 폭(정책 20 §7): @wooo-jin/ui Page width(narrow 672 · default 768 · wide 896 · split 상한 없음(앱 자리 전체) · full · reading).
+ * 화면 본문 폭(정책 20 §7): @forgen-team/ui Page width(narrow 672 · default 768 · wide 896 · split 상한 없음(앱 자리 전체) · full · reading).
  * 셸 계약 ctx.setPageWidth 와 같은 이름이다. 화면 종류(read·split·canvas) → 폭은 app/screen-width.ts.
  */
 export type ScreenWidth = PageWidth;
@@ -87,7 +87,7 @@ export function useScreenBadge(badge: string | null | undefined) {
 
 /**
  * 이 화면의 본문 폭 선언. 실제 폭은 셸(AppShell·WitemsShell)이 경로별 화면 종류 규칙(app/screen-width.ts)으로 정하고
- * @wooo-jin/ui Page 로 그린다 — 선언은 오늘(첫 사용 중 default)에서만 읽는다. 화면은 `max-w-*` 를 직접 쓰지 않는다(정책 00).
+ * @forgen-team/ui Page 로 그린다 — 선언은 오늘(첫 사용 중 default)에서만 읽는다. 화면은 `max-w-*` 를 직접 쓰지 않는다(정책 00).
  * 화면이 내려가면 지운다.
  */
 export function useScreenWidth(width: ScreenWidth) {

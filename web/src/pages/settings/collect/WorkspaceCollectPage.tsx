@@ -1,5 +1,5 @@
 import { useParams } from "react-router-dom";
-import { ListSkeleton } from "@wooo-jin/ui";
+import { ListSkeleton } from "@forgen-team/ui";
 import { useT } from "@/src/shared/i18n";
 import { useScreenBadge } from "@/src/shared/lib/screen-chrome";
 import { useAppMode } from "@/src/shared/api/app-mode";

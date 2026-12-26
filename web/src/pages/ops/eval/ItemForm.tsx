@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { Button, Checkbox, InlineMessage, Select, TextField } from "@wooo-jin/ui";
+import { Button, Checkbox, InlineMessage, Select, TextField } from "@forgen-team/ui";
 import { useT } from "@/src/shared/i18n";
 import { describeError } from "@/src/shared/api/client";
 import { notify } from "@/src/shared/lib/notice";

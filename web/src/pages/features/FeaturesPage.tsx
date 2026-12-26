@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { Button, ErrorState, ListSkeleton } from "@wooo-jin/ui";
+import { Button, ErrorState, ListSkeleton } from "@forgen-team/ui";
 import { describeError } from "@/src/shared/api/client";
 import { useT, type MessageKey } from "@/src/shared/i18n";
 import { AppLink } from "@/src/shared/lib/AppLink";

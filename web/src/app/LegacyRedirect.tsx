@@ -1,5 +1,5 @@
 import { Navigate, useLocation } from "react-router-dom";
-import { ListSkeleton } from "@wooo-jin/ui";
+import { ListSkeleton } from "@forgen-team/ui";
 import { featureHref, featureOfTarget, useFeatures, type Feature } from "@/src/pages/features/api";
 import { useCurrentWorkspace } from "@/src/shared/lib/workspace";
 

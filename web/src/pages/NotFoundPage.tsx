@@ -1,4 +1,4 @@
-import { Button, EmptyState } from "@wooo-jin/ui";
+import { Button, EmptyState } from "@forgen-team/ui";
 import { useT } from "@/src/shared/i18n";
 import { AppLink } from "@/src/shared/lib/AppLink";
 

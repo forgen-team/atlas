@@ -1,4 +1,4 @@
-import { List, ListRow, Section } from "@wooo-jin/ui";
+import { List, ListRow, Section } from "@forgen-team/ui";
 import { useT, type MessageKey } from "@/src/shared/i18n";
 import { usePageActions } from "@/src/shared/lib/screen-chrome";
 

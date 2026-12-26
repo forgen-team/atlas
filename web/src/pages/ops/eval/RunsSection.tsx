@@ -5,7 +5,7 @@ import { t, useT } from "@/src/shared/i18n";
 import { AppLink } from "@/src/shared/lib/AppLink";
 import { formatTime } from "@/src/shared/lib/format";
 import { labelsOf } from "@/src/shared/lib/labels-of";
-import { Button, Checkbox, ErrorState, InlineMessage, ListSkeleton } from "@wooo-jin/ui";
+import { Button, Checkbox, ErrorState, InlineMessage, ListSkeleton } from "@forgen-team/ui";
 import { describeError } from "@/src/shared/api/client";
 import { effectiveProvider, useLlmSettings } from "@/src/pages/settings/api";
 import { useEvalRuns, useStartRun, type EvalRun } from "./api";

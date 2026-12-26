@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Download, Pencil, Plus, Upload } from "lucide-react";
 import { useT } from "@/src/shared/i18n";
 import { notify } from "@/src/shared/lib/notice";
-import { Button, Chip, ErrorState, IconButton, List, ListRow, ListSkeleton, Menu, SegmentedControl, SegmentedControlItem, useConfirm, type MenuItemDef } from "@wooo-jin/ui";
+import { Button, Chip, ErrorState, IconButton, List, ListRow, ListSkeleton, Menu, SegmentedControl, SegmentedControlItem, useConfirm, type MenuItemDef } from "@forgen-team/ui";
 import { describeError } from "@/src/shared/api/client";
 import { exportUrl, useDeleteItem, useEvalItems, useSaveItem, type Distribution, type EvalItem, type ItemType } from "./api";
 import { ImportPanel } from "./ImportPanel";

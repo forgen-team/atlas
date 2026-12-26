@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { BoxLine, InlineMessage } from "@wooo-jin/ui";
+import { BoxLine, InlineMessage } from "@forgen-team/ui";
 import { useT } from "@/src/shared/i18n";
 
 /**

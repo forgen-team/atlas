@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Button, Section, useConfirm } from "@wooo-jin/ui";
+import { Button, Section, useConfirm } from "@forgen-team/ui";
 import { useCollectNowAction } from "@/src/app/chrome";
 import { useCollection } from "@/src/pages/settings/collect/collect-plan-api";
 import { CollectNowW } from "@/src/pages/settings/collect/CollectNowW";

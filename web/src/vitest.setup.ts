@@ -14,7 +14,7 @@ afterEach(() => {
   localStorage.clear();
 });
 
-// @wooo-jin/ui(SEED) 가 쓰는데 jsdom 에 없는 것들 — 디자인 패키지 test/setup.ts 와 같다
+// @forgen-team/ui(SEED) 가 쓰는데 jsdom 에 없는 것들 — 디자인 패키지 test/setup.ts 와 같다
 class ResizeObserverStub { observe() {} unobserve() {} disconnect() {} }
 (globalThis as unknown as { ResizeObserver: typeof ResizeObserverStub }).ResizeObserver ??= ResizeObserverStub;
 (Element.prototype as unknown as { scrollIntoView: () => void }).scrollIntoView ??= () => {};

@@ -1,4 +1,4 @@
-import { AppFrame, Badge, ListSkeleton } from "@wooo-jin/ui";
+import { AppFrame, Badge, ListSkeleton } from "@forgen-team/ui";
 import { Suspense, useEffect } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 import { RouteErrorBoundary } from "@/src/shared/ui/RouteErrorBoundary";
@@ -11,7 +11,7 @@ import { backFor, isSectionRoot, tabTitle, titleFor } from "./sections";
 import { WorkspaceBadge } from "./WorkspaceBadge";
 
 /**
- * 단독판 셸: @wooo-jin/ui AppFrame(상단 바 atlas · ⌘K → 섹션 메뉴 4 → 본문) + 화면 틀 Page(← · 제목 · 상태 배지 · 페이지 동작 → 본문).
+ * 단독판 셸: @forgen-team/ui AppFrame(상단 바 atlas · ⌘K → 섹션 메뉴 4 → 본문) + 화면 틀 Page(← · 제목 · 상태 배지 · 페이지 동작 → 본문).
  * AppFrame 은 화면 머리를 그리지 않으므로 머리는 Page 가 그린다. 작업 공간 배지는 섹션 처음 화면의 제목 옆(재설계 결정 3).
  * 폭: 경로별 화면 종류 규칙(screen-width.ts — 목록+상세 split 앱 자리 전체 · 나머지 read 768). 틀은 창 전체(바깥 여백 16/24/32 안쪽)이고
  * 상단 바·탭 줄은 모든 화면에서 전체 폭, 본문 Page 는 시작선(왼쪽)에 붙어 자기 종류 폭만큼 넓어진다(정책 20 §7 C-8 개정 4) —

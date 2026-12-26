@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
-import { ErrorState, ListSkeleton, useConfirm } from "@wooo-jin/ui";
+import { ErrorState, ListSkeleton, useConfirm } from "@forgen-team/ui";
 import { setupCardOf, useTodayCards } from "@/src/pages/today/api";
 import { describeError } from "@/src/shared/api/client";
 import type { Workspace } from "@/src/shared/api/types";

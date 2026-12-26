@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Download } from "lucide-react";
-import { Button, EmptyState, ErrorState, ListSkeleton, Section, TextField } from "@wooo-jin/ui";
+import { Button, EmptyState, ErrorState, ListSkeleton, Section, TextField } from "@forgen-team/ui";
 import { describeError } from "@/src/shared/api/client";
 import { useT } from "@/src/shared/i18n";
 import { formatDateTime } from "@/src/shared/lib/format";

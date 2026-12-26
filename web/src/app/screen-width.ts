@@ -1,9 +1,9 @@
-import { pageWidthOfKind, type PageKind, type PageWidth } from "@wooo-jin/ui";
+import { pageWidthOfKind, type PageKind, type PageWidth } from "@forgen-team/ui";
 import type { ScreenWidth } from "@/src/shared/lib/screen-chrome";
 import { underPath } from "./sections";
 
 /**
- * atlas 화면 폭 규칙 — 앱은 화면 종류만 고르고 폭은 키트(@wooo-jin/ui pageWidthOfKind, 정책 20 §7)가 정한다.
+ * atlas 화면 폭 규칙 — 앱은 화면 종류만 고르고 폭은 키트(@forgen-team/ui pageWidthOfKind, 정책 20 §7)가 정한다.
  * 셸(AppShell·WitemsShell)이 이 값으로 Page 를 그리고 Witems 셸에도 ctx.setPageWidth 로 같은 값을 넘긴다(머리줄이 본문 폭에서 끝난다).
  * 한 틀 = 앱 자리 전체(정책 20 §7 C-8 개정 4, 2026-12-16): 모든 화면이 앱 자리 왼쪽 끝(단독판은 창 바깥 여백 안쪽)에서 시작하고,
  * split 은 앱 자리를 채우며 read 는 768 로 왼쪽에 붙는다 — 화면을 옮겨도 시작선이 움직이지 않는다.

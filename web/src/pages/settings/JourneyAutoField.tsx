@@ -1,4 +1,4 @@
-import { Section, TextField } from "@wooo-jin/ui";
+import { Section, TextField } from "@forgen-team/ui";
 import { useT } from "@/src/shared/i18n";
 import { READ_ONLY_REASON } from "@/src/shared/lib/read-only";
 import { ReadOnlyNote } from "@/src/shared/ui/ReadOnlyNote";
