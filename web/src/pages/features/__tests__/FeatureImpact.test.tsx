@@ -222,6 +222,8 @@ describe("기능 페이지에서 [이걸 바꾸면?] 시작", () => {
     renderApp(PAGE, <Where />);
     const section = await changeSection();
     const button = section.getByRole("button", { name: "이걸 바꾸면?" });
+    // 처음 그릴 때 키트 위쪽 섹션 탭(nav="top")이 현재 탭을 보이는 자리로 옮긴다 — 여기서 재는 것은 누른 뒤의 스크롤뿐
+    scroll.mockClear();
     fireEvent.click(button);
     const row = button.closest("li")!;
     // 직접 영향 몇 줄은 바로, 나머지(깊이 2+·근거)는 '전체 결과'에 접혀 있다
