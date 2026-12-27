@@ -16,7 +16,7 @@
     "@fontsource/ibm-plex-sans-kr": "^6.0.0",
     "@forgen-team/tailwind-preset": "file:vendor/forgen-team-tailwind-preset-0.1.0-beta.1.tgz",
     "@forgen-team/tokens": "file:vendor/forgen-team-tokens-0.1.0-beta.7.tgz",
-    "@forgen-team/ui": "file:vendor/forgen-team-ui-0.1.0-beta.54.tgz",
+    "@forgen-team/ui": "file:vendor/forgen-team-ui-0.1.0-beta.55.tgz",
     "@tanstack/react-query": "^5.108.4",
     "@xyflow/react": "^12.12.1",
     "elkjs": "^0.12.2",
