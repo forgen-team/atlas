@@ -1,5 +1,5 @@
 import type { PackItem } from "@/src/pages/ask/api";
-import { Chip } from "@wooo-jin/ui";
+import { Chip } from "@forgen-team/ui";
 import { useT } from "@/src/shared/i18n";
 import { evidenceKindLabel } from "@/src/shared/lib/knowledge-labels";
 import { GradeBadge } from "@/src/shared/ui/KnowledgeBadges";

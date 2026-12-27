@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { Button, Checkbox, List, ListRow, Menu, Section, Select, Sheet, TextField } from "@wooo-jin/ui";
+import { Button, Checkbox, List, ListRow, Menu, Section, Select, Sheet, TextField } from "@forgen-team/ui";
 import { useT } from "@/src/shared/i18n";
 import { AppLink } from "@/src/shared/lib/AppLink";
 import { FocusIn } from "@/src/shared/ui/FocusIn";

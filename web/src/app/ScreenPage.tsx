@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Page, PageActions, type AppAction } from "@wooo-jin/ui";
+import { Page, PageActions, type AppAction } from "@forgen-team/ui";
 import { useT } from "@/src/shared/i18n";
 import type { PageAction, ScreenWidth } from "@/src/shared/lib/screen-chrome";
 import { iconFor } from "@/src/shared/ui/icons";
@@ -26,7 +26,7 @@ interface ScreenPageProps {
 }
 
 /**
- * 모든 화면의 바깥 틀 = @wooo-jin/ui Page(정책 20 §7 폭 · 단독판도 셸 안도 한 틀 — 화면 종류가 바뀌어도 시작선이 같다).
+ * 모든 화면의 바깥 틀 = @forgen-team/ui Page(정책 20 §7 폭 · 단독판도 셸 안도 한 틀 — 화면 종류가 바뀌어도 시작선이 같다).
  * 단독판은 Page 가 머리(← · 제목 h1 · 페이지 동작)를 그리고, 셸 안(inShell)은 본문만 그린다 — 제목은 한 번만.
  * Page 머리에는 배지 자리가 없어 동작 칸 맨 앞에 두고 `.atlas-page`(globals.css)로 제목 바로 옆에 붙인다.
  * 페이지 동작 배치는 PageActions(셸과 같은 규칙 — 데스크톱 글자 버튼 2 · '설정' · ⋯, 폰 아이콘 1 · ⋯, kind "more" 는 늘 ⋯, 위험은 ⋯ 맨 아래).

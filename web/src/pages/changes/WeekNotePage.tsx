@@ -1,4 +1,4 @@
-import { Badge, Button, EmptyState, ErrorState, ListSkeleton } from "@wooo-jin/ui";
+import { Badge, Button, EmptyState, ErrorState, ListSkeleton } from "@forgen-team/ui";
 import { ApiError, describeError } from "@/src/shared/api/client";
 import { useT } from "@/src/shared/i18n";
 import { AppLink } from "@/src/shared/lib/AppLink";

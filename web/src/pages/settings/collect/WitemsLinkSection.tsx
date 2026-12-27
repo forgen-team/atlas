@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Button, List, ListRow, Section, Skeleton, useConfirm } from "@wooo-jin/ui";
+import { Button, List, ListRow, Section, Skeleton, useConfirm } from "@forgen-team/ui";
 import { CommandSheet } from "@/src/pages/today/SetupDialogs";
 import { describeError } from "@/src/shared/api/client";
 import { t, useT, type MessageKey } from "@/src/shared/i18n";

@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { Button, InlineMessage, TextField } from "@wooo-jin/ui";
+import { Button, InlineMessage, TextField } from "@forgen-team/ui";
 import { describeError } from "@/src/shared/api/client";
 import { useAddGitSource } from "@/src/shared/api/atlas";
 import { useT } from "@/src/shared/i18n";

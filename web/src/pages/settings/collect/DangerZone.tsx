@@ -1,5 +1,5 @@
 import { useNavigate } from "react-router-dom";
-import { Button, InlineMessage, useConfirm } from "@wooo-jin/ui";
+import { Button, InlineMessage, useConfirm } from "@forgen-team/ui";
 import { describeError } from "@/src/shared/api/client";
 import { useT } from "@/src/shared/i18n";
 import type { Workspace } from "@/src/shared/api/types";

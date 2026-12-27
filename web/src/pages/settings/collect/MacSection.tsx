@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Button, ErrorState, List, ListRow, Menu, Section, Skeleton, useConfirm } from "@wooo-jin/ui";
+import { Button, ErrorState, List, ListRow, Menu, Section, Skeleton, useConfirm } from "@forgen-team/ui";
 import { describeError } from "@/src/shared/api/client";
 import { t, useT } from "@/src/shared/i18n";
 import { notify } from "@/src/shared/lib/notice";

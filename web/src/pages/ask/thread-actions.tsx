@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { Button } from "@wooo-jin/ui";
+import { Button } from "@forgen-team/ui";
 import { describeError } from "@/src/shared/api/client";
 import { notify } from "@/src/shared/lib/notice";
 import { t, tIn, useT, type Lang } from "@/src/shared/i18n";

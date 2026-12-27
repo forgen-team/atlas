@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { Button, EmptyState, ErrorState, InlineMessage, List, ListRow, ListSkeleton, Section, Sheet, Switch } from "@wooo-jin/ui";
+import { Button, EmptyState, ErrorState, InlineMessage, List, ListRow, ListSkeleton, Section, Sheet, Switch } from "@forgen-team/ui";
 import { describeError } from "@/src/shared/api/client";
 import { isCollecting, useCollectNow, useCollectNowRun, useJobs, useSources, type CollectNowRun } from "@/src/shared/api/atlas";
 import type { Job, Source, Workspace } from "@/src/shared/api/types";

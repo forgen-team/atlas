@@ -13,7 +13,7 @@ const COPY: PageAction = { id: "copy", label: "대화 복사", icon: "copy" };
 const MORE: PageAction = { id: "more", label: "다른 동작", kind: "more", icon: "copy" };
 const DELETE: PageAction = { id: "delete", label: "대화 삭제", danger: true };
 
-/** 폭 1024 이상(데스크톱)인지 — @wooo-jin/ui PageActions 가 useIsSplit 로 배치를 고른다. */
+/** 폭 1024 이상(데스크톱)인지 — @forgen-team/ui PageActions 가 useIsSplit 로 배치를 고른다. */
 function setWide(wide: boolean) {
   vi.stubGlobal("matchMedia", (query: string) => ({
     matches: wide && query.includes("min-width: 1024px"), media: query, onchange: null,

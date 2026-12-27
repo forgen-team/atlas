@@ -1,5 +1,5 @@
 import { useState, type FormEvent, type KeyboardEvent } from "react";
-import { Button } from "@wooo-jin/ui";
+import { Button } from "@forgen-team/ui";
 import { useT } from "@/src/shared/i18n";
 import { cn, focusRing } from "@/src/shared/lib/cn";
 import type { AskRequest } from "./api";

@@ -1,4 +1,4 @@
-import { Badge, Button, Menu, type MenuItemDef } from "@wooo-jin/ui";
+import { Badge, Button, Menu, type MenuItemDef } from "@forgen-team/ui";
 import { ChevronDown } from "lucide-react";
 import { useT } from "@/src/shared/i18n";
 import { chooseWorkspace, useCurrentWorkspace } from "@/src/shared/lib/workspace";

@@ -1,5 +1,5 @@
 import { useId, type ComponentProps } from "react";
-import { Button } from "@wooo-jin/ui";
+import { Button } from "@forgen-team/ui";
 import { useAiPointOff } from "@/src/pages/settings/api";
 import { useT } from "@/src/shared/i18n";
 import { AppLink } from "@/src/shared/lib/AppLink";

@@ -1,4 +1,4 @@
-import { ErrorState, ListSkeleton } from "@wooo-jin/ui";
+import { ErrorState, ListSkeleton } from "@forgen-team/ui";
 import { describeError } from "@/src/shared/api/client";
 import { useReadOnly } from "@/src/shared/lib/read-only";
 import { usePageActions } from "@/src/shared/lib/screen-chrome";

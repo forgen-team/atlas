@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Button } from "@wooo-jin/ui";
+import { Button } from "@forgen-team/ui";
 import { describeError } from "@/src/shared/api/client";
 import { useT } from "@/src/shared/i18n";
 import { AppLink } from "@/src/shared/lib/AppLink";

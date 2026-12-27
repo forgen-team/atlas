@@ -11,7 +11,7 @@ Thanks for taking the time to help. Issues and pull requests are welcome in Engl
 ## Development setup
 
 Prerequisites: Go 1.26+ (`go.mod`), Node.js 22+ with npm, git. `make build` needs macOS (`lipo`); `make linux` builds Linux binaries anywhere.
-The design packages (`@wooo-jin/*`) are vendored in `web/vendor/` until they are published to the public npm registry — no registry token or `.npmrc` is needed.
+The design packages (`@forgen-team/*`, formerly `@wooo-jin/*`) are vendored in `web/vendor/` until they are published to the public npm registry — no registry token or `.npmrc` is needed.
 
 ```sh
 cd web && npm ci && cd ..

@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { ErrorState, ListSkeleton } from "@wooo-jin/ui";
+import { ErrorState, ListSkeleton } from "@forgen-team/ui";
 import { useNavigate, useParams } from "react-router-dom";
 import { fetchImpactMarkdown, useImpactRun, useRerun, type ImpactRun } from "@/src/pages/code/impact/api";
 import { ResultView } from "@/src/pages/code/impact/ResultView";

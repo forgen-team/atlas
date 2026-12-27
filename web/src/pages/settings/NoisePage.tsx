@@ -1,4 +1,4 @@
-import { ErrorState, ListSkeleton, Switch } from "@wooo-jin/ui";
+import { ErrorState, ListSkeleton, Switch } from "@forgen-team/ui";
 import { describeError } from "@/src/shared/api/client";
 import { useT } from "@/src/shared/i18n";
 import { setIncludeNoise, useIncludeNoise } from "@/src/shared/lib/noise";

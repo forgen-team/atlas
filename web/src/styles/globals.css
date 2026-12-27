@@ -1,12 +1,12 @@
 /*
  * atlas global styles. Import CSS only here: mount.tsx loads this file with
  * ?inline into the Shadow DOM, and `make witems-web` fails on any other CSS.
- * Tokens and parts: @wooo-jin/tokens + @wooo-jin/ui (order fixed: tokens → SEED parts → SEED link → our parts).
+ * Fonts are imported in main.tsx (@fontsource). Tokens and parts: @forgen-team/tokens + @forgen-team/ui (order fixed: tokens → SEED parts → SEED link → our parts).
  * In Witems app mode the shell declares the tokens on <html>; the build drops them here (vite.witems.config.ts).
  */
 @import '@xyflow/react/dist/style.css';
-@import '@wooo-jin/tokens/tokens.css';
-@import '@wooo-jin/ui/all.css';
+@import '@forgen-team/tokens/tokens.css';
+@import '@forgen-team/ui/all.css';
 
 @tailwind base;
 @tailwind components;
@@ -73,7 +73,7 @@
 }
 
 /*
- * 화면 틀(ScreenPage = @wooo-jin/ui Page) 머리: 제목 h1 · 상태 배지 · 페이지 동작(정책 20 §6).
+ * 화면 틀(ScreenPage = @forgen-team/ui Page) 머리: 제목 h1 · 상태 배지 · 페이지 동작(정책 20 §6).
  * Page 머리에는 배지 자리가 없어 배지를 동작 칸 맨 앞에 둔다 — 제목이 남는 폭을 다 차지하지 않게 해 배지가 제목 바로 옆에 온다.
  */
 @layer components {

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { Button, Chip, InlineMessage, TextField } from "@wooo-jin/ui";
+import { Button, Chip, InlineMessage, TextField } from "@forgen-team/ui";
 import { useT } from "@/src/shared/i18n";
 import { describeError } from "@/src/shared/api/client";
 import { cn, focusRing } from "@/src/shared/lib/cn";

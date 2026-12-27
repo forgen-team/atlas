@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Checkbox, Select, TextField } from "@wooo-jin/ui";
+import { Checkbox, Select, TextField } from "@forgen-team/ui";
 import { useT } from "@/src/shared/i18n";
 import type { Inventory } from "./collect-plan-api";
 import { baseBranchOptions, orderRepos } from "./collect-plan-form";

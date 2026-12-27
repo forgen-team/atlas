@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { Button, InlineMessage, RadioGroup, Select, TextField } from "@wooo-jin/ui";
+import { Button, InlineMessage, RadioGroup, Select, TextField } from "@forgen-team/ui";
 import { describeError } from "@/src/shared/api/client";
 import { useAddExternalSource } from "@/src/shared/api/atlas";
 import type { ExternalKind } from "@/src/shared/api/types";

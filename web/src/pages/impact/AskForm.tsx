@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Button, Checkbox, Chip, InlineMessage, TextField } from "@wooo-jin/ui";
+import { Button, Checkbox, Chip, InlineMessage, TextField } from "@forgen-team/ui";
 import type { ImpactInput } from "@/src/pages/code/impact/api";
 import { useSources } from "@/src/shared/api/atlas";
 import { describeError } from "@/src/shared/api/client";

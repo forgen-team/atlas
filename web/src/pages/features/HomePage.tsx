@@ -1,4 +1,4 @@
-import { ErrorState, ListSkeleton } from "@wooo-jin/ui";
+import { ErrorState, ListSkeleton } from "@forgen-team/ui";
 import { setupCardOf, useTodayCards } from "@/src/pages/today/api";
 import { SetupCard } from "@/src/pages/today/SetupCard";
 import { describeError } from "@/src/shared/api/client";

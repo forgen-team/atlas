@@ -11,7 +11,7 @@ const WS2 = { id: "ws2", name: "orbit 마켓", dbFile: "ws2.db", createdAt: "202
 /** 단독판 모드(GET /v1/mode) — 기능 화면(HomePage)이 이걸 읽고서야 그려지므로 작업 공간이 있는 시나리오에 깐다. */
 const MODE = { "GET /v1/mode": { mode: "standalone" } };
 
-/** 섹션 메뉴(@wooo-jin/ui LinkTabs): nav 안의 링크, 지금 섹션은 aria-current="page". */
+/** 섹션 메뉴(@forgen-team/ui LinkTabs): nav 안의 링크, 지금 섹션은 aria-current="page". */
 const tabs = () => within(screen.getByRole("navigation", { name: "atlas 섹션" }));
 
 /** 기능 하나(pages/features/api.ts 의 Feature) — 필요한 것만 덮어쓴다. */

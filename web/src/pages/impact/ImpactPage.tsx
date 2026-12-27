@@ -1,4 +1,4 @@
-import { ErrorState, List, ListRow, ListSkeleton } from "@wooo-jin/ui";
+import { ErrorState, List, ListRow, ListSkeleton } from "@forgen-team/ui";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { describeError } from "@/src/shared/api/client";
 import { useT, type MessageKey } from "@/src/shared/i18n";

@@ -1,4 +1,4 @@
-import { Button } from "@wooo-jin/ui";
+import { Button } from "@forgen-team/ui";
 import { CollectorProgress } from "@/src/pages/today/CollectProgress";
 import { describeError } from "@/src/shared/api/client";
 import { t as tNow, useT, type MessageKey } from "@/src/shared/i18n";

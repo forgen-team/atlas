@@ -1,5 +1,5 @@
 import { useSearchParams } from "react-router-dom";
-import { Button, ErrorState, List, ListRow, ListSkeleton, Section } from "@wooo-jin/ui";
+import { Button, ErrorState, List, ListRow, ListSkeleton, Section } from "@forgen-team/ui";
 import { describeError } from "@/src/shared/api/client";
 import { useT } from "@/src/shared/i18n";
 import { useCollectNow, useJobs, useSources } from "@/src/shared/api/atlas";

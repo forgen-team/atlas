@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { FilePlus2, Play } from "lucide-react";
-import { Button, Checkbox, ErrorState, InlineMessage, ListSkeleton } from "@wooo-jin/ui";
+import { Button, Checkbox, ErrorState, InlineMessage, ListSkeleton } from "@forgen-team/ui";
 import { t, useT } from "@/src/shared/i18n";
 import { describeError } from "@/src/shared/api/client";
 import { cn } from "@/src/shared/lib/cn";

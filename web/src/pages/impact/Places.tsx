@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Button } from "@wooo-jin/ui";
+import { Button } from "@forgen-team/ui";
 import type { ImpactNode } from "@/src/pages/code/impact/api";
 import { useWidth } from "@/src/shared/lib/useWidth";
 import { nodeName } from "@/src/pages/features/nodeNames";

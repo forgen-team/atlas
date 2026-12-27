@@ -1,0 +1,30 @@
+{
+  "$schema": "../packages/identity/identity.schema.json",
+  "presetBase": "forgen",
+  "generatorVersion": "1.0.0",
+  "label": "forgen — 나를 벼리는 도구들. 우리 제품(witems 패밀리) 정체성",
+  "accent": {
+    "hue": 255,
+    "chroma": "muted",
+    "scope": "minimal",
+    "pin": {
+      "light": "#294D7A",
+      "dark": "#9DB7DE"
+    }
+  },
+  "contrast": "standard",
+  "density": "default",
+  "type": {
+    "pair": "plex-kr",
+    "hierarchy": "display"
+  },
+  "voice": "plain-friendly",
+  "shape": "square",
+  "surface": "rule",
+  "depth": "flat",
+  "motion": "minimal",
+  "neutral": {
+    "tint": "faint",
+    "hue": "accent"
+  }
+}

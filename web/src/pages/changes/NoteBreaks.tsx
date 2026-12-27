@@ -1,5 +1,5 @@
 /** 주 노트의 계약 변경 구역: ① 놓친 곳(+ 확인 못 함) · ⑤ 함께 고쳐진 계약 변경(접힘). */
-import { Badge, Disclosure } from "@wooo-jin/ui";
+import { Badge, Disclosure } from "@forgen-team/ui";
 import { useT } from "@/src/shared/i18n";
 import { useWidth } from "@/src/shared/lib/useWidth";
 import type { NoteBreak, Story } from "./api";

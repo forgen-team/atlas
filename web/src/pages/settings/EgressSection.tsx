@@ -2,7 +2,7 @@ import { useState } from "react";
 import { ExternalLink } from "lucide-react";
 import { cn } from "@/src/shared/lib/cn";
 import { notify } from "@/src/shared/lib/notice";
-import { Button, InlineMessage, ListSkeleton, Section, Select } from "@wooo-jin/ui";
+import { Button, InlineMessage, ListSkeleton, Section, Select } from "@forgen-team/ui";
 import { describeError } from "@/src/shared/api/client";
 import { useT, type MessageKey } from "@/src/shared/i18n";
 import { formatDateTime } from "@/src/shared/lib/format";

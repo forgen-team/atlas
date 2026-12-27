@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { ErrorState, List, ListRow, ListSkeleton, Section } from "@wooo-jin/ui";
+import { ErrorState, List, ListRow, ListSkeleton, Section } from "@forgen-team/ui";
 import { useLocation } from "react-router-dom";
 import { describeError } from "@/src/shared/api/client";
 import { useT } from "@/src/shared/i18n";

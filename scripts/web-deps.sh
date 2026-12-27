@@ -1,6 +1,6 @@
 #!/bin/sh
 # Installs the web/ dependencies (npm ci) only when they are needed, and never empties node_modules for nothing.
-# Why: `npm ci` deletes node_modules BEFORE it fetches. @wooo-jin/* is private on GitHub Packages
+# Why: `npm ci` deletes node_modules BEFORE it fetches. @forgen-team/* is private on GitHub Packages
 # (web/.npmrc), so without NODE_AUTH_TOKEN the fetch fails after the folder is already gone — and when
 # node_modules is a symlink shared with other worktrees, theirs is emptied too.
 #   1. node_modules matches package-lock.json → skip (no token needed).
@@ -59,15 +59,15 @@ if [ "$private" = 0 ]; then
 fi
 
 if [ -z "${NODE_AUTH_TOKEN:-}" ]; then
-	echo "web: dependencies must be installed, but NODE_AUTH_TOKEN is not set (@wooo-jin/* is private on GitHub Packages)." >&2
+	echo "web: dependencies must be installed, but NODE_AUTH_TOKEN is not set (@forgen-team/* is private on GitHub Packages)." >&2
 	echo "web: stopped before npm ci so node_modules is left as it is." >&2
 	echo "web: run it again with a token: $hint" >&2
 	exit 1
 fi
 
 # A token that is set but expired or without read:packages fails the same way (after the wipe), so ask the registry first.
-if ! npm view @wooo-jin/tokens version >/dev/null 2>&1; then
-	echo "web: NODE_AUTH_TOKEN cannot read @wooo-jin/* (expired, no read:packages, or no network)." >&2
+if ! npm view @forgen-team/tokens version >/dev/null 2>&1; then
+	echo "web: NODE_AUTH_TOKEN cannot read @forgen-team/* (expired, no read:packages, or no network)." >&2
 	echo "web: stopped before npm ci so node_modules is left as it is. Try: $hint" >&2
 	exit 1
 fi

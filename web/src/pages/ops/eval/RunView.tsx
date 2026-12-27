@@ -1,6 +1,6 @@
 import { useT } from "@/src/shared/i18n";
 import { formatTime } from "@/src/shared/lib/format";
-import { ErrorState, ListSkeleton } from "@wooo-jin/ui";
+import { ErrorState, ListSkeleton } from "@forgen-team/ui";
 import { describeError } from "@/src/shared/api/client";
 import { useRunDetail } from "./api";
 import { JudgePanel } from "./JudgePanel";

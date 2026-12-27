@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { Button, Checkbox, ErrorState, InlineMessage, ListSkeleton, RadioGroup, Section, TextField, useMediaQuery } from "@wooo-jin/ui";
+import { Button, Checkbox, ErrorState, InlineMessage, ListSkeleton, RadioGroup, Section, TextField, useMediaQuery } from "@forgen-team/ui";
 import { describeError } from "@/src/shared/api/client";
 import { useT, type MessageKey } from "@/src/shared/i18n";
 import { cn } from "@/src/shared/lib/cn";

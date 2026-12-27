@@ -7,8 +7,8 @@ export default defineConfig({
   define: { __WITEMS__: "true", __PUNISHER__: "true" },
   resolve: { alias: { "@": fileURLToPath(new URL(".", import.meta.url)) } },
   test: {
-    // @wooo-jin/ui 가 쓰는 SEED recipe 모듈이 JS 안에서 CSS 를 import 한다 → Node 가 아니라 Vite 가 처리하게
-    server: { deps: { inline: [/@seed-design\//, /@wooo-jin\/ui/] } },
+    // @forgen-team/ui 가 쓰는 SEED recipe 모듈이 JS 안에서 CSS 를 import 한다 → Node 가 아니라 Vite 가 처리하게
+    server: { deps: { inline: [/@seed-design\//, /@forgen-team\/ui/] } },
     include: ["src/**/__tests__/**/*.test.{ts,tsx}"],
     environment: "jsdom",
     setupFiles: ["./src/vitest.setup.ts"],

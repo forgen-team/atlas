@@ -3,7 +3,7 @@ import tseslint from "typescript-eslint";
 import reactPlugin from "eslint-plugin-react";
 import reactHooksPlugin from "eslint-plugin-react-hooks";
 import unicornPlugin from "eslint-plugin-unicorn";
-import forgen from "@wooo-jin/eslint-plugin";
+import forgen from "@forgen-team/eslint-plugin";
 
 // Ported from @witems/config/eslint/flat.js (same rules, browser-only app).
 export default [
@@ -11,7 +11,7 @@ export default [
   eslint.configs.recommended,
   ...tseslint.configs.recommended,
   // Forgen design rules (raw colors, half-step spacing, small text, rounded, window.confirm, handmade modals,
-  // direct @seed-design imports) — warn while the screens move to @wooo-jin/ui and the strict preset.
+  // direct @seed-design imports) — warn while the screens move to @forgen-team/ui and the strict preset.
   ...forgen.configs.recommended.map((config) => ({
     ...config,
     files: ["src/**/*.{ts,tsx}"],

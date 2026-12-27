@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useLocation, useParams } from "react-router-dom";
-import { ErrorState, ListSkeleton } from "@wooo-jin/ui";
+import { ErrorState, ListSkeleton } from "@forgen-team/ui";
 import { AnswerFlow } from "@/src/pages/ask/AnswerFlow";
 import { useJourney, useNarrate } from "@/src/pages/code/flow/journey/api";
 import { describeError } from "@/src/shared/api/client";

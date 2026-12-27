@@ -1,5 +1,5 @@
 import { Copy } from "lucide-react";
-import { Button, ErrorState, ListSkeleton } from "@wooo-jin/ui";
+import { Button, ErrorState, ListSkeleton } from "@forgen-team/ui";
 import { useT } from "@/src/shared/i18n";
 import { describeError } from "@/src/shared/api/client";
 import { cn } from "@/src/shared/lib/cn";

@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { Button, Sheet, TextField } from "@wooo-jin/ui";
+import { Button, Sheet, TextField } from "@forgen-team/ui";
 import { describeError } from "@/src/shared/api/client";
 import { useCreateWorkspace } from "@/src/shared/api/atlas";
 import { t, useT } from "@/src/shared/i18n";

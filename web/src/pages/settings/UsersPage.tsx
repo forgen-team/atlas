@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { Check } from "lucide-react";
-import { Badge, Button, Chip, ErrorState, InlineMessage, ListSkeleton, Switch, TextField } from "@wooo-jin/ui";
+import { Badge, Button, Chip, ErrorState, InlineMessage, ListSkeleton, Switch, TextField } from "@forgen-team/ui";
 import { describeError } from "@/src/shared/api/client";
 import { useT } from "@/src/shared/i18n";
 import { notify } from "@/src/shared/lib/notice";
